@@ -47,7 +47,7 @@ export default function MessagesPage() {
               {list.map(t => (
                 <li key={t.id}>
                   <button type="button" className={`mk-thread${t.id === sel ? ' is-sel' : ''}`} onClick={() => setSel(t.id)} aria-current={t.id === sel ? 'true' : undefined}>
-                    <span className="ls-avatar">{initials(t.who)}</span>
+                    <Avatar initials={initials(t.who)} />
                     <span className="mk-thread__text">
                       <span className="mk-thread__who">{t.who}{t.unread && <i className="mk-dot" aria-label="Unread" />}</span>
                       <span className="mk-thread__sub">{t.subject}</span>

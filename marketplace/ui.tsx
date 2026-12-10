@@ -2,7 +2,7 @@
 // native <dialog> modals and side sheets, menus with full keyboard, toasts, stars, placeholder photos.
 import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Info, Star, X } from 'lucide-react';
-import type { Scene } from './data';
+import { PHOTO_BY_INITIALS, type Scene } from './data';
 
 /* ---------------- Dialog: modal or side sheet ---------------- */
 
@@ -18,9 +18,10 @@ interface DialogProps {
   foot?: React.ReactNode;
   aside?: React.ReactNode;    // left side of the footer
   className?: string;
+  rail?: React.ReactNode;     // a dark summary rail on the left (split modal, as in self-serve sign-up)
 }
 
-export function Dialog({ open, onClose, kind = 'modal', size = 'md', title, sub, head, children, foot, aside, className }: DialogProps) {
+export function Dialog({ open, onClose, kind = 'modal', size = 'md', title, sub, head, children, foot, aside, className, rail }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const titleId = useId();
@@ -61,7 +62,32 @@ export function Dialog({ open, onClose, kind = 'modal', size = 'md', title, sub,
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}
     >
-      {open && (
+      {open && (rail ? (
+        <div className="mk-split">
+          <aside className="mk-split__rail">{rail}</aside>
+          <div className="mk-split__main">
+          <div className="ls-modal__head">
+            <div className="ls-modal__titles">
+              <div className="ls-row">
+                <h2 className="ls-modal__title" id={titleId}>{title}</h2>
+                {head}
+              </div>
+              {sub && <p className="ls-modal__sub">{sub}</p>}
+            </div>
+            <button type="button" className="ls-btn ls-btn--ghost ls-btn--icon ls-modal__close" aria-label="Close" onClick={onClose}>
+              <X />
+            </button>
+          </div>
+          <div className="ls-modal__body">{children}</div>
+          {(foot || aside) && (
+            <div className="ls-modal__foot">
+              {aside && <div className="ls-modal__aside">{aside}</div>}
+              {foot}
+            </div>
+          )}
+          </div>
+        </div>
+      ) : (
         <>
           <div className="ls-modal__head">
             <div className="ls-modal__titles">
@@ -83,7 +109,7 @@ export function Dialog({ open, onClose, kind = 'modal', size = 'md', title, sub,
             </div>
           )}
         </>
-      )}
+      ))}
     </dialog>
   );
 }
@@ -294,6 +320,11 @@ export function Photo({ src, scene = 'lounge', tone = 0, label, className = '' }
   );
 }
 
-export function Avatar({ initials, size }: { initials: string; size?: number }) {
-  return <span className="ls-avatar" style={size ? { width: size, height: size } : undefined} aria-hidden="true">{initials}</span>;
+export function Avatar({ initials, size, src }: { initials: string; size?: number; src?: string }) {
+  const photo = src ?? PHOTO_BY_INITIALS[initials];
+  return (
+    <span className={`ls-avatar${photo ? ' mk-avatar-photo' : ''}`} style={size ? { width: size, height: size } : undefined} aria-hidden="true">
+      {photo ? <img src={photo} alt="" /> : initials}
+    </span>
+  );
 }

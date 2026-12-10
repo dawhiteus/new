@@ -184,6 +184,12 @@ export const MEMBER = { first: 'Alex', last: 'Rivera', initials: 'AR', email: 'a
 export const COMPANY = { name: 'Northwind Labs', budget: 400, spentBefore: 49, approver: 'Morgan Lee' };
 
 export interface Person { id: string; name: string; initials: string; team: string; }
+
+// Stock headshots (free Unsplash licence, see public/marketplace/people/CREDITS.tsv), by initials.
+export const PHOTO_BY_INITIALS: Record<string, string> = {
+  AR: '/marketplace/people/me.jpg', PS: '/marketplace/people/p1.jpg', TB: '/marketplace/people/p2.jpg', AD: '/marketplace/people/p3.jpg',
+  KM: '/marketplace/people/p4.jpg', LN: '/marketplace/people/p5.jpg', ML: '/marketplace/people/p6.jpg',
+};
 export const PEOPLE: Person[] = [
   { id: 'p1', name: 'Priya Shah', initials: 'PS', team: 'Engineering' },
   { id: 'p2', name: 'Tom Becker', initials: 'TB', team: 'Product design' },

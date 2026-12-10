@@ -41,7 +41,7 @@ interface Store {
   threads: Thread[]; sendMessage: (tid: string, text: string) => void; markRead: (tid: string) => void;
   spent: number; budget: number; left: number;
   listingId: string | null; openListing: (id: string) => void; closeListing: () => void;
-  checkout: { spaceId: string; preset: CheckoutPreset } | null; openCheckout: (spaceId: string, preset?: CheckoutPreset) => void; closeCheckout: () => void;
+  checkout: { spaceId: string; preset: CheckoutPreset; fromListing?: boolean } | null; openCheckout: (spaceId: string, preset?: CheckoutPreset) => void; closeCheckout: () => void; backToListing: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -88,7 +88,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     markRead: (tid) => setThreads(prev => prev.map(t => t.id === tid ? { ...t, unread: false } : t)),
     spent, budget: COMPANY.budget, left: Math.max(0, COMPANY.budget - spent),
     listingId, openListing: (id) => setListingId(id), closeListing: () => setListingId(null),
-    checkout, openCheckout: (spaceId, preset = {}) => setCheckout({ spaceId, preset }), closeCheckout: () => setCheckout(null),
+    checkout,
+    // Booking replaces the listing panel rather than stacking a modal on it.
+    openCheckout: (spaceId, preset = {}) => { const fromListing = listingId === spaceId; setListingId(null); setCheckout({ spaceId, preset, fromListing }); },
+    closeCheckout: () => setCheckout(null),
+    backToListing: () => { const id = checkout?.spaceId; setCheckout(null); if (id) setListingId(id); },
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -4,7 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
 import { Menu, Photo, useToast } from '../../marketplace/ui';
-import { DATES, PEOPLE, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
+import { DATES, PEOPLE, PHOTO_BY_INITIALS, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 
 // Where people worked and will work. Dates are 2026; today is Thu, Dec 10.
@@ -113,7 +113,7 @@ export default function TeamPage() {
             return (
               <button key={vid} type="button" className={`mk-face${venueFocus === vid ? ' is-active' : ''}${mode ? ' is-quiet' : ''}`} style={p}
                 aria-pressed={venueFocus === vid} aria-label={`${names} at ${v.name}`} title={`${names} · ${v.name}`} onClick={() => pickVenue(vid)}>
-                {ids.slice(0, 3).map(id => <span key={id} className={`mk-face__a${id === 'me' ? ' is-me' : ''}`}>{person(id).initials}</span>)}
+                {ids.slice(0, 3).map(id => <span key={id} className={`mk-face__a${id === 'me' ? ' is-me' : ''}`}><img src={PHOTO_BY_INITIALS[person(id).initials]} alt="" /></span>)}
                 {ids.length > 3 && <span className="mk-face__more">+{ids.length - 3}</span>}
               </button>
             );
@@ -205,7 +205,7 @@ export default function TeamPage() {
                   const future = e.date >= TODAY;
                   return (
                     <li key={i} className="mk-act" onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
-                      <span className={`ls-avatar mk-act__av${e.mine ? ' is-me' : ''}`} aria-hidden="true">{p.initials}</span>
+                      <span className={`ls-avatar mk-act__av mk-avatar-photo${e.mine ? ' is-me' : ''}`} aria-hidden="true"><img src={PHOTO_BY_INITIALS[p.initials]} alt="" /></span>
                       <div className="mk-act__body">
                         <p className="mk-act__name">{p.name}</p>
                         <p className="ls-meta">{future ? (e.mine ? 'are working at' : 'is working at') : 'worked at'}</p>
