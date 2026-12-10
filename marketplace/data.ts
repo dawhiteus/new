@@ -240,12 +240,19 @@ export const INITIAL_BOOKINGS: Booking[] = [
   { id: 'b-240', spaceId: 'ss-pass', date: '2026-10-09', dateLabel: 'Fri, Oct 9', from: 9, to: 17, people: 1, total: 25, status: 'Completed', visible: true },
 ];
 
-export interface Collection { id: string; name: string; spaceIds: string[]; shared: string[]; note: string; }
+export type CollectionSection = 'shortlist' | 'favorites' | 'recommended';
+/** spaceIds are Favorites. Shortlist holds the top candidates; Recommended is suggested by LiquidSpace. */
+export interface Collection {
+  id: string; name: string; spaceIds: string[]; shared: string[]; note: string;
+  shortlist: string[]; recommended: string[]; description?: string; notes?: Record<string, string>;
+}
 export const INITIAL_COLLECTIONS: Collection[] = [
-  { id: 'c-saved', name: 'Saved', spaceIds: ['hl-pass', 'fd-m4', 'at-m6'], shared: [], note: 'Spaces you save with the heart' },
-  { id: 'c-offsite', name: 'Q1 offsite options', spaceIds: ['p9-e80', 'fd-e40', 'at-m16', 'hl-m12'], shared: ['p6', 'p3'], note: 'Shared with Morgan and Ana' },
-  { id: 'c-west', name: 'Near home', spaceIds: ['ss-pass', 'lk-pass'], shared: [], note: 'Only you' },
-  { id: 'c-team', name: 'Design team days', spaceIds: ['hl-m6', 'lk-m6', 'by-m8'], shared: ['p2', 'p6'], note: 'Shared with Tom and Morgan' },
+  { id: 'c-saved', name: 'Saved', spaceIds: ['hl-pass', 'fd-m4', 'at-m6'], shared: [], note: 'Spaces you save with the heart', shortlist: [], recommended: ['ss-pass', 'gw-m4'] },
+  { id: 'c-offsite', name: 'Q1 offsite options', spaceIds: ['p9-e80', 'at-m16', 'hl-m12'], shared: ['p6', 'p3'], note: 'Shared with Morgan and Ana',
+    shortlist: ['fd-e40'], recommended: ['gw-m10', 'fd-m10', 'ng-m8'], description: 'Two days in late January for 30 to 40 people. Needs a main room and two breakouts.',
+    notes: { 'fd-e40': 'Morgan visited, good light and catering on site', 'p9-e80': 'Bigger than we need' } },
+  { id: 'c-west', name: 'Near home', spaceIds: ['ss-pass', 'lk-pass'], shared: [], note: 'Only you', shortlist: [], recommended: ['ss-m4'] },
+  { id: 'c-team', name: 'Design team days', spaceIds: ['lk-m6', 'by-m8'], shared: ['p2', 'p6'], note: 'Shared with Tom and Morgan', shortlist: ['hl-m6'], recommended: ['at-m6', 'ng-m8'] },
 ];
 
 export interface Message { from: 'me' | 'them'; text: string; at: string; }

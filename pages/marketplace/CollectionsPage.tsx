@@ -67,14 +67,14 @@ export function CollectionsPage() {
           <article key={c.id} className="mk-col">
             <Link to={`/marketplace/collections/${c.id}`} className="mk-col__cover" aria-label={`Open ${c.name}`}>
               {[0, 1, 2, 3].map(i => {
-                const s = c.spaceIds[i] ? spaceById(c.spaceIds[i]) : undefined;
+                const ids = [...c.shortlist, ...c.spaceIds]; const s = ids[i] ? spaceById(ids[i]) : undefined;
                 return s ? <Photo key={i} src={s.photos[0]} /> : <span key={i} className="mk-col__blank" />;
               })}
             </Link>
             <div className="mk-col__body">
               <div>
                 <h2 className="mk-col__name"><Link to={`/marketplace/collections/${c.id}`}>{c.name}</Link></h2>
-                <p className="ls-meta mk-col__meta">{c.spaceIds.length} {c.spaceIds.length === 1 ? 'space' : 'spaces'} · {c.shared.length ? `Shared with ${c.shared.length}` : 'Only you'}</p>
+                <p className="ls-meta mk-col__meta">{c.spaceIds.length + c.shortlist.length} {c.spaceIds.length + c.shortlist.length === 1 ? 'space' : 'spaces'} · {c.shared.length ? `Shared with ${c.shared.length}` : 'Only you'}</p>
               </div>
               <div className="mk-col__side">
                 {c.shared.length > 0 && <span className="mk-avatars">{c.shared.map(id => <Avatar key={id} initials={PEOPLE.find(p => p.id === id)!.initials} />)}</span>}
@@ -111,44 +111,4 @@ export function CollectionsPage() {
   );
 }
 
-export function CollectionPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { collections, removeFromCollection } = useStore();
-  const toast = useToast();
-  const [hover, setHover] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<Collection | null>(null);
-  const col = collections.find(c => c.id === id);
-  if (!col) return <div className="mk-page"><div className="ls-empty mk-empty"><p className="ls-label">This collection was deleted</p><Link className="ls-btn ls-btn--secondary" to="/marketplace/collections">All collections</Link></div></div>;
-  const spaces = col.spaceIds.map(spaceById).filter(Boolean) as NonNullable<ReturnType<typeof spaceById>>[];
-
-  return (
-    <div className="mk-page">
-      <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm mk-back" onClick={() => navigate('/marketplace/collections')}><ChevronLeft /> Collections</button>
-      <PageHead title={col.name} sub={`${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'} · ${col.note}`}
-        actions={<>
-          <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setSharing(col)}><Share2 /> Share</button>
-          <Link className="ls-btn ls-btn--blue" to="/marketplace/search">Add spaces</Link>
-        </>} />
-      {spaces.length === 0 ? (
-        <div className="ls-empty mk-empty">
-          <div className="ls-icon-tile"><Plus /></div>
-          <p className="ls-label">No spaces yet</p>
-          <p className="ls-small">Use the heart on any space, or add from search.</p>
-          <Link className="ls-btn ls-btn--secondary" to="/marketplace/search">Find spaces</Link>
-        </div>
-      ) : (
-        <div className="mk-colview">
-          <div className="mk-colview__list">
-            {spaces.map(s => (
-              <ResultCard key={s.id} space={s} active={hover === s.id} onHover={setHover}
-                footer={<button type="button" className="ls-btn ls-btn--ghost ls-btn--sm mk-card__remove" onClick={() => { removeFromCollection(col.id, s.id); toast({ tone: 'success', text: 'Removed from collection' }); }}><X /> Remove</button>} />
-            ))}
-          </div>
-          <div className="mk-colview__map"><MapView spaces={spaces} activeId={hover} onHover={setHover} /></div>
-        </div>
-      )}
-      <ShareDialog col={sharing} onClose={() => setSharing(null)} />
-    </div>
-  );
-}
+export { CollectionPage } from './CollectionPage';

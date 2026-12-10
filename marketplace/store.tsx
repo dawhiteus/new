@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import {
   COMPANY, INITIAL_BOOKINGS, INITIAL_COLLECTIONS, INITIAL_THREADS,
-  type Booking, type Collection, type SpaceType, type Thread,
+  type Booking, type Collection, type CollectionSection, type SpaceType, type Thread,
 } from './data';
 
 export interface Search {
@@ -38,6 +38,9 @@ interface Store {
   addToCollection: (cid: string, spaceId: string) => void; createCollection: (name: string, spaceId?: string) => string;
   renameCollection: (cid: string, name: string) => void; deleteCollection: (cid: string) => void;
   removeFromCollection: (cid: string, spaceId: string) => void;
+  moveInCollection: (cid: string, spaceId: string, to: CollectionSection, index?: number) => void;
+  setSpaceNote: (cid: string, spaceId: string, note: string) => void;
+  setCollectionDescription: (cid: string, text: string) => void;
   threads: Thread[]; sendMessage: (tid: string, text: string) => void; markRead: (tid: string) => void;
   spent: number; budget: number; left: number;
   listingId: string | null; openListing: (id: string) => void; closeListing: () => void;
@@ -75,10 +78,21 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     toggleSaved: (sid) => setCollections(prev => prev.map(c => c.id !== 'c-saved' ? c
       : { ...c, spaceIds: c.spaceIds.includes(sid) ? c.spaceIds.filter(x => x !== sid) : [sid, ...c.spaceIds] })),
     addToCollection: (cid, sid) => setCollections(prev => prev.map(c => c.id === cid && !c.spaceIds.includes(sid) ? { ...c, spaceIds: [...c.spaceIds, sid] } : c)),
-    removeFromCollection: (cid, sid) => setCollections(prev => prev.map(c => c.id === cid ? { ...c, spaceIds: c.spaceIds.filter(x => x !== sid) } : c)),
+    removeFromCollection: (cid, sid) => setCollections(prev => prev.map(c => c.id === cid ? { ...c, spaceIds: c.spaceIds.filter(x => x !== sid), shortlist: c.shortlist.filter(x => x !== sid), recommended: c.recommended.filter(x => x !== sid) } : c)),
+    // Take the space out of whichever section holds it and put it in another, at a position if given.
+    moveInCollection: (cid, sid, to, index) => setCollections(prev => prev.map(c => {
+      if (c.id !== cid) return c;
+      const strip = (l: string[]) => l.filter(x => x !== sid);
+      const next = { ...c, spaceIds: strip(c.spaceIds), shortlist: strip(c.shortlist), recommended: strip(c.recommended) };
+      const key = to === 'favorites' ? 'spaceIds' : to;
+      const list = [...next[key]]; list.splice(index ?? list.length, 0, sid);
+      return { ...next, [key]: list };
+    })),
+    setSpaceNote: (cid, sid, note) => setCollections(prev => prev.map(c => c.id === cid ? { ...c, notes: { ...(c.notes ?? {}), [sid]: note } } : c)),
+    setCollectionDescription: (cid, text) => setCollections(prev => prev.map(c => c.id === cid ? { ...c, description: text } : c)),
     createCollection: (name, sid) => {
       const id = 'c-' + Date.now();
-      setCollections(prev => [...prev, { id, name, spaceIds: sid ? [sid] : [], shared: [], note: 'Only you' }]);
+      setCollections(prev => [...prev, { id, name, spaceIds: sid ? [sid] : [], shared: [], note: 'Only you', shortlist: [], recommended: [] }]);
       return id;
     },
     renameCollection: (cid, name) => setCollections(prev => prev.map(c => c.id === cid ? { ...c, name } : c)),
