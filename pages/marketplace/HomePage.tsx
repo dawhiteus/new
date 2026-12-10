@@ -41,7 +41,7 @@ export default function HomePage() {
           <div className="mk-cardhead"><h2 className="mk-h2" id="next-h">Your next booking</h2><Link to="/marketplace/reservations">All reservations</Link></div>
           {next && nextSpace ? (
             <div className="mk-next">
-              <Photo scene={nextSpace.scene} tone={nextSpace.tone} className="mk-next__img" />
+              <Photo src={nextSpace.photos[0]} className="mk-next__img" />
               <div className="mk-next__body">
                 <p className="mk-next__when"><Calendar aria-hidden="true" /> {next.dateLabel} · {rangeLabel(next.from, next.to)}</p>
                 <p className="mk-next__name">{nextSpace.name} at {venueOf(nextSpace).name}</p>

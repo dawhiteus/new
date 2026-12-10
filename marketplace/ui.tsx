@@ -240,7 +240,8 @@ const TONES = [
   { wall: '#F3F8FB', floor: '#80B0CE', ink: '#00609C', accent: '#ECF8F6' },
 ];
 
-export function Photo({ scene, tone = 0, label, className = '' }: { scene: Scene; tone?: number; label?: string; className?: string }) {
+export function Photo({ src, scene = 'lounge', tone = 0, label, className = '' }: { src?: string; scene?: Scene; tone?: number; label?: string; className?: string }) {
+  if (src) return <div className={`mk-photo ${className}`}><img src={src} alt={label ?? ''} loading="lazy" decoding="async" /></div>;
   const t = TONES[tone % TONES.length];
   return (
     <div className={`mk-photo ${className}`} role={label ? 'img' : undefined} aria-label={label} style={{ background: t.wall }}>

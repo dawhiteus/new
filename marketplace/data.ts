@@ -32,6 +32,8 @@ export interface Space {
   unit: PriceUnit;
   instant: boolean;    // false = request to book
   scene: Scene;
+  /** Real photos (free Unsplash licence, see public/marketplace/photos/CREDITS.tsv). First is the cover. */
+  photos: string[];
   tone: number;        // 0–3, varies the placeholder photo
   rating: number;
   reviews: number;
@@ -115,7 +117,7 @@ const S = (id: string, venueId: string, type: SpaceType, name: string, capacity:
   instant: boolean, scene: Scene, tone: number, rating: number, reviews: number, booked: number[] = [], extra: Partial<Space> = {}): Space => {
   const v = VENUES.find(x => x.id === venueId)!;
   return {
-    id, venueId, type, name, capacity, price, unit, instant, scene, tone, rating, reviews,
+    id, venueId, type, name, capacity, price, unit, instant, scene, tone, rating, reviews, photos: [],
     amenities: v.amenities.slice(0, 6),
     description: '',
     openFrom: 8, openTo: 18, booked,
@@ -160,6 +162,19 @@ export const SPACES: Space[] = [
   S('by-o6', 'brannan', 'office', 'Team suite for 6', 6, 3800, 'month', false, 'office', 2, 4.8, 4, [], { description: 'A team suite with its own meeting room and kitchen access.' }),
   S('by-m8', 'brannan', 'meeting', 'Meeting room for 8', 8, 70, 'hour', true, 'meeting', 1, 4.7, 8, [12, 16], { description: 'Warehouse meeting room with big windows and a long table.' }),
 ];
+
+// Give every space its own cover from its kind of room, then two more for the gallery.
+const PHOTO_COUNT: Record<Scene, number> = { desks: 6, lounge: 7, meeting: 9, office: 6, event: 5, library: 4 };
+const photo = (scene: Scene, n: number) => `/marketplace/photos/${scene}-${(n % PHOTO_COUNT[scene]) + 1}.jpg`;
+{
+  const used: Partial<Record<Scene, number>> = {};
+  SPACES.forEach((sp, i) => {
+    const n = used[sp.scene] ?? 0; used[sp.scene] = n + 1;
+    const second: Scene = sp.scene === 'meeting' ? 'lounge' : 'meeting';
+    sp.photos = [photo(sp.scene, n), photo(second, i + 3), photo(sp.scene === 'lounge' ? 'desks' : 'lounge', i + 1)];
+  });
+}
+
 
 export const venueOf = (s: Space) => VENUES.find(v => v.id === s.venueId)!;
 export const spaceById = (id: string) => SPACES.find(s => s.id === id);

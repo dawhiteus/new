@@ -71,7 +71,7 @@ export default function ReservationsPage() {
               return (
                 <li key={b.id} className="mk-panel mk-upc">
                   <div className="mk-upc__date" aria-hidden="true"><span>{dow}</span><b>{rest.split(' ')[1]}</b><span>{rest.split(' ')[0]}</span></div>
-                  <Photo scene={s.scene} tone={s.tone} className="mk-upc__img" />
+                  <Photo src={s.photos[0]} className="mk-upc__img" />
                   <div className="mk-upc__body">
                     <p className="mk-upc__name">{s.name} at {v.name}</p>
                     <p className="mk-meta-line"><Clock aria-hidden="true" /> {b.dateLabel} · {s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'} · {b.people} {b.people === 1 ? 'person' : 'people'}</p>
@@ -123,7 +123,7 @@ export default function ReservationsPage() {
           return (
             <div className="mk-co">
               <div className="mk-co__space">
-                <Photo scene={s.scene} tone={s.tone} className="mk-co__thumb" />
+                <Photo src={s.photos[0]} className="mk-co__thumb" />
                 <div><p className="mk-co__name">{s.name}</p><p className="mk-meta-line">{v.name} · {v.hood}</p></div>
               </div>
               <dl className="ls-kv mk-kv-left">

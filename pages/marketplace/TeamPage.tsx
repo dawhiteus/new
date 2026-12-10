@@ -1,92 +1,230 @@
-// Team: who is working where this week (list first, map second) and colleagues' activity.
-import React, { useState } from 'react';
-import { ChevronDown, Clock, MapPin, Users } from 'lucide-react';
-import { PageHead } from '../../marketplace/parts';
+// Team Connect: see where colleagues work on a map, follow their activity, and plan a day
+// to focus, cowork or collaborate, then book the space in one step.
+import React, { useMemo, useRef, useState } from 'react';
+import { CalendarDays, ChevronDown, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
-import { Avatar, Menu, useToast } from '../../marketplace/ui';
-import { ACTIVITY, DATES, PEOPLE, TEAM_WEEK, rangeLabel, spaceById, venueOf } from '../../marketplace/data';
+import { Menu, Photo, useToast } from '../../marketplace/ui';
+import { DATES, PEOPLE, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 
+// Where people worked and will work. Dates are 2026; today is Thu, Dec 10.
+interface Entry { personId: string; date: string; spaceId: string; from: number; to: number; following: boolean; mine?: boolean }
+const FEED: Entry[] = [
+  { personId: 'p5', date: '2026-12-16', spaceId: 'at-pass', from: 8, to: 16, following: false },
+  { personId: 'p4', date: '2026-12-15', spaceId: 'lk-pass', from: 9, to: 15, following: true },
+  { personId: 'p6', date: '2026-12-15', spaceId: 'fd-m4', from: 13, to: 15, following: true },
+  { personId: 'me', date: '2026-12-15', spaceId: 'fd-m4', from: 13, to: 15, following: false, mine: true },
+  { personId: 'p3', date: '2026-12-14', spaceId: 'at-pass', from: 9, to: 17, following: false },
+  { personId: 'p1', date: '2026-12-11', spaceId: 'hl-pass', from: 9, to: 17, following: true },
+  { personId: 'p2', date: '2026-12-11', spaceId: 'hl-pass', from: 10, to: 16, following: true },
+  { personId: 'p6', date: '2026-12-09', spaceId: 'fd-m4', from: 10, to: 12, following: true },
+  { personId: 'p1', date: '2026-12-08', spaceId: 'ng-m8', from: 13, to: 17, following: true },
+  { personId: 'p2', date: '2026-12-08', spaceId: 'hl-pass', from: 9, to: 17, following: true },
+  { personId: 'p4', date: '2026-12-07', spaceId: 'ss-pass', from: 9, to: 17, following: true },
+  { personId: 'p5', date: '2026-12-04', spaceId: 'at-pass', from: 9, to: 13, following: false },
+];
+const TODAY = '2026-12-10';
+const ME = { id: 'me', name: 'You', initials: 'AR', team: 'Product design' };
+const person = (id: string) => (id === 'me' ? ME : PEOPLE.find(p => p.id === id)!);
+
+const RANGES = [
+  { id: 'two', label: 'Dec 7 to Dec 18', from: '2026-12-07', to: '2026-12-18' },
+  { id: 'next', label: 'Next 7 days', from: '2026-12-10', to: '2026-12-17' },
+  { id: 'last', label: 'Last 7 days', from: '2026-12-03', to: '2026-12-10' },
+] as const;
+
+const longDay = (iso: string) => {
+  const d = new Date(iso + 'T12:00:00');
+  return `${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
+};
+const shortDay = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+const passLabel = (s: Space) => ({ desk: 'Day pass', meeting: 'Meeting room', office: 'Office', event: 'Event space' }[s.type]);
+
+type Mode = 'focus' | 'cowork' | 'collaborate';
+const MODES: { id: Mode; title: string; text: string; icon: React.ReactNode }[] = [
+  { id: 'focus', title: 'Focus', text: 'Find a space to concentrate and get things done.', icon: <Target /> },
+  { id: 'cowork', title: 'Cowork', text: 'Work with others from your team in the same place.', icon: <UsersRound /> },
+  { id: 'collaborate', title: 'Collaborate', text: 'Private rooms for one-to-ones, workshops and team meetings.', icon: <Users /> },
+];
+
 export default function TeamPage() {
-  const { openCheckout, openListing } = useStore();
+  const { openCheckout, openListing, toggleSaved, isSaved } = useStore();
   const toast = useToast();
-  const [tab, setTab] = useState<'week' | 'activity'>('week');
+  const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[0]);
   const [feed, setFeed] = useState<'all' | 'following' | 'mine'>('all');
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [day, setDay] = useState(DATES[0].value);
   const [hover, setHover] = useState<string | null>(null);
+  const [venueFocus, setVenueFocus] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
   const [visible, setVisible] = useState(true);
-  const days = Array.from(new Set(TEAM_WEEK.map(t => t.day)));
-  const spaces = Array.from(new Set(TEAM_WEEK.map(t => t.spaceId))).map(id => spaceById(id)!);
-  const items = ACTIVITY.filter(a => feed === 'all' || (feed === 'following' ? a.following : a.mine));
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const inRange = FEED.filter(e => e.date >= range.from && e.date <= range.to && (visible || !e.mine));
+  const shown = inRange.filter(e => feed === 'all' || (feed === 'following' ? e.following : e.mine))
+    .filter(e => !venueFocus || spaceById(e.spaceId)!.venueId === venueFocus)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.from - b.from);
+  const days = Array.from(new Set(shown.map(e => e.date)));
+
+  // One face pin per venue, with everyone who is there in the range.
+  const venuePeople = useMemo(() => {
+    const m = new Map<string, string[]>();
+    inRange.forEach(e => { const v = spaceById(e.spaceId)!.venueId; const l = m.get(v) ?? []; if (!l.includes(e.personId)) l.push(e.personId); m.set(v, l); });
+    return m;
+  }, [range, visible]);
+
+  // Spaces for the activity being planned.
+  const planSpaces = useMemo(() => {
+    if (!mode) return [];
+    if (mode === 'cowork') {
+      const venues = new Set(FEED.filter(e => e.date === day && !e.mine).map(e => spaceById(e.spaceId)!.venueId));
+      const there = SPACES.filter(s => s.type === 'desk' && venues.has(s.venueId));
+      const rest = SPACES.filter(s => s.type === 'desk' && !venues.has(s.venueId));
+      return [...there, ...rest].slice(0, 8);
+    }
+    if (mode === 'focus') return SPACES.filter(s => s.type === 'desk' || (s.type === 'office' && s.unit !== 'month') || s.id.startsWith('gw-')).sort((a, b) => b.rating - a.rating).slice(0, 8);
+    return SPACES.filter(s => s.type === 'meeting' && s.capacity >= 4).sort((a, b) => b.rating - a.rating).slice(0, 8);
+  }, [mode, day]);
+  const whoThere = (s: Space) => FEED.filter(e => e.date === day && !e.mine && spaceById(e.spaceId)!.venueId === s.venueId).map(e => person(e.personId));
+
+  const workHere = (e: Entry) => {
+    const s = spaceById(e.spaceId)!;
+    const date = e.date > TODAY && DATES.some(d => d.value === e.date) ? e.date : DATES[0].value;
+    openCheckout(s.id, { date, from: e.from, to: e.to });
+  };
+  const pickVenue = (vid: string) => {
+    setVenueFocus(v => (v === vid ? null : vid));
+    listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
-    <div className="mk-page">
-      <PageHead title="Team" sub="Product design and the people you follow at Northwind Labs."
-        actions={<label className="mk-switch mk-switch--inline"><input type="checkbox" className="ls-toggle" checked={visible} onChange={e => { setVisible(e.target.checked); toast({ tone: 'info', text: e.target.checked ? 'Your team can see where you work' : 'You are hidden from Team' }); }} /> Show me to my team</label>} />
-
-      <div className="ls-tabs" role="tablist" aria-label="Team">
-        <button type="button" role="tab" aria-selected={tab === 'week'} onClick={() => setTab('week')}>This week</button>
-        <button type="button" role="tab" aria-selected={tab === 'activity'} onClick={() => setTab('activity')}>Activity</button>
-      </div>
-
-      {tab === 'week' ? (
-        <div className="mk-teamview">
-          <section className="mk-panel">
-            <ul className="mk-teamlist">
-              {days.map(day => (
-                <li key={day}>
-                  <p className="mk-teamlist__day">{day}</p>
-                  <ul>
-                    {TEAM_WEEK.filter(t => t.day === day).map(t => {
-                      const p = PEOPLE.find(x => x.id === t.personId)!; const s = spaceById(t.spaceId)!;
-                      return (
-                        <li key={t.personId + day} className="mk-teamrow mk-teamrow--3" onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
-                          <span className="ls-person"><Avatar initials={p.initials} /><span><b>{p.name}</b><span className="ls-meta mk-block">{p.team}</span></span></span>
-                          <span className="mk-teamrow__where"><MapPin aria-hidden="true" /> <button type="button" className="mk-textbtn" onClick={() => openListing(s.id)}>{venueOf(s).name}</button></span>
-                          <span className="mk-teamrow__time"><Clock aria-hidden="true" /> {rangeLabel(t.from, t.to)}</span>
-                          <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openCheckout(s.id, { from: t.from, to: t.to, date: DATES.find(d => d.label === day)?.value })}><Users aria-hidden="true" /> Join</button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-            <p className="ls-meta" style={{ marginTop: 16 }}>Only bookings people chose to share. Thursday and Monday have no one in yet.</p>
-          </section>
-          <section className="mk-teammap" aria-label="Where the team is working">
-            <MapView spaces={spaces} activeId={hover} onHover={setHover} onSelect={openListing} label={(s) => venueOf(s).name.replace(/^The /, '').split(' ')[0]} />
-          </section>
+    <div className={`mk-tc${full ? ' is-full' : ''}`}>
+      <section className="mk-tc__map" aria-label="Where your team works">
+        <MapView
+          spaces={mode ? planSpaces : []}
+          activeId={hover}
+          onHover={setHover}
+          onSelect={openListing}
+          padBottom={window.innerWidth < 768 ? 0 : mode ? 380 : 200}
+          overlay={(pos) => Array.from(venuePeople.entries()).map(([vid, ids]) => {
+            const v = venueOf(SPACES.find(s => s.venueId === vid)!);
+            const p = pos(v.x, v.y);
+            const names = ids.map(id => person(id).name).join(', ');
+            return (
+              <button key={vid} type="button" className={`mk-face${venueFocus === vid ? ' is-active' : ''}${mode ? ' is-quiet' : ''}`} style={p}
+                aria-pressed={venueFocus === vid} aria-label={`${names} at ${v.name}`} title={`${names} · ${v.name}`} onClick={() => pickVenue(vid)}>
+                {ids.slice(0, 3).map(id => <span key={id} className={`mk-face__a${id === 'me' ? ' is-me' : ''}`}>{person(id).initials}</span>)}
+                {ids.length > 3 && <span className="mk-face__more">+{ids.length - 3}</span>}
+              </button>
+            );
+          })}
+        />
+        <div className="mk-tc__tools">
+          <button type="button" className="mk-tc__tool" aria-label={full ? 'Exit full screen' : 'Full screen map'} onClick={() => setFull(f => !f)}>{full ? <Minimize2 /> : <Maximize2 />}</button>
+          <Menu label="Date range" triggerClass="mk-tc__range" align="start"
+            trigger={<><CalendarDays aria-hidden="true" /> {range.label} <ChevronDown aria-hidden="true" /></>}
+            items={RANGES.map(r => ({ label: r.label, checked: r.id === range.id, onSelect: () => setRange(r) }))} />
+          {venueFocus && (
+            <button type="button" className="ls-chip mk-tc__clear" aria-pressed="true" onClick={() => setVenueFocus(null)}>
+              {venueOf(SPACES.find(s => s.venueId === venueFocus)!).name} <X aria-hidden="true" />
+            </button>
+          )}
         </div>
-      ) : (
-        <section className="mk-panel">
-          <div className="mk-cardhead">
-            <h2 className="mk-h2">Recent activity</h2>
-            <Menu label="Filter activity" triggerClass="ls-btn ls-btn--secondary ls-btn--sm" align="end"
-              trigger={<>{feed === 'all' ? 'Everyone' : feed === 'following' ? 'People I follow' : 'Just me'} <ChevronDown /></>}
-              items={[
-                { label: 'Everyone', checked: feed === 'all', onSelect: () => setFeed('all') },
-                { label: 'People I follow', checked: feed === 'following', onSelect: () => setFeed('following') },
-                { label: 'Just me', checked: feed === 'mine', onSelect: () => setFeed('mine') },
-              ]} />
-          </div>
-          {items.length === 0 ? (
-            <div className="ls-empty"><p className="ls-small">No activity from you yet. Bookings you share show here.</p></div>
-          ) : (
-            <ul className="mk-feed">
-              {items.map((a, i) => {
-                const p = PEOPLE.find(x => x.id === a.personId)!; const s = spaceById(a.spaceId)!;
+
+        <div className={`mk-plan${mode ? ' is-open' : ''}`}>
+          {!mode ? (<>
+            <h2 className="mk-plan__title">Plan an activity</h2>
+            <div className="mk-plan__modes">
+              {MODES.map(m => (
+                <button key={m.id} type="button" className="mk-plan__mode" onClick={() => setMode(m.id)}>
+                  <span className="mk-plan__icon" aria-hidden="true">{m.icon}</span>
+                  <span><b>{m.title}</b><span>{m.text}</span></span>
+                </button>
+              ))}
+            </div>
+          </>) : (<>
+            <div className="mk-plan__head">
+              <h2 className="mk-plan__title">
+                {MODES.find(m => m.id === mode)!.title} on{' '}
+                <label className="mk-sr" htmlFor="plan-day">Day</label>
+                <select id="plan-day" className="mk-plan__day" value={day} onChange={e => setDay(e.target.value)}>
+                  {DATES.map(d => <option key={d.value} value={d.value}>{shortDay(d.value)}</option>)}
+                </select>{' '}in San Francisco
+              </h2>
+              <div className="mk-plan__headbtns">
+                <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setMode(null)}>Back</button>
+              </div>
+            </div>
+            <ul className="mk-plan__row">
+              {planSpaces.map(s => {
+                const v = venueOf(s); const there = mode === 'cowork' ? whoThere(s) : [];
+                const on = isSaved(s.id);
                 return (
-                  <li key={i}>
-                    <Avatar initials={p.initials} />
-                    <p><b>{p.name}</b> {a.text} <button type="button" className="mk-textbtn" onClick={() => openListing(s.id)}>{s.name} at {venueOf(s).name}</button></p>
-                    <span className="ls-meta">{a.when}</span>
+                  <li key={s.id} className={`mk-pcard${hover === s.id ? ' is-active' : ''}`} onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
+                    <div className="mk-pcard__img">
+                      <Photo src={s.photos[0]} label={`${s.name} at ${v.name}`} />
+                      {s.instant && <span className="mk-pcard__badge" title="Instant book"><Zap aria-label="Instant book" /></span>}
+                      <button type="button" className={`mk-heart${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={on ? 'Remove from Saved' : 'Save'}
+                        onClick={() => { toggleSaved(s.id); toast({ tone: 'success', text: on ? 'Removed from Saved' : 'Saved' }); }}><Heart fill={on ? 'currentColor' : 'none'} /></button>
+                    </div>
+                    <div className="mk-pcard__body">
+                      <p className="mk-pcard__top"><b>{priceLabel(s)}</b><span className="mk-pcard__rate"><Star aria-hidden="true" /> {s.rating.toFixed(1)}</span></p>
+                      <p className="ls-meta">{s.type === 'desk' ? 'Desk' : s.name}</p>
+                      <button type="button" className="mk-textbtn mk-pcard__venue" onClick={() => openListing(s.id)}>{v.name}</button>
+                      <p className={`ls-meta mk-pcard__addr${there.length ? ' is-team' : ''}`}>{there.length ? `${there.map(p => p.name.split(' ')[0]).join(' and ')} ${there.length > 1 ? 'are' : 'is'} here` : v.address}</p>
+                      <button type="button" className="ls-btn ls-btn--primary ls-btn--sm" onClick={() => openCheckout(s.id, { date: day })}>Work here</button>
+                    </div>
                   </li>
                 );
               })}
             </ul>
-          )}
-        </section>
-      )}
+          </>)}
+        </div>
+      </section>
+
+      <aside className="mk-tc__feed" aria-label="Activity">
+        <div className="mk-tc__feedhead">
+          <h1 className="mk-h2">Activity</h1>
+          <Menu label="Filter activity" triggerClass="ls-btn ls-btn--ghost ls-btn--sm" align="end"
+            trigger={<>{feed === 'all' ? 'All activity' : feed === 'following' ? 'People I follow' : 'Just me'} <ChevronDown /></>}
+            items={[
+              { label: 'All activity', checked: feed === 'all', onSelect: () => setFeed('all') },
+              { label: 'People I follow', checked: feed === 'following', onSelect: () => setFeed('following') },
+              { label: 'Just me', checked: feed === 'mine', onSelect: () => setFeed('mine') },
+            ]} />
+        </div>
+        <div className="mk-tc__list" ref={listRef}>
+          {days.length === 0 ? (
+            <div className="ls-empty"><p className="ls-small">No activity in this range.</p></div>
+          ) : days.map(d => (
+            <section key={d} className="mk-tc__day">
+              <h2 className="mk-tc__date">{longDay(d)}{d === '2026-12-11' ? ' · Tomorrow' : ''}</h2>
+              <ul>
+                {shown.filter(e => e.date === d).map((e, i) => {
+                  const p = person(e.personId); const s = spaceById(e.spaceId)!; const v = venueOf(s);
+                  const future = e.date >= TODAY;
+                  return (
+                    <li key={i} className="mk-act" onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
+                      <span className={`ls-avatar mk-act__av${e.mine ? ' is-me' : ''}`} aria-hidden="true">{p.initials}</span>
+                      <div className="mk-act__body">
+                        <p className="mk-act__name">{p.name}</p>
+                        <p className="ls-meta">{future ? (e.mine ? 'are working at' : 'is working at') : 'worked at'}</p>
+                        <button type="button" className="mk-textbtn mk-act__venue" onClick={() => openListing(s.id)}>{v.name} · {v.hood}</button>
+                        <p className="ls-meta mk-act__when">{passLabel(s)} · {rangeLabel(e.from, e.to)}</p>
+                      </div>
+                      {!e.mine && <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm mk-act__cta" onClick={() => workHere(e)}>Work here</button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <label className="mk-switch mk-tc__me">
+          <input type="checkbox" className="ls-toggle" checked={visible} onChange={e => { setVisible(e.target.checked); toast({ tone: 'info', text: e.target.checked ? 'Your team can see where you work' : 'You are hidden from Team' }); }} />
+          <span>Show me to my team<small>Only bookings you choose to share</small></span>
+        </label>
+      </aside>
     </div>
   );
 }

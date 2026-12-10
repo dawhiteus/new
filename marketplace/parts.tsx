@@ -20,7 +20,7 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
       onMouseLeave={() => onHover?.(null)}
     >
       <div className="mk-card__media">
-        <Photo scene={space.scene} tone={space.tone} />
+        <Photo src={space.photos[0]} />
         {space.instant
           ? <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>
           : <span className="ls-badge mk-card__badge">Request to book</span>}

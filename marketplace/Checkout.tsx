@@ -116,7 +116,7 @@ export function Checkout() {
     >
       <div className="mk-co">
         <div className="mk-co__space">
-          <Photo scene={space.scene} tone={space.tone} className="mk-co__thumb" />
+          <Photo src={space.photos[0]} className="mk-co__thumb" />
           <div>
             <p className="mk-co__name">{space.name}</p>
             <p className="mk-meta-line"><MapPin aria-hidden="true" /> {venue.name}, {venue.hood}</p>

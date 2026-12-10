@@ -68,7 +68,7 @@ export function CollectionsPage() {
             <Link to={`/marketplace/collections/${c.id}`} className="mk-col__cover" aria-label={`Open ${c.name}`}>
               {[0, 1, 2, 3].map(i => {
                 const s = c.spaceIds[i] ? spaceById(c.spaceIds[i]) : undefined;
-                return s ? <Photo key={i} scene={s.scene} tone={s.tone} /> : <span key={i} className="mk-col__blank" />;
+                return s ? <Photo key={i} src={s.photos[0]} /> : <span key={i} className="mk-col__blank" />;
               })}
             </Link>
             <div className="mk-col__body">

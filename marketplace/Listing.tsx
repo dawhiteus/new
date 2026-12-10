@@ -113,9 +113,9 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
   return (
     <div className={`mk-listing${inSheet ? ' is-sheet' : ''}`}>
       <div className="mk-gallery">
-        <Photo scene={space.scene} tone={space.tone} label={`${space.name} at ${venue.name}`} className="mk-gallery__main" />
-        <Photo scene={space.scene === 'meeting' ? 'lounge' : 'meeting'} tone={(space.tone + 1) % 4} className="mk-gallery__a" />
-        <Photo scene="lounge" tone={(space.tone + 2) % 4} className="mk-gallery__b" />
+        <Photo src={space.photos[0]} label={`${space.name} at ${venue.name}`} className="mk-gallery__main" />
+        <Photo src={space.photos[1]} className="mk-gallery__a" />
+        <Photo src={space.photos[2]} className="mk-gallery__b" />
       </div>
 
       <div className="mk-listing__facts">
@@ -160,7 +160,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
             {others.map(o => (
               <li key={o.id}>
                 <button type="button" onClick={() => openListing(o.id)}>
-                  <Photo scene={o.scene} tone={o.tone} className="mk-others__img" />
+                  <Photo src={o.photos[0]} className="mk-others__img" />
                   <span className="mk-others__name">{o.name}</span>
                   <span className="mk-others__price">{priceLabel(o)}</span>
                 </button>

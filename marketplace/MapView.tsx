@@ -23,9 +23,13 @@ interface Props {
   focus?: { x: number; y: number };
   static?: boolean;
   label?: (s: Space) => string;
+  /** Extra markers drawn above the price pins, placed with map coordinates. */
+  /** Space at the bottom covered by a panel, kept clear when fitting the map. */
+  padBottom?: number;
+  overlay?: (pos: (x: number, y: number) => { left: number; top: number }) => React.ReactNode;
 }
 
-export function MapView({ spaces, activeId, onHover, onSelect, focus, static: isStatic, label }: Props) {
+export function MapView({ spaces, activeId, onHover, onSelect, focus, static: isStatic, label, overlay, padBottom = 0 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 500 });
   const [zoom, setZoom] = useState(focus ? 2.2 : 1);
@@ -42,11 +46,11 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
   // Fit the drawing to the box (cover), then zoom around the focus or the centre.
   const fit = focus
     ? Math.max(size.w / W, size.h / H)
-    : Math.min(size.w / (BX[1] - BX[0] + 180), size.h / (BY[1] - BY[0] + 160));
+    : Math.min(size.w / (BX[1] - BX[0] + 180), (size.h - padBottom) / (BY[1] - BY[0] + 160));
   const base = fit * zoom;
   const cx = focus?.x ?? (BX[0] + BX[1]) / 2, cy = focus?.y ?? (BY[0] + BY[1]) / 2 + 10;
   const ox = size.w / 2 - cx * base;
-  const oy = size.h / 2 - cy * base;
+  const oy = (size.h - padBottom) / 2 - cy * base;
   const pos = (x: number, y: number) => ({ left: ox + x * base, top: oy + y * base });
 
   // Group spaces at the same venue into one pin showing the lowest price.
@@ -57,7 +61,8 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
     <div className={`mk-map${isStatic ? ' is-static' : ''}`} ref={box}>
       <svg className="mk-map__svg" width={size.w} height={size.h} aria-hidden="true">
         <g transform={`translate(${ox} ${oy}) scale(${base})`}>
-          <rect x="-400" y="-400" width={W + 800} height={H + 800} fill="#DCEAF2" />
+          <rect x="-600" y="-600" width={W + 1200} height={H + 1200} fill="#F7F9FA" />
+          <path d="M940 -600 L1600 -600 L1600 1300 L900 1300 L900 700 Q955 560 960 420 L940 220 Q930 120 860 70 L700 30 Q640 20 560 40 L-600 40 L-600 -600 Z" fill="#DCEAF2" />
           <path d="M0 40 L560 40 Q640 20 700 30 L860 70 Q930 120 940 220 L960 420 Q955 560 900 700 L0 700 Z" fill="#F7F9FA" />
           <path d="M60 340 L360 330 L370 450 L70 460 Z" fill="#E3F1EC" />
           <path d="M600 520 L660 510 L670 560 L610 570 Z" fill="#E3F1EC" />
@@ -68,8 +73,8 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
               <path d="M560 40 L560 700" /><path d="M0 500 L960 500" />
             </g>
             <g strokeWidth="6" opacity=".95">
-              {Array.from({ length: 16 }, (_, i) => <path key={'v' + i} d={`M${60 * i + 20} 40 L${60 * i + 20} 700`} />)}
-              {Array.from({ length: 11 }, (_, i) => <path key={'h' + i} d={`M0 ${60 * i + 70} L960 ${60 * i + 70}`} />)}
+              {Array.from({ length: 26 }, (_, i) => <path key={'v' + i} d={`M${60 * (i - 10) + 20} 40 L${60 * (i - 10) + 20} 1300`} />)}
+              {Array.from({ length: 21 }, (_, i) => <path key={'h' + i} d={`M-600 ${60 * i + 70} L940 ${60 * i + 70}`} />)}
               {Array.from({ length: 8 }, (_, i) => <path key={'d' + i} d={`M${600 + i * 40} 300 L${880 + i * 10} ${560 + i * 10}`} />)}
             </g>
           </g>
@@ -106,6 +111,8 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
           </button>
         );
       })}
+
+      {overlay?.(pos)}
 
       {!isStatic && (
         <div className="mk-map__zoom">
