@@ -1,7 +1,7 @@
 // Marketplace data for the Search & Browse prototype.
-// Venues and spaces are real San Francisco listings from LiquidSpace Pulse (pulse-sf.ts).
+// Venues and spaces are real listings from LiquidSpace Pulse (pulse-listings.ts): San Francisco plus 12 more US cities.
 // Members, colleagues, bookings, collections and messages are made up (Northwind Labs).
-import { PULSE_HOODS, PULSE_SPACES, PULSE_VENUES } from './pulse-sf';
+import { PULSE_CITIES, PULSE_HOODS, PULSE_LABELS, PULSE_SPACES, PULSE_VENUES } from './pulse-listings';
 
 export type SpaceType = 'desk' | 'meeting' | 'office' | 'event';
 export type PriceUnit = 'hour' | 'day' | 'month';
@@ -9,6 +9,7 @@ export type Scene = 'lounge' | 'desks' | 'meeting' | 'office' | 'event' | 'libra
 
 export interface Venue {
   id: string;
+  city: string;
   name: string;
   hood: string;
   address: string;
@@ -48,7 +49,6 @@ export interface Space {
   booked: number[];    // hours already taken on the selected day
   /** Pulse workspace id (first 8 characters) and listing photo id, for real data. */
   pulseId?: string;
-  pulseImage?: string;
   pulsePhotos?: string[];
 }
 
@@ -66,11 +66,30 @@ export const AMENITIES = [
   'Printing', 'Pet friendly', '24/7 access', 'Lockers',
 ];
 
-export const HOODS = PULSE_HOODS;
+export const CITIES = PULSE_CITIES;
+export const HOODS_BY_CITY = PULSE_HOODS;
+export const CITY_LABELS = PULSE_LABELS;
+export const HOODS = PULSE_HOODS['San Francisco'];
+const CITY_ALIASES: Record<string, string> = {
+  sf: 'San Francisco', 'san fran': 'San Francisco', nyc: 'New York', manhattan: 'New York', 'new york city': 'New York',
+  la: 'Los Angeles', dc: 'Washington', 'd.c.': 'Washington', 'washington dc': 'Washington', 'washington, dc': 'Washington',
+};
+/** The city a Where box value names, if any: "Chicago", "chicago, il", "NYC", "LA", "Chi" all resolve. */
+export function resolveCity(where: string): string | undefined {
+  const q = where.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!q) return undefined;
+  if (CITY_ALIASES[q]) return CITY_ALIASES[q];
+  return CITIES.find(c => q.includes(c.toLowerCase()))
+    ?? (q.length >= 3 ? CITIES.find(c => c.toLowerCase().startsWith(q)) : undefined);
+}
 
-// Real San Francisco listings from LiquidSpace Pulse. See pulse-sf.ts.
+// Real listings from LiquidSpace Pulse. See pulse-listings.ts.
 export const VENUES: Venue[] = PULSE_VENUES;
-export const SPACES: Space[] = PULSE_SPACES.map(sp => ({ ...sp, photos: [] }));
+const TYPE_WORD: Record<SpaceType, string> = { desk: 'Desk space', meeting: 'Meeting room', office: 'Private office', event: 'Event space' };
+export const SPACES: Space[] = PULSE_SPACES.map(sp => ({
+  ...sp, photos: [],
+  description: `${TYPE_WORD[sp.type]} for ${sp.capacity > 1 ? `up to ${sp.capacity}` : 'one'} at ${PULSE_VENUES.find(v => v.id === sp.venueId)!.name}.`,
+}));
 
 // Photos: the space's own listing photos from LiquidSpace, then other photos of the same venue, then stock.
 const PHOTO_COUNT: Record<Scene, number> = { desks: 6, lounge: 7, meeting: 9, office: 6, event: 5, library: 4 };
@@ -78,9 +97,11 @@ const photo = (scene: Scene, n: number) => `/marketplace/photos/${scene}-${(n % 
 export const listingPhoto = (id: string) => `https://liquidspace.com/Picture/Index/${id}`;
 {
   const own = new Map(PULSE_SPACES.map(p => [p.id, p.pulsePhotos]));
+  const byVenue = new Map<string, string[]>();
+  PULSE_SPACES.forEach(p => byVenue.set(p.venueId, [...(byVenue.get(p.venueId) ?? []), ...p.pulsePhotos]));
   SPACES.forEach((sp, i) => {
     const mine = own.get(sp.id) ?? [];
-    const venueMates = PULSE_SPACES.filter(p => p.venueId === sp.venueId && p.id !== sp.id).flatMap(p => p.pulsePhotos);
+    const venueMates = byVenue.get(sp.venueId) ?? [];
     const real = [...mine, ...venueMates.filter(id => !mine.includes(id))].slice(0, 4).map(listingPhoto);
     const second: Scene = sp.scene === 'meeting' ? 'lounge' : 'meeting';
     const stock = [photo(sp.scene, i), photo(second, i + 3), photo(sp.scene === 'lounge' ? 'desks' : 'lounge', i + 1)];

@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Search as SearchIcon } from 'lucide-react';
-import { DATES, HOODS, hourLabel } from './data';
+import { CITIES, DATES, HOODS_BY_CITY, hourLabel, resolveCity } from './data';
 import { useStore } from './store';
 import { Stepper } from './ui';
 
@@ -30,8 +30,8 @@ export function SearchBar({ compact = false, goTo }: { compact?: boolean; goTo?:
           <input id={`${list}-w`} className="ls-input" list={list} value={draft.where} placeholder="City, neighbourhood or address"
             onChange={e => setDraft({ ...draft, where: e.target.value })} />
           <datalist id={list}>
-            <option value="San Francisco" />
-            {HOODS.map(h => <option key={h} value={h} />)}
+            {CITIES.map(c => <option key={c} value={c} />)}
+            {(HOODS_BY_CITY[resolveCity(draft.where) ?? 'San Francisco'] ?? []).filter(h => !['Downtown', 'North side', 'South side', 'East side', 'West side'].includes(h)).map(h => <option key={h} value={h} />)}
           </datalist>
         </div>
       </div>

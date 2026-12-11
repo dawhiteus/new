@@ -7,7 +7,7 @@ import { ResultCard } from '../../marketplace/parts';
 import { MapView } from '../../marketplace/MapView';
 import { SearchBar } from '../../marketplace/SearchBar';
 import { Dialog } from '../../marketplace/ui';
-import { AMENITIES, HOODS, SPACES, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
+import { AMENITIES, CITIES, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
 import { EMPTY_FILTERS, useStore, type Filters, type Search } from '../../marketplace/store';
 
 const OFFICE = { x: 585, y: 315 };
@@ -15,10 +15,15 @@ type Sort = 'recommended' | 'price' | 'rating' | 'distance';
 
 export function applyFilters(spaces: Space[], s: Search, f: Filters, left: number): Space[] {
   const q = s.where.trim().toLowerCase();
-  const cityWide = !q || q === 'san francisco' || q.includes('san francisco');
+  const city = resolveCity(s.where);
+  // A city name shows the whole city; anything else matches a neighbourhood, venue or street.
+  const rest = city ? q.replace(city.toLowerCase(), '').replace(/[,\s]+/g, ' ').trim() : q;
+  const hoodHit = city && rest ? HOODS_BY_CITY[city]?.find(h => h.toLowerCase().includes(rest)) : undefined;
   return spaces.filter(sp => {
     const v = venueOf(sp);
-    if (!cityWide && !(v.hood.toLowerCase().includes(q) || v.name.toLowerCase().includes(q))) return false;
+    if (city && v.city !== city) return false;
+    if (city && hoodHit && v.hood !== hoodHit) return false;
+    if (!city && q && !(v.hood.toLowerCase().includes(q) || v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q))) return false;
     if (s.type !== 'all' && sp.type !== s.type) return false;
     if (sp.capacity < s.people) return false;
     if (f.instant && !sp.instant) return false;
@@ -92,7 +97,7 @@ function FiltersSheet({ open, onClose }: { open: boolean; onClose: () => void })
       <div className="ls-form-section">
         <h4>Neighbourhood</h4>
         <div className="mk-chipwrap">
-          {HOODS.map(h => <button key={h} type="button" className="ls-chip" aria-pressed={draft.hoods.includes(h)} onClick={() => toggle('hoods', h)}>{h}</button>)}
+          {(HOODS_BY_CITY[resolveCity(search.where) ?? 'San Francisco'] ?? []).map(h => <button key={h} type="button" className="ls-chip" aria-pressed={draft.hoods.includes(h)} onClick={() => toggle('hoods', h)}>{h}</button>)}
         </div>
       </div>
       <div className="ls-form-section">
