@@ -754,3 +754,13 @@ dialog.ls-modal.mk-bk-modal[open] { height: min(92vh, 700px); }
 .mk-homegrid { align-items: stretch; }
 .mk-cardhead a { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; }
 .mk-cardhead a svg { flex: none; }
+
+/* Real map: grey tiles with a light Arctic wash, so the pins carry the colour. */
+.mk-map { background: #EEF2F4; cursor: grab; touch-action: none; user-select: none; }
+.mk-map:active { cursor: grabbing; }
+.mk-map.is-static { cursor: default; }
+.mk-map__tiles { position: absolute; inset: 0; filter: grayscale(1) contrast(.92) brightness(1.06); }
+.mk-map__tiles img { position: absolute; width: 256px; height: 256px; max-width: none; pointer-events: none; }
+.mk-map__wash { position: absolute; inset: 0; background: rgba(0, 96, 156, .07); mix-blend-mode: multiply; pointer-events: none; }
+.mk-map__credit { position: absolute; left: 8px; bottom: 6px; z-index: 2; font: 500 10px/1 var(--ls-font); color: var(--ls-text-muted); background: rgba(255,255,255,.8); padding: 3px 6px; border-radius: 4px; text-decoration: none; }
+.mk-map .mk-pin { box-shadow: 0 1px 2px rgba(0,41,58,.18), 0 2px 8px rgba(0,41,58,.12); }

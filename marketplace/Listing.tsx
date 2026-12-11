@@ -173,7 +173,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
       <section className="mk-section">
         <h3 className="mk-h3">Location</h3>
         <p className="mk-meta-line"><MapPin aria-hidden="true" /> {venue.address} · {venue.hood}</p>
-        <div className="mk-minimap"><MapView spaces={[space]} activeId={space.id} focus={{ x: venue.x, y: venue.y }} static /></div>
+        <div className="mk-minimap"><MapView spaces={[space]} activeId={space.id} focus static /></div>
         <p className="ls-meta">{venue.hours}.</p>
       </section>
 

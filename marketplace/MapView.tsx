@@ -1,49 +1,71 @@
-// A drawn map of San Francisco, with venues at their real positions (lat/lng projected). Price pins sit on top as real buttons,
-// so they can be tabbed to and highlight the matching card.
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+// A real map: OpenStreetMap raster tiles (Web Mercator), toned down to grey with a light Arctic wash so the
+// price pins carry the colour. Pins sit on top as real buttons, so they can be tabbed to and highlight the card.
+// No map library: tiles are plain images placed by tile maths. Drag to pan, buttons or double-click to zoom.
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { CITY_LABELS, VENUES, money, venueOf, type Space } from './data';
+import { VENUES, money, venueOf, type Space, type Venue } from './data';
 
-// Bounds of the pins, ignoring far outliers (an airport office 15 miles out) so the core stays readable.
-const med = (ns: number[]) => { const a = [...ns].sort((p, q) => p - q); return a[Math.floor(a.length / 2)]; };
-const bounds = (vs: { x: number; y: number }[]) => {
-  if (!vs.length) return { BX: [500, 800], BY: [100, 400] };
-  const mx = med(vs.map(v => v.x)), my = med(vs.map(v => v.y));
-  const d = vs.map(v => Math.hypot(v.x - mx, v.y - my));
-  const limit = Math.max(160, med(d) * 3);
-  const core = vs.filter((_, i) => d[i] <= limit);
-  return { BX: [Math.min(...core.map(v => v.x)), Math.max(...core.map(v => v.x))], BY: [Math.min(...core.map(v => v.y)), Math.max(...core.map(v => v.y))] };
+const TILE = 256;
+const MIN_Z = 3, MAX_Z = 18;
+const TILE_URL = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+
+// Longitude/latitude to world pixels at zoom z, and back.
+const wx = (lng: number, z: number) => ((lng + 180) / 360) * TILE * 2 ** z;
+const wy = (lat: number, z: number) => {
+  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+  return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** z;
 };
-const ALL = bounds(VENUES);
+const lngAt = (x: number, z: number) => (x / (TILE * 2 ** z)) * 360 - 180;
+const latAt = (y: number, z: number) => { const n = Math.PI - (2 * Math.PI * y) / (TILE * 2 ** z); return (180 / Math.PI) * Math.atan(Math.sinh(n)); };
 
-const W = 1000, H = 700;
+type LL = { lat: number; lng: number };
+const ll = (v: Venue): LL => ({ lat: v.lat ?? 37.79, lng: v.lng ?? -122.4 });
+const med = (ns: number[]) => { const a = [...ns].sort((p, q) => p - q); return a[Math.floor(a.length / 2)]; };
 
-// Neighbourhood labels at their real positions (same projection as the venues).
-const LABELS: [string, number, number][] = [
-  ['NORTH BEACH', 630, 128], ['FINANCIAL DISTRICT', 700, 222], ['UNION SQUARE', 640, 262], ['SOMA', 700, 360], ['SOUTH BEACH', 820, 330],
-  ['MID MARKET', 560, 330], ['HAYES VALLEY', 480, 372], ['MISSION', 540, 515], ['DOGPATCH', 815, 540], ['MARINA', 400, 108],
-  ['GOLDEN GATE PARK', 20, 420], ['OUTER SUNSET', -110, 590], ['PACIFIC HEIGHTS', 420, 190],
-];
+/** The core of a set of places: drops far outliers (an airport office 15 miles out) so the centre stays readable. */
+function core(points: LL[]): LL[] {
+  if (points.length < 4) return points;
+  const mlat = med(points.map(p => p.lat)), mlng = med(points.map(p => p.lng));
+  const d = points.map(p => Math.hypot(p.lat - mlat, (p.lng - mlng) * 0.79));
+  const limit = Math.max(0.02, med(d) * 3);
+  return points.filter((_, i) => d[i] <= limit);
+}
+
+/** The centre and the highest zoom that fits the points in a box of w by h, with padding. */
+function fitView(points: LL[], w: number, h: number, pad = 56): { c: LL; z: number } {
+  if (!points.length) return { c: { lat: 37.79, lng: -122.4 }, z: 13 };
+  const lats = points.map(p => p.lat), lngs = points.map(p => p.lng);
+  const b = { n: Math.max(...lats), s: Math.min(...lats), e: Math.max(...lngs), w: Math.min(...lngs) };
+  let z = 16;
+  for (; z > MIN_Z; z--) {
+    if (wx(b.e, z) - wx(b.w, z) <= w - pad * 2 && wy(b.s, z) - wy(b.n, z) <= h - pad * 2) break;
+  }
+  const cx = (wx(b.e, z) + wx(b.w, z)) / 2, cy = (wy(b.s, z) + wy(b.n, z)) / 2;
+  return { c: { lat: latAt(cy, z), lng: lngAt(cx, z) }, z };
+}
 
 interface Props {
   spaces: Space[];
   activeId?: string | null;
   onHover?: (id: string | null) => void;
   onSelect?: (id: string) => void;
-  focus?: { x: number; y: number };
+  /** Centre tightly on the first space (listing mini map). */
+  focus?: boolean;
   static?: boolean;
   label?: (s: Space) => string;
-  /** Extra markers drawn above the price pins, placed with map coordinates. */
   /** Space at the bottom covered by a panel, kept clear when fitting the map. */
   padBottom?: number;
-  overlay?: (pos: (x: number, y: number) => { left: number; top: number }) => React.ReactNode;
+  /** Places to fit when there are no spaces to show (the Team map shows people, not prices). */
+  fitTo?: Venue[];
+  /** Extra markers drawn above the price pins, placed at a venue. */
+  overlay?: (pos: (v: Venue) => { left: number; top: number }) => React.ReactNode;
 }
 
-export function MapView({ spaces, activeId, onHover, onSelect, focus, static: isStatic, label, overlay, padBottom = 0 }: Props) {
+export function MapView({ spaces, activeId, onHover, onSelect, focus, static: isStatic, label, overlay, padBottom = 0, fitTo }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 500 });
-  const [zoom, setZoom] = useState(focus ? 2.2 : 1);
-  const [center, setCenter] = useState<{ x: number; y: number } | null>(null);
+  const [view, setView] = useState<{ c: LL; z: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; c: LL } | null>(null);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -54,129 +76,120 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
     return () => ro.disconnect();
   }, []);
 
-  // Fit the drawing to the pins being shown (cover when focused), then zoom around the focus or the centre.
-  const shown = Array.from(new Set(spaces.map(s => s.venueId))).map(id => VENUES.find(v => v.id === id)!).filter(Boolean);
-  // One city at a time: the most common city among the pins. Its pins set the view.
-  const counts = new Map<string, number>(); shown.forEach(v => counts.set(v.city, (counts.get(v.city) ?? 0) + 1));
-  const city = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'San Francisco';
-  const sf = city === 'San Francisco';
-  const inCity = shown.filter(v => v.city === city);
-  const { BX, BY } = inCity.length ? bounds(inCity) : ALL;
-  const fit = focus
-    ? Math.max(size.w / W, size.h / H)
-    : Math.min(size.w / (BX[1] - BX[0] + 220), (size.h - padBottom) / (BY[1] - BY[0] + 160));
-  const base = fit * zoom;
-  const cx = center?.x ?? focus?.x ?? (BX[0] + BX[1]) / 2, cy = center?.y ?? focus?.y ?? (BY[0] + BY[1]) / 2 + 10;
-  const ox = size.w / 2 - cx * base;
-  const oy = (size.h - padBottom) / 2 - cy * base;
-  const pos = (x: number, y: number) => ({ left: ox + x * base, top: oy + y * base });
+  // The venues being shown. Re-fit when that set changes (a new city, new filters) or the box changes size a lot.
+  const venues = useMemo(() => {
+    const ids = Array.from(new Set(spaces.map(s => s.venueId)));
+    const vs = ids.map(id => VENUES.find(v => v.id === id)!).filter(Boolean);
+    return vs.length ? vs : fitTo?.length ? fitTo : VENUES.filter(v => v.city === 'San Francisco');
+  }, [spaces, fitTo]);
+  const key = venues.map(v => v.id).sort().join('|');
+  const sizeKey = `${Math.round(size.w / 80)}x${Math.round(size.h / 80)}x${padBottom}`;
+  useEffect(() => {
+    if (size.w < 50) return;
+    if (focus && venues[0]) { setView({ c: ll(venues[0]), z: 15 }); return; }
+    const f = fitView(core(venues.map(ll)), size.w, size.h - padBottom);
+    const cy = wy(f.c.lat, f.z) + padBottom / 2; // keep the fitted area clear of a panel at the bottom
+    setView({ c: { lat: latAt(cy, f.z), lng: f.c.lng }, z: f.z });
+  }, [key, sizeKey, !!focus]);
 
-  // Group spaces at the same venue into one pin showing the lowest price.
-  const byVenue = new Map<string, Space[]>();
-  spaces.forEach(s => { const k = s.venueId; if (venueOf(s).city !== city) return; byVenue.set(k, [...(byVenue.get(k) ?? []), s]); });
+  const v = view ?? { c: { lat: 37.79, lng: -122.4 }, z: 13 };
+  const z = v.z;
+  const cx = wx(v.c.lng, z), cy = wy(v.c.lat, z);
+  const pos = (p: LL) => ({ left: Math.round(wx(p.lng, z) - cx + size.w / 2), top: Math.round(wy(p.lat, z) - cy + size.h / 2) });
+  const zoomTo = (nz: number, at?: LL) => setView({ c: at ?? v.c, z: Math.max(MIN_Z, Math.min(MAX_Z, nz)) });
 
-  // Venues whose pins would overlap at this zoom merge into one cluster; clicking it zooms in.
+  // Tiles covering the box.
+  const n = 2 ** z;
+  const x0 = Math.floor((cx - size.w / 2) / TILE), x1 = Math.floor((cx + size.w / 2) / TILE);
+  const y0 = Math.max(0, Math.floor((cy - size.h / 2) / TILE)), y1 = Math.min(n - 1, Math.floor((cy + size.h / 2) / TILE));
+  const tiles: { k: string; src: string; left: number; top: number }[] = [];
+  for (let tx = x0; tx <= x1; tx++) for (let ty = y0; ty <= y1; ty++) {
+    tiles.push({ k: `${z}/${tx}/${ty}`, src: TILE_URL(z, ((tx % n) + n) % n, ty), left: Math.round(tx * TILE - cx + size.w / 2), top: Math.round(ty * TILE - cy + size.h / 2) });
+  }
+
+  // One pin per venue showing the lowest price; pins that would overlap merge into a cluster that zooms in.
   // The active venue always keeps its own pin so the hovered card stays visible on the map.
-  type C = { x: number; y: number; left: number; top: number; venues: { vid: string; list: Space[] }[] };
+  const byVenue = new Map<string, Space[]>();
+  spaces.forEach(s => byVenue.set(s.venueId, [...(byVenue.get(s.venueId) ?? []), s]));
+  type C = { at: LL; left: number; top: number; venues: { vid: string; list: Space[] }[] };
   const clusters: C[] = [];
   const activeVenue = activeId ? spaces.find(s => s.id === activeId)?.venueId : undefined;
   Array.from(byVenue.entries()).forEach(([vid, list]) => {
-    const v = venueOf(list[0]); const p = pos(v.x, v.y);
-    const near = vid === activeVenue || isStatic ? undefined : clusters.find(c => !c.venues.some(x => x.vid === activeVenue) && Math.abs(c.left - p.left) < 74 && Math.abs(c.top - p.top) < 30);
+    const at = ll(venueOf(list[0])); const p = pos(at);
+    const near = vid === activeVenue || isStatic ? undefined
+      : clusters.find(c => !c.venues.some(x => x.vid === activeVenue) && Math.abs(c.left - p.left) < 70 && Math.abs(c.top - p.top) < 30);
     if (near) {
       near.venues.push({ vid, list });
-      const n = near.venues.length;
-      near.x = (near.x * (n - 1) + v.x) / n; near.y = (near.y * (n - 1) + v.y) / n;
-      const q = pos(near.x, near.y); near.left = q.left; near.top = q.top;
-    } else clusters.push({ x: v.x, y: v.y, left: p.left, top: p.top, venues: [{ vid, list }] });
+      const k = near.venues.length;
+      near.at = { lat: (near.at.lat * (k - 1) + at.lat) / k, lng: (near.at.lng * (k - 1) + at.lng) / k };
+      const q = pos(near.at); near.left = q.left; near.top = q.top;
+    } else clusters.push({ at, left: p.left, top: p.top, venues: [{ vid, list }] });
   });
 
+  const onDown = (e: React.PointerEvent) => {
+    if (isStatic || (e.target as HTMLElement).closest('button, a')) return;
+    drag.current = { x: e.clientX, y: e.clientY, c: v.c };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    setView({ c: { lng: lngAt(wx(d.c.lng, z) - (e.clientX - d.x), z), lat: latAt(wy(d.c.lat, z) - (e.clientY - d.y), z) }, z });
+  };
+  const onUp = () => { drag.current = null; };
+  const onDouble = (e: React.MouseEvent) => {
+    if (isStatic || (e.target as HTMLElement).closest('button, a')) return;
+    const r = box.current!.getBoundingClientRect();
+    zoomTo(z + 1, { lng: lngAt(cx + (e.clientX - r.left - size.w / 2), z), lat: latAt(cy + (e.clientY - r.top - size.h / 2), z) });
+  };
+
   return (
-    <div className={`mk-map${isStatic ? ' is-static' : ''}`} ref={box}>
-      <svg className="mk-map__svg" width={size.w} height={size.h} aria-hidden="true">
-        <g transform={`translate(${ox} ${oy}) scale(${base})`}>
-          <rect x="-6000" y="-6000" width={W + 12000} height={H + 12000} fill="#F7F9FA" />
-          {!sf && (
-            <g stroke="#fff" strokeLinecap="round">
-              <g strokeWidth="6">
-                {Array.from({ length: 100 }, (_, i) => <path key={'gv' + i} d={`M${60 * (i - 50) + 20} -3000 L${60 * (i - 50) + 20} 3700`} />)}
-                {Array.from({ length: 100 }, (_, i) => <path key={'gh' + i} d={`M-3000 ${60 * (i - 50) + 10} L4000 ${60 * (i - 50) + 10}`} />)}
-              </g>
-              <g strokeWidth="14"><path d="M-3000 330 L4000 330" /><path d="M600 -3000 L600 3700" /><path d="M-2400 -2000 L3600 2600" /></g>
-            </g>
-          )}
-          {sf && <>
-          <path d="M800 -600 L1600 -600 L1600 1300 L850 1300 L850 700 Q842 560 842 430 L828 290 Q818 220 795 180 L770 120 Q735 75 660 68 L560 80 L380 88 L-600 80 L-600 -600 Z" fill="#DCEAF2" />
-          <path d="M-600 80 L380 88 L560 80 L660 68 Q735 75 770 120 L795 180 Q818 220 828 290 L842 430 Q842 560 850 700 L850 1300 L-600 1300 Z" fill="#F7F9FA" />
-          <path d="M-243 373 L264 370 L266 452 L-240 455 Z" fill="#E3F1EC" />
-          <path d="M478 488 L512 487 L514 515 L480 516 Z" fill="#E3F1EC" />
-          <path d="M350 150 L400 148 L402 180 L352 182 Z" fill="#E3F1EC" />
-          </>}
-          {sf && <g stroke="#fff" strokeLinecap="round">
-            <g strokeWidth="14">
-              <path d="M783 183 L421 479" /><path d="M539 80 L539 700" /><path d="M-600 300 L700 290" />
-              <path d="M500 80 L500 700" /><path d="M-600 500 L850 500" />
-            </g>
-            <g strokeWidth="6" opacity=".95">
-              {Array.from({ length: 26 }, (_, i) => <path key={'v' + i} d={`M${60 * (i - 10) + 20} 40 L${60 * (i - 10) + 20} 1300`} />)}
-              {Array.from({ length: 21 }, (_, i) => <path key={'h' + i} d={`M-600 ${60 * i + 90} L840 ${60 * i + 90}`} />)}
-              {Array.from({ length: 8 }, (_, i) => <path key={'d' + i} d={`M${560 + i * 36} 300 L${780 + i * 8} ${520 + i * 10}`} />)}
-            </g>
-          </g>}
-          {sf && <path d="M-243 373 L264 370 L266 452 L-240 455 Z" fill="#E3F1EC" opacity=".85" />}
-          <g fill="#8796A0" fontFamily="DM Sans, sans-serif" fontWeight="600" fontSize="11" letterSpacing="1.4" textAnchor="middle">
-            {(sf ? LABELS : CITY_LABELS[city] ?? []).map(([t, x, y]) => <text key={t} x={x} y={y}>{t}</text>)}
-          </g>
-          {sf && <text x="900" y="110" fill="#80B0CE" fontFamily="DM Sans, sans-serif" fontSize="13" fontStyle="italic" textAnchor="end">San Francisco Bay</text>}
-        </g>
-      </svg>
+    <div className={`mk-map${isStatic ? ' is-static' : ''}`} ref={box}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={onDouble}>
+      <div className="mk-map__tiles" aria-hidden="true">
+        {tiles.map(t => <img key={t.k} src={t.src} alt="" draggable={false} style={{ left: t.left, top: t.top }} />)}
+      </div>
+      <div className="mk-map__wash" aria-hidden="true" />
 
       {clusters.map(c => {
-        if (c.left < -40 || c.top < -20 || c.left > size.w + 40 || c.top > size.h + 20) return null;
-        if (c.venues.length > 1 && !isStatic) {
-          const all = c.venues.flatMap(v => v.list);
+        if (c.left < -60 || c.top < -30 || c.left > size.w + 60 || c.top > size.h + 30) return null;
+        if (c.venues.length > 1) {
+          const all = c.venues.flatMap(x => x.list);
           const cheapest = all.reduce((a, b) => (a.price <= b.price ? a : b));
           const active = all.some(s => s.id === activeId);
           return (
             <button key={c.venues[0].vid} type="button" className={`mk-pin mk-pin--cluster${active ? ' is-active' : ''}`} style={{ left: c.left, top: c.top }}
               aria-label={`${c.venues.length} venues, ${all.length} spaces, from ${money(cheapest.price)}. Zoom in`}
-              onClick={() => { setCenter({ x: c.x, y: c.y }); setZoom(z => Math.min(6, z * 2)); }}>
+              onClick={() => zoomTo(z + 2, c.at)}>
               <b>{c.venues.length}</b> venues
             </button>
           );
         }
         const { vid, list } = c.venues[0];
-        const v = venueOf(list[0]);
+        const ven = venueOf(list[0]);
         const cheapest = list.reduce((a, b) => (a.price <= b.price ? a : b));
         const active = list.some(s => s.id === activeId);
         const text = label ? label(cheapest) : money(cheapest.price);
         if (isStatic) return <span key={vid} className="mk-pin is-active is-dot" style={{ left: c.left, top: c.top }} aria-hidden="true" />;
         return (
-          <button
-            key={vid}
-            type="button"
-            className={`mk-pin${active ? ' is-active' : ''}`}
-            style={{ left: c.left, top: c.top }}
-            aria-label={`${v.name}, from ${text}${list.length > 1 ? `, ${list.length} spaces` : ''}`}
-            onMouseEnter={() => onHover?.(cheapest.id)}
-            onMouseLeave={() => onHover?.(null)}
-            onFocus={() => onHover?.(cheapest.id)}
-            onBlur={() => onHover?.(null)}
-            onClick={() => onSelect?.(active && activeId ? activeId : cheapest.id)}
-          >
+          <button key={vid} type="button" className={`mk-pin${active ? ' is-active' : ''}`} style={{ left: c.left, top: c.top }}
+            aria-label={`${ven.name}, from ${text}${list.length > 1 ? `, ${list.length} spaces` : ''}`}
+            onMouseEnter={() => onHover?.(cheapest.id)} onMouseLeave={() => onHover?.(null)}
+            onFocus={() => onHover?.(cheapest.id)} onBlur={() => onHover?.(null)}
+            onClick={() => onSelect?.(active && activeId ? activeId : cheapest.id)}>
             {text}{list.length > 1 && <small>+{list.length - 1}</small>}
           </button>
         );
       })}
 
-      {overlay?.(pos)}
+      {overlay?.((ven) => pos(ll(ven)))}
 
       {!isStatic && (
         <div className="mk-map__zoom">
-          <button type="button" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(6, z * 1.4))}><Plus /></button>
-          <button type="button" aria-label="Zoom out" onClick={() => { setZoom(z => Math.max(0.8, z / 1.4)); if (zoom / 1.4 <= 1.05) setCenter(null); }}><Minus /></button>
+          <button type="button" aria-label="Zoom in" onClick={() => zoomTo(z + 1)}><Plus /></button>
+          <button type="button" aria-label="Zoom out" onClick={() => zoomTo(z - 1)}><Minus /></button>
         </div>
       )}
+      <a className="mk-map__credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
     </div>
   );
 }

@@ -106,9 +106,10 @@ export default function TeamPage() {
           onHover={setHover}
           onSelect={openListing}
           padBottom={window.innerWidth < 768 ? 0 : mode ? 380 : 200}
+          fitTo={Array.from(venuePeople.keys()).map(vid => venueOf(SPACES.find(s => s.venueId === vid)!))}
           overlay={(pos) => Array.from(venuePeople.entries()).map(([vid, ids]) => {
             const v = venueOf(SPACES.find(s => s.venueId === vid)!);
-            const p = pos(v.x, v.y);
+            const p = pos(v);
             const names = ids.map(id => person(id).name).join(', ');
             return (
               <button key={vid} type="button" className={`mk-face${venueFocus === vid ? ' is-active' : ''}${mode ? ' is-quiet' : ''}`} style={p}
