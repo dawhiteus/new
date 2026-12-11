@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Menu, X } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { UniversalNav } from '../nav/UniversalNav';
@@ -14,6 +16,9 @@ function LayoutInner() {
 
   const isFullscreen = location.pathname === '/workplace/liquid-ai';
   const isMarketplace = location.pathname.startsWith('/marketplace');
+  // Under 768px the app sidebar folds into a left sheet opened from a slim top bar (styles/app-v5.css).
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => { setNavOpen(false); }, [location.pathname]);
 
   if (isFullscreen) {
     return (
@@ -32,6 +37,23 @@ function LayoutInner() {
       overflow: 'hidden',
     }}>
       <div className="app-nav" style={{ display: 'contents' }}><UniversalNav /></div>
+
+      {!isMarketplace && (
+        <DialogPrimitive.Root open={navOpen} onOpenChange={setNavOpen}>
+          <div className="ls-mtop">
+            <DialogPrimitive.Trigger className="ls-mtop__btn" aria-label="Open navigation"><Menu aria-hidden="true" /></DialogPrimitive.Trigger>
+            <span className="ls-mtop__brand">LiquidSpace</span>
+          </div>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="ls-side-scrim" />
+            <DialogPrimitive.Content className="ls-side ls-side--left ls-nav-sheet" aria-describedby={undefined}>
+              <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
+              <DialogPrimitive.Close className="ls-dlg__x" aria-label="Close navigation"><X aria-hidden="true" /></DialogPrimitive.Close>
+              <UniversalNav />
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
 
       <div
         style={{

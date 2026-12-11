@@ -49,7 +49,7 @@ export const CardHead = ({ title, sub, right, style }: { title: string; sub?: Re
       <div style={{ fontSize: 16, fontWeight: 600, color: T.heading, fontFamily: FONT }}>{title}</div>
       {sub && <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{sub}</div>}
     </div>
-    {right && <div style={{ flexShrink: 0 }}>{right}</div>}
+    {right && <div style={{ flexShrink: 0, maxWidth: '100%' }}>{right}</div>}
   </div>
 );
 
@@ -140,7 +140,7 @@ export function Pager({ pageSize, onPageSize, page, totalPages, onPage, start, c
 }) {
   const pb = (on: boolean, disabled = false): React.CSSProperties => ({ minWidth: 32, height: 32, padding: '0 10px', borderRadius: 6, border: on ? `1px solid ${T.ls500}` : `1px solid transparent`, background: on ? T.ls100 : 'transparent', color: on ? T.ls500 : disabled ? T.disabled : T.text, fontSize: 13, fontWeight: on ? 600 : 500, fontFamily: FONT, cursor: disabled ? 'default' : 'pointer' });
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px', borderTop: `1px solid ${T.border}`, fontSize: 13, color: T.muted, fontFamily: FONT, ...NUM }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '12px 20px', borderTop: `1px solid ${T.border}`, fontSize: 13, color: T.muted, fontFamily: FONT, ...NUM }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span>Rows per page</span>
         <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))} style={{ ...selectStyle, height: 32 }}>
@@ -148,7 +148,7 @@ export function Pager({ pageSize, onPageSize, page, totalPages, onPage, start, c
         </select>
         <span>{total === 0 ? '0' : `${start + 1}–${start + count}`} of {total}</span>
       </div>
-      <div style={{ display: 'flex', gap: 2 }}>
+      <div style={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
         <button onClick={() => onPage(Math.max(1, page - 1))} disabled={page === 1} style={pb(false, page === 1)}>Previous</button>
         {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => <button key={p} onClick={() => onPage(p)} style={pb(p === page)}>{p}</button>)}
         <button onClick={() => onPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} style={pb(false, page === totalPages)}>Next</button>

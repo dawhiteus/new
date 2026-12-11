@@ -123,3 +123,20 @@ body:has(.ls-app) :is(.ls-dlg, .ls-dd, .ls-side, .ls-tip, .ls-toasts, [data-radi
   --ls-btn-size: 14px;
   font-family: var(--ls-font);
 }
+
+/* ---------- Phone navigation (app pages) ----------
+   Under 768px the 244px sidebar is hidden; a 56px top bar opens it as a left sheet. */
+.ls-mtop { display: none; }
+.ls-side--left { left: 0; right: auto; width: min(300px, 86vw); overflow-y: auto; padding-top: 48px; }
+.ls-nav-sheet > aside { width: 100% !important; min-height: 100%; border-right: 0 !important; }
+.ls-nav-sheet > .ls-dlg__x { top: 8px; right: 8px; }
+@media (max-width: 767px) {
+  .app-shell.ls-app { flex-direction: column; }
+  .app-shell.ls-app > .app-nav > * { display: none !important; }
+  .ls-mtop { display: flex; align-items: center; gap: 8px; flex: none; height: 56px; padding: 0 12px; background: var(--ls-surface-card); border-bottom: 1px solid var(--ls-border-line); }
+  .ls-mtop__btn { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: var(--ls-radius-sm); background: transparent; color: var(--ls-text-heading); cursor: pointer; }
+  .ls-mtop__btn:hover { background: var(--ls-surface-wash); }
+  .ls-mtop__btn:focus-visible { outline: var(--ls-focus-ring); outline-offset: 0; }
+  .ls-mtop__btn svg { width: 22px; height: 22px; }
+  .ls-mtop__brand { font: 700 16px/1 var(--ls-font); color: var(--ls-text-heading); }
+}
