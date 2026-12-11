@@ -160,7 +160,7 @@ export function OfficeTerms({ space }: { space: Space }) {
 }
 
 export function BookingPanel({ space, compact = false }: { space: Space; compact?: boolean; onRoom?: (id: string) => void }) {
-  const { slot, setSlot, openCheckout, left } = useStore();
+  const { slot, setSlot, openCheckout, left, openTour } = useStore();
   const people = Math.min(space.capacity, slot.people);
   const hours = Array.from({ length: space.openTo - space.openFrom + 1 }, (_, i) => space.openFrom + i);
   const from = Math.max(space.openFrom, Math.min(slot.from, space.openTo - 1));
@@ -209,6 +209,7 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
         onClick={() => openCheckout(space.id, { date: slot.date, from, to, people })}>
         {monthly ? 'Request this space' : space.instant ? 'Book' : 'Request to book'}
       </button>
+      {monthly && <button type="button" className="ls-btn ls-btn--secondary mk-full" onClick={() => openTour(space.id)}><CalendarDays /> Schedule a tour</button>}
       <dl className="ls-kv">
         {!monthly && <><dt>When</dt><dd>{dateLabel(slot.date)}{space.unit === 'hour' ? `, ${rangeLabel(from, to)}` : ''}</dd></>}
         <dt>Total</dt><dd>{money(total)}</dd>
@@ -325,7 +326,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
 /* Side sheet over search results. Keeps your place; opens the full page on request. */
 export function ListingSheet() {
-  const { listingId, closeListing, openCheckout, slot } = useStore();
+  const { listingId, closeListing, openCheckout, slot, openTour } = useStore();
   const space = listingId ? spaceById(listingId) : undefined;
   if (!space) return <Dialog open={false} onClose={closeListing} kind="sheet" title="">{null}</Dialog>;
   const venue = venueOf(space);
@@ -344,6 +345,7 @@ export function ListingSheet() {
       aside={<><b className="mk-sheet-price">{priceLabel(space)}</b><span className="mk-hide-sm">· {money(total)} {space.unit === 'hour' ? `for ${rangeLabel(from, to)}` : 'for your time'}</span></>}
       foot={<>
         <Link className="ls-btn ls-btn--secondary" to={`/marketplace/search/space/${space.id}`} onClick={closeListing}><ExternalLink /> Full page</Link>
+        {space.unit === 'month' && <button type="button" className="ls-btn ls-btn--secondary" onClick={() => openTour(space.id)}><CalendarDays /> Schedule a tour</button>}
         <button type="button" className="ls-btn ls-btn--primary" data-autofocus disabled={blocked} title={blocked ? 'Pick a free time first' : undefined}
           onClick={() => openCheckout(space.id, { date: slot.date, from, to, people: Math.min(space.capacity, slot.people) })}>{space.unit === 'month' ? 'Request' : space.instant ? 'Book' : 'Request to book'}</button>
       </>}

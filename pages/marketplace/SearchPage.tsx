@@ -7,6 +7,7 @@ import { ResultCard } from '../../marketplace/parts';
 import { MapView, inArea, type Area } from '../../marketplace/MapView';
 import { findTime, whenLabel } from '../../marketplace/availability';
 import { SearchBar } from '../../marketplace/SearchBar';
+import { SaveSearch } from '../../marketplace/SavedSearches';
 import { Dialog, Menu } from '../../marketplace/ui';
 import { AMENITIES, CITIES, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
 import { EMPTY_FILTERS, useStore, type Filters, type Search } from '../../marketplace/store';
@@ -204,6 +205,7 @@ export default function SearchPage() {
               {area && <> · <button type="button" className="mk-linkbtn" onClick={showWhole}>Show all of {where}</button></>}
             </p>
             <div className="mk-results__tools">
+              <SaveSearch />
               <Menu label="Sort results" align="end" triggerClass="ls-btn ls-btn--ghost ls-btn--sm"
                 trigger={<><ArrowUpDown aria-hidden="true" /> {SORT_LABEL[sort]} <ChevronDown aria-hidden="true" /></>}
                 items={(Object.keys(SORT_LABEL) as Sort[]).map(k => ({ label: SORT_LABEL[k], checked: sort === k, onSelect: () => setSort(k) }))} />

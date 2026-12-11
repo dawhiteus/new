@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { CalendarPlus, Clock, Eye, FileText, MapPin, MessageSquare, MoreHorizontal, Pencil, RotateCcw, Star, XCircle } from 'lucide-react';
 import { PageHead } from '../../marketplace/parts';
 import { Dialog, Menu, Photo, useToast } from '../../marketplace/ui';
-import { money, rangeLabel, spaceById, venueOf, type Booking } from '../../marketplace/data';
+import { hourLabel, money, rangeLabel, spaceById, venueOf, type Booking } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 
 const BADGE: Record<Booking['status'], string> = {
@@ -12,7 +12,7 @@ const BADGE: Record<Booking['status'], string> = {
 };
 
 export default function ReservationsPage() {
-  const { bookings, cancelBooking, openListing, openCheckout } = useStore();
+  const { bookings, cancelBooking, openListing, openCheckout, openTour } = useStore();
   const toast = useToast();
   const [tab, setTab] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming');
   const [cancelId, setCancelId] = useState<string | null>(null);
@@ -33,13 +33,13 @@ export default function ReservationsPage() {
         { label: 'View details', icon: <Eye />, onSelect: () => setDetails(b) },
         ...(live ? [
           { label: 'Add to calendar', icon: <CalendarPlus />, onSelect: () => toast({ tone: 'success', text: 'Added to your calendar' }) },
-          { label: 'Change time', icon: <Pencil />, onSelect: () => openCheckout(s.id, { date: b.date, from: b.from, to: b.to, people: b.people }) },
+          { label: 'Change time', icon: <Pencil />, onSelect: () => (b.kind === 'tour' ? openTour(s.id) : openCheckout(s.id, { date: b.date, from: b.from, to: b.to, people: b.people })) },
         ] : [
           { label: 'Book again', icon: <RotateCcw />, onSelect: () => openCheckout(s.id, { from: b.from, to: b.to, people: b.people }) },
           { label: 'Download receipt', icon: <FileText />, onSelect: () => toast({ tone: 'info', text: 'Receipt is ready', small: 'In the prototype nothing is downloaded' }) },
         ]),
         { label: 'Message host', icon: <MessageSquare />, onSelect: () => toast({ tone: 'info', text: 'Opens Messages with the host' }) },
-        ...(live ? [{ divider: true, label: '' }, { label: 'Cancel booking', icon: <XCircle />, danger: true, onSelect: () => setCancelId(b.id) }] : []),
+        ...(live ? [{ divider: true, label: '' }, { label: b.kind === 'tour' ? 'Cancel tour' : 'Cancel booking', icon: <XCircle />, danger: true, onSelect: () => setCancelId(b.id) }] : []),
       ]} />
     );
   };
@@ -73,13 +73,13 @@ export default function ReservationsPage() {
                   <div className="mk-upc__date" aria-hidden="true"><span>{dow}</span><b>{rest.split(' ')[1]}</b><span>{rest.split(' ')[0]}</span></div>
                   <Photo src={s.photos[0]} className="mk-upc__img" />
                   <div className="mk-upc__body">
-                    <p className="mk-upc__name">{s.name} at {v.name}</p>
-                    <p className="mk-meta-line"><Clock aria-hidden="true" /> {b.dateLabel} · {s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'} · {b.people} {b.people === 1 ? 'person' : 'people'}</p>
+                    <p className="mk-upc__name">{b.kind === 'tour' ? 'Tour of ' : ''}{s.name} at {v.name}</p>
+                    <p className="mk-meta-line"><Clock aria-hidden="true" /> {b.dateLabel} · {b.kind === 'tour' ? `${hourLabel(b.from)} · ${b.tourBy}` : <>{s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'} · {b.people} {b.people === 1 ? 'person' : 'people'}</>}</p>
                     <p className="mk-meta-line"><MapPin aria-hidden="true" /> {v.address}</p>
                   </div>
                   <div className="mk-upc__side">
-                    <span className={`ls-status ${BADGE[b.status]}`}>{b.status === 'Requested' ? 'Waiting for approval' : b.status}</span>
-                    <span className="mk-upc__cost">{money(b.total)}</span>
+                    <span className={`ls-status ${BADGE[b.status]}`}>{b.status === 'Requested' ? (b.kind === 'tour' ? 'Waiting for the host' : 'Waiting for approval') : b.status}</span>
+                    <span className="mk-upc__cost">{b.kind === 'tour' ? 'Tour' : money(b.total)}</span>
                     <div className="mk-upc__actions">
                       <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openListing(s.id)}>View space</button>
                       {rowMenu(b)}

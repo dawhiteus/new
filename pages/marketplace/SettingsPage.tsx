@@ -1,18 +1,26 @@
 // Settings in sections, each saved on its own. Company billing explained, not hidden.
-import React, { useState } from 'react';
-import { Building2, CreditCard, KeyRound, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Building2, CreditCard, KeyRound, ShieldCheck } from 'lucide-react';
+import { useStore, type AlertFreq } from '../../marketplace/store';
+import { ALERT_LABEL, savedSummary } from '../../marketplace/SavedSearches';
 import { PageHead } from '../../marketplace/parts';
 import { Avatar, Dialog, useToast } from '../../marketplace/ui';
 import { COMPANY, MEMBER, money } from '../../marketplace/data';
 
 const SECTIONS = [
-  ['profile', 'Profile'], ['security', 'Sign-in and security'], ['notifications', 'Notifications'], ['privacy', 'Privacy'], ['payment', 'Payment'],
+  ['profile', 'Profile'], ['security', 'Sign-in and security'], ['notifications', 'Notifications'], ['searches', 'Saved searches'], ['privacy', 'Privacy'], ['payment', 'Payment'],
 ] as const;
 
 export default function SettingsPage() {
   const toast = useToast();
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const [mfaOpen, setMfaOpen] = useState(false);
+  const { savedSearches, updateSavedSearch, deleteSavedSearch, runSavedSearch } = useStore();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  // Arriving from "Manage saved searches" lands on that section.
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [hash]);
   const touch = (k: string) => setDirty(d => ({ ...d, [k]: true }));
   const save = (k: string, msg: string) => { setDirty(d => ({ ...d, [k]: false })); toast({ tone: 'success', text: msg }); };
   const Save = ({ k, msg }: { k: string; msg: string }) => (
@@ -70,6 +78,33 @@ export default function SettingsPage() {
               ))}
             </div>
             <Save k="notif" msg="Notification settings saved" />
+          </section>
+
+          <section id="set-searches" className="mk-panel">
+            <h2 className="mk-h2">Saved searches</h2>
+            {savedSearches.length === 0
+              ? <p className="ls-meta" style={{ margin: '12px 0 0' }}>No saved searches. Use Save search on Search & Browse to keep one and hear about new spaces.</p>
+              : (
+                <ul className="mk-setlist mk-saved">
+                  {savedSearches.map(x => (
+                    <li key={x.id}>
+                      <Bell aria-hidden="true" />
+                      <div>
+                        <p className="ls-label">{x.name}{x.fresh > 0 && <span className="ls-status ls-status--info mk-saved__new">{x.fresh} new</span>}</p>
+                        <p className="ls-meta">{savedSummary(x)} · saved {x.created}</p>
+                      </div>
+                      <div className="mk-saved__actions">
+                        <select className="ls-select" aria-label={`Emails for ${x.name}`} value={x.alert}
+                          onChange={e => { updateSavedSearch(x.id, { alert: e.target.value as AlertFreq }); toast({ tone: 'success', text: `${ALERT_LABEL[e.target.value as AlertFreq]} for ${x.name}` }); }}>
+                          {(['daily', 'weekly', 'off'] as AlertFreq[]).map(a => <option key={a} value={a}>{ALERT_LABEL[a]}</option>)}
+                        </select>
+                        <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => { runSavedSearch(x.id); navigate('/marketplace/search'); }}>Run</button>
+                        <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => { deleteSavedSearch(x.id); toast({ tone: 'success', text: 'Saved search deleted' }); }}>Delete</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
           </section>
 
           <section id="set-privacy" className="mk-panel" onChange={() => touch('privacy')}>

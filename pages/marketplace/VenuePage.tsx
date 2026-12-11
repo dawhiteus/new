@@ -13,7 +13,7 @@ import { Rating, useToast } from '../../marketplace/ui';
 
 export default function VenuePage() {
   const { id } = useParams();
-  const { search, openListing } = useStore();
+  const { search, openListing, openTour } = useStore();
   const toast = useToast();
   const venue = id ? venueById(id) : undefined;
   const spaces = venue ? spacesAt(venue.id) : [];
@@ -127,6 +127,7 @@ export default function VenuePage() {
             {from(monthly, 'month') && <p className="mk-venueside__price"><b>{from(monthly, 'month')}</b> <span className="ls-meta">on a term</span></p>}
             <p className="mk-meta-line"><Clock aria-hidden="true" /> {venue.hours}</p>
             <button type="button" className="ls-btn ls-btn--primary mk-venueside__go" onClick={() => document.getElementById('spaces')?.scrollIntoView({ behavior: 'smooth' })}>See {spaces.length} {spaces.length === 1 ? 'space' : 'spaces'}</button>
+            {monthly.length > 0 && <button type="button" className="ls-btn ls-btn--secondary mk-venueside__go" onClick={() => openTour(monthly[0].id)}>Schedule a tour</button>}
             <div className="mk-host">
               <span className="ls-avatar">{venue.host.name.split(' ').map(p => p[0]).join('').slice(0, 2)}</span>
               <div><p className="ls-label" style={{ margin: 0 }}>{venue.host.name}</p><p className="ls-meta" style={{ margin: 0 }}>{venue.host.role} · {venue.host.replies}</p></div>

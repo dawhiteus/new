@@ -172,6 +172,8 @@ export const REVIEWS: Review[] = [];
 export interface Booking {
   id: string; spaceId: string; date: string; dateLabel: string; from: number; to: number; people: number;
   total: number; status: 'Confirmed' | 'Requested' | 'Completed' | 'Cancelled'; visible: boolean; note?: string;
+  /** A tour of a monthly space rather than a booking. */
+  kind?: 'tour'; tourBy?: 'In person' | 'Video call';
 }
 
 export const INITIAL_BOOKINGS: Booking[] = [

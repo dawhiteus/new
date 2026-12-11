@@ -39,6 +39,8 @@ export interface Filters {
 export const EMPTY_FILTERS: Filters = { instant: false, withinBudget: false, pro: false, free: false, maxPrice: 0, minCapacity: 0, amenities: [], hoods: [] };
 
 export interface Slot { date: string; from: number; to: number; people: number; }
+export type AlertFreq = 'daily' | 'weekly' | 'off';
+export interface SavedSearch { id: string; name: string; search: Search; filters: Filters; alert: AlertFreq; created: string; fresh: number; }
 export interface CheckoutPreset { date?: string; from?: number; to?: number; people?: number; }
 
 interface Store {
@@ -57,6 +59,10 @@ interface Store {
   listingId: string | null; openListing: (id: string) => void; closeListing: () => void;
   /** The date, hours and group size being considered on a listing. Starts from the search; moving between rooms keeps it. */
   slot: Slot; setSlot: (s: Partial<Slot>) => void;
+  tourId: string | null; openTour: (spaceId: string) => void; closeTour: () => void;
+  savedSearches: SavedSearch[]; saveSearch: (name: string, alert: AlertFreq) => string;
+  updateSavedSearch: (id: string, p: Partial<Pick<SavedSearch, 'name' | 'alert'>>) => void; deleteSavedSearch: (id: string) => void;
+  runSavedSearch: (id: string) => void;
   checkout: { spaceId: string; preset: CheckoutPreset; fromListing?: boolean } | null; openCheckout: (spaceId: string, preset?: CheckoutPreset) => void; closeCheckout: () => void; backToListing: () => void;
 }
 
@@ -67,14 +73,23 @@ export const useStore = () => {
   return s;
 };
 
+const search0: Search = { where: 'San Francisco', date: '2026-12-11', from: 9, to: 17, people: 1, type: 'all', mode: 'hourly', flex: false, anyTime: false, length: 2, moveIn: 'any', term: 'Month to month' };
+// Two searches Alex saved earlier (made-up).
+const INITIAL_SAVED: { id: string; name: string; search: Partial<Search>; filters: Partial<Filters>; alert: AlertFreq; created: string; fresh: number }[] = [
+  { id: 'ss-1', name: 'Meeting rooms for 6 in SoMa', search: { type: 'meeting', people: 6 }, filters: { hoods: ['SoMa'] }, alert: 'weekly', created: 'Nov 18', fresh: 2 },
+  { id: 'ss-2', name: 'Monthly offices for the design team', search: { mode: 'monthly', type: 'office', people: 4, moveIn: '2027-01', term: '12 months' }, filters: {}, alert: 'daily', created: 'Dec 2', fresh: 5 },
+];
+
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
-  const [search, setSearchState] = useState<Search>({ where: 'San Francisco', date: '2026-12-11', from: 9, to: 17, people: 1, type: 'all', mode: 'hourly', flex: false, anyTime: false, length: 2, moveIn: 'any', term: 'Month to month' });
+  const [search, setSearchState] = useState<Search>(search0);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
   const [collections, setCollections] = useState<Collection[]>(INITIAL_COLLECTIONS);
   const [threads, setThreads] = useState<Thread[]>(INITIAL_THREADS);
   const [listingId, setListingId] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<Store['checkout']>(null);
+  const [tourId, setTourId] = useState<string | null>(null);
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(() => INITIAL_SAVED.map(x => ({ ...x, search: { ...search0, ...x.search }, filters: { ...EMPTY_FILTERS, ...x.filters } })));
   const [slot, setSlotState] = useState<Slot>({ date: '2026-12-11', from: 9, to: 17, people: 1 });
 
   const spent = useMemo(() => COMPANY.spentBefore + bookings
@@ -124,6 +139,21 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     // Booking replaces the listing panel rather than stacking a modal on it.
     openCheckout: (spaceId, preset = {}) => { const fromListing = listingId === spaceId; setListingId(null); setCheckout({ spaceId, preset, fromListing }); },
     closeCheckout: () => setCheckout(null),
+    tourId, openTour: (id) => { setListingId(null); setTourId(id); }, closeTour: () => setTourId(null),
+    savedSearches,
+    saveSearch: (name, alert) => {
+      const id = 'ss-' + Date.now();
+      setSavedSearches(prev => [{ id, name, search, filters, alert, created: 'Dec 10', fresh: 0 }, ...prev]);
+      return id;
+    },
+    updateSavedSearch: (id, p) => setSavedSearches(prev => prev.map(x => x.id === id ? { ...x, ...p } : x)),
+    deleteSavedSearch: (id) => setSavedSearches(prev => prev.filter(x => x.id !== id)),
+    runSavedSearch: (id) => {
+      const x = savedSearches.find(y => y.id === id); if (!x) return;
+      setSearchState(x.search); setFilters(x.filters);
+      setSlotState(prev => ({ ...prev, date: x.search.date, from: x.search.from, to: x.search.to, people: x.search.people }));
+      setSavedSearches(prev => prev.map(y => y.id === id ? { ...y, fresh: 0 } : y));
+    },
     backToListing: () => { const id = checkout?.spaceId; setCheckout(null); if (id) setListingId(id); },
   };
 

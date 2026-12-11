@@ -27,6 +27,9 @@ export function spotsLeft(sp: Space, date: string): number {
   return Math.max(1, sp.capacity - Math.floor(sp.capacity * (((h >>> 4) % 90) / 100)));
 }
 
+/** Tours: hours the host already has a tour or is away (demo state, stable per space and day). */
+export const tourTaken = (spaceId: string, date: string, h: number) => hash(spaceId + date + 't' + h) % 4 === 0;
+
 /** Monthly spaces: when they can start. */
 export const availableFrom = (sp: Space) => ['now', 'Jan 4', 'Feb 1'][hash(sp.id) % 3];
 const AVAILABLE_ISO: Record<string, string> = { now: '2026-12-10', 'Jan 4': '2027-01-04', 'Feb 1': '2027-02-01' };

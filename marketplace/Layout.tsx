@@ -10,6 +10,7 @@ import { MarketplaceProvider } from './store';
 import { Dialog, ToastHost } from './ui';
 import { ListingSheet } from './Listing';
 import { Checkout } from './Checkout';
+import { TourDialog } from './Tour';
 
 export const MK_NAV = [
   { to: '/marketplace/home', label: 'Home', icon: Home },
@@ -52,6 +53,7 @@ export default function MarketplaceLayout() {
           <Outlet />
           <ListingSheet />
           <Checkout />
+          <TourDialog />
         </ToastHost>
       </div>
     </MarketplaceProvider>

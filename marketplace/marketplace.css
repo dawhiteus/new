@@ -971,3 +971,25 @@ dialog.ls-modal.mk-bk-modal[open] { height: min(92vh, 700px); }
 /* Keep map moves cheap: the map lays out on its own, and cards off screen skip layout and paint */
 .mk-map { contain: strict; }
 .mk-grid > .mk-card { content-visibility: auto; contain-intrinsic-size: auto 290px; }
+
+/* Schedule a tour */
+.mk-tour { display: grid; gap: 18px; }
+.mk-tour__space { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; }
+.mk-tour__img { height: 56px; border-radius: var(--ls-radius-sm); }
+.mk-tour .mk-meta-line { margin: 2px 0 0; }
+.mk-bookpanel .mk-full + .mk-full { margin-top: 8px; }
+
+/* Saved searches */
+.mk-saved { margin-top: 12px; }
+.mk-saved .ls-label, .mk-saved .ls-meta { margin: 0; }
+.mk-saved__new { margin-left: 10px; vertical-align: 1px; }
+.mk-saved__actions { display: flex; gap: 8px; align-items: center; }
+.mk-saved__actions .ls-select { width: auto; height: var(--ls-control-h-sm); }
+.mk-results__tools .ls-btn[aria-pressed="true"] { color: var(--ls-selected-text); }
+@media (max-width: 767px) {
+  .mk-saved li { grid-template-columns: auto minmax(0, 1fr); }
+  .mk-saved__actions { grid-column: 2; flex-wrap: wrap; }
+}
+.mk-tour .ls-chip:disabled { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
+.mk-tour .ls-segmented { justify-self: start; }
+@media (max-width: 767px) { .mk-results__tools { flex-wrap: wrap; } }

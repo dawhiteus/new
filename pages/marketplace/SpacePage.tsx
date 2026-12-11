@@ -8,7 +8,7 @@ import { useStore } from '../../marketplace/store';
 
 export default function SpacePage() {
   const { id } = useParams();
-  const { openCheckout, slot } = useStore();
+  const { openCheckout, slot, openTour } = useStore();
   const onRoom = useRoomSwitch(false);
   const space = id ? spaceById(id) : undefined;
   if (!space) {
@@ -41,6 +41,7 @@ export default function SpacePage() {
       </div>
       <div className="mk-phonebook">
         <span><b>{priceLabel(space)}</b></span>
+        {space.unit === 'month' && <button type="button" className="ls-btn ls-btn--secondary" onClick={() => openTour(space.id)}>Tour</button>}
         <button type="button" className="ls-btn ls-btn--primary" onClick={() => openCheckout(space.id, { date: slot.date, from: slot.from, to: slot.to, people: slot.people })}>{space.unit === 'month' ? 'Request' : space.instant ? 'Book' : 'Request to book'}</button>
       </div>
     </div>
