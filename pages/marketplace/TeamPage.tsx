@@ -3,7 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
-import { Menu, Photo, useToast } from '../../marketplace/ui';
+import { Menu, Photo, ratingText, useToast } from '../../marketplace/ui';
 import { DATES, PEOPLE, PHOTO_BY_INITIALS, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 
@@ -168,7 +168,7 @@ export default function TeamPage() {
                         onClick={() => { toggleSaved(s.id); toast({ tone: 'success', text: on ? 'Removed from Saved' : 'Saved' }); }}><Heart fill={on ? 'currentColor' : 'none'} /></button>
                     </div>
                     <div className="mk-pcard__body">
-                      <p className="mk-pcard__top"><b>{priceLabel(s)}</b><span className="mk-pcard__rate"><Star aria-hidden="true" /> {s.rating.toFixed(1)}</span></p>
+                      <p className="mk-pcard__top"><b>{priceLabel(s)}</b><span className="mk-pcard__rate"><Star aria-hidden="true" /> {ratingText(s.rating)}</span></p>
                       <p className="ls-meta">{s.type === 'desk' ? 'Desk' : s.name}</p>
                       <button type="button" className="mk-textbtn mk-pcard__venue" onClick={() => openListing(s.id)}>{v.name}</button>
                       <p className={`ls-meta mk-pcard__addr${there.length ? ' is-team' : ''}`}>{there.length ? `${there.map(p => p.name.split(' ')[0]).join(' and ')} ${there.length > 1 ? 'are' : 'is'} here` : v.address}</p>

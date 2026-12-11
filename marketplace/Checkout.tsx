@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CalendarPlus, Check, CheckCircle2, Info, MapPin, ShieldCheck, Star } from 'lucide-react';
-import { Avatar, Dialog, Disclosure, Photo, Stepper, useToast } from './ui';
+import { Avatar, Dialog, Disclosure, Photo, Stepper, ratingText, useToast } from './ui';
 import { COMPANY, DATES, MEMBER, PEOPLE, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf, type Booking } from './data';
 import { useStore } from './store';
 
@@ -101,7 +101,7 @@ export function Checkout() {
       <div>
         <p className="mk-rail__venue">{venue.name}</p>
         <p className="mk-rail__type">{space.type === 'desk' ? 'Hot desk, coworking' : space.name} · {priceLabel(space)}</p>
-        <p className="mk-rail__meta"><MapPin aria-hidden="true" /> {venue.hood} · <Star aria-hidden="true" /> {space.rating.toFixed(1)}</p>
+        <p className="mk-rail__meta"><MapPin aria-hidden="true" /> {venue.hood} · <Star aria-hidden="true" /> {ratingText(space.rating)}</p>
       </div>
       <div className="mk-rail__sum">
         <p className="mk-rail__total">{money(total)}</p>

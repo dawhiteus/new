@@ -228,7 +228,10 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
 
 /* ---------------- Small pieces ---------------- */
 
+export const ratingText = (v: number) => (v > 0 ? v.toFixed(1) : 'New');
+
 export function Rating({ value, count, compact = false }: { value: number; count?: number; compact?: boolean }) {
+  if (!value) return <span className="mk-rating is-new" aria-label="New, no reviews yet"><Star aria-hidden="true" /><b>New</b></span>;
   return (
     <span className="mk-rating" aria-label={`Rated ${value.toFixed(1)} out of 5${count ? `, ${count} reviews` : ''}`}>
       <Star aria-hidden="true" />

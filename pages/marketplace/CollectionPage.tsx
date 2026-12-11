@@ -8,7 +8,7 @@ import {
   MoreHorizontal, NotebookPen, Pencil, Plus, Share2, Sparkles, Star, Target, Trash2, X, Zap,
 } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
-import { Avatar, Dialog, Menu, Photo, useToast } from '../../marketplace/ui';
+import { Avatar, Dialog, Menu, Photo, ratingText, useToast } from '../../marketplace/ui';
 import { MEMBER, PEOPLE, SPACES, TYPE_LABEL, money, priceLabel, spaceById, venueOf, type CollectionSection, type Space, type SpaceType } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 
@@ -28,7 +28,7 @@ function match(s: Space, p: Profile) {
   n += s.capacity >= p.people ? 35 : Math.max(0, 35 - (p.people - s.capacity) * 4);
   n += s.price <= p.maxPrice ? 30 : Math.max(0, 30 - Math.round(((s.price - p.maxPrice) / Math.max(1, p.maxPrice)) * 40));
   n += p.types.length === 0 || p.types.includes(s.type) ? 20 : 0;
-  n += Math.round((s.rating - 4) * 15);
+  n += s.rating ? Math.round((s.rating - 4) * 15) : 0;
   return Math.max(0, Math.min(100, n));
 }
 
@@ -79,7 +79,7 @@ export function CollectionPage() {
 
   const downloadCsv = () => {
     const rows = [['Section', 'Venue', 'Address', 'Space', 'Type', 'Capacity', 'Price', 'Cost per person', 'Rating', 'Note']];
-    SECTIONS.forEach(sec => lists[sec.id].forEach(s => { const v = venueOf(s); rows.push([sec.title, v.name, v.address, s.name, TYPE_LABEL[s.type], String(s.capacity), priceLabel(s), money(perPerson(s)), s.rating.toFixed(1), col.notes?.[s.id] ?? '']); }));
+    SECTIONS.forEach(sec => lists[sec.id].forEach(s => { const v = venueOf(s); rows.push([sec.title, v.name, v.address, s.name, TYPE_LABEL[s.type], String(s.capacity), priceLabel(s), money(perPerson(s)), ratingText(s.rating), col.notes?.[s.id] ?? '']); }));
     const csv = rows.map(r => r.map(c => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -158,7 +158,7 @@ export function CollectionPage() {
                       <td className="is-num">{s.capacity}</td>
                       <td className="is-num">{priceLabel(s)}</td>
                       <td className="is-num">{s.price === 0 ? 'Free' : `${money(perPerson(s))}/${unitWord[s.unit]}`}</td>
-                      <td className="is-num"><span className="mk-cs__rate"><Star aria-hidden="true" /> {s.rating.toFixed(1)}</span></td>
+                      <td className="is-num"><span className="mk-cs__rate"><Star aria-hidden="true" /> {ratingText(s.rating)}</span></td>
                       {profile && <td>{matchCell(s)}</td>}
                       <td className="mk-cs__note">{col.notes?.[s.id]
                         ? <button type="button" className="mk-textbtn" title={col.notes[s.id]} onClick={() => { setNoteFor(s.id); setNoteText(col.notes![s.id]); }}>{col.notes[s.id]}</button>
@@ -190,7 +190,7 @@ export function CollectionPage() {
                   onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
                   <Photo src={s.photos[0]} className="mk-cs__cardimg" label={`${s.name} at ${v.name}`} />
                   <div className="mk-cs__cardbody">
-                    <div className="mk-cs__cardtop"><b>{priceLabel(s)}</b>{profile ? matchCell(s) : <span className="mk-cs__rate"><Star aria-hidden="true" /> {s.rating.toFixed(1)}</span>}</div>
+                    <div className="mk-cs__cardtop"><b>{priceLabel(s)}</b>{profile ? matchCell(s) : <span className="mk-cs__rate"><Star aria-hidden="true" /> {ratingText(s.rating)}</span>}</div>
                     <button type="button" className="mk-textbtn mk-cs__vname" onClick={() => openListing(s.id)}>{v.name}</button>
                     <p className="ls-meta">{s.name} · up to {s.capacity} · {v.hood}</p>
                     {col.notes?.[s.id] && <p className="mk-cs__cardnote">{col.notes[s.id]}</p>}

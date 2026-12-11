@@ -174,7 +174,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         <h3 className="mk-h3">Location</h3>
         <p className="mk-meta-line"><MapPin aria-hidden="true" /> {venue.address} · {venue.hood}</p>
         <div className="mk-minimap"><MapView spaces={[space]} activeId={space.id} focus={{ x: venue.x, y: venue.y }} static /></div>
-        <p className="ls-meta">{venue.hours}. 6 minutes walk from the nearest train.</p>
+        <p className="ls-meta">{venue.hours}.</p>
       </section>
 
       <section className="mk-section">
@@ -185,19 +185,12 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         </div>
       </section>
 
-      {reviews.length > 0 && (
-        <section className="mk-section">
-          <h3 className="mk-h3">Reviews <span className="mk-h3__sub">{venue.rating.toFixed(1)} from {venue.reviews}</span></h3>
-          <ul className="mk-reviews">
-            {reviews.map((r, i) => (
-              <li key={i}>
-                <div className="mk-reviews__head"><b>{r.name}</b><Rating value={r.rating} compact /><span className="ls-meta">{r.when}</span></div>
-                <p>{r.text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section className="mk-section">
+        <h3 className="mk-h3">Reviews</h3>
+        {venue.reviews > 0
+          ? <p className="mk-meta-line"><Rating value={venue.rating} compact /> Average of {venue.reviews} {venue.reviews === 1 ? 'review' : 'reviews'} from LiquidSpace members.</p>
+          : <p className="ls-meta" style={{ margin: 0 }}>No reviews yet. Members can rate a space after they book.</p>}
+      </section>
 
       <section className="mk-section">
         <h3 className="mk-h3">Cancellation</h3>

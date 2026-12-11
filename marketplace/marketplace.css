@@ -747,3 +747,6 @@ dialog.ls-modal.mk-bk-modal[open] { height: min(92vh, 700px); }
 .mk-colbar .ls-segmented button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mk-colbar .ls-segmented svg { margin-right: 0; }
 .mk-cs__table .mk-cs__instant { margin-left: 6px; vertical-align: -2px; }
+.mk-pin--cluster { background: var(--ls-ocean-900); color: #fff; border-color: var(--ls-ocean-900); font-weight: 500; }
+.mk-pin--cluster b { font-weight: 700; }
+.mk-pin--cluster:hover, .mk-pin--cluster.is-active { background: var(--ls-ocean-500); border-color: var(--ls-ocean-500); }
