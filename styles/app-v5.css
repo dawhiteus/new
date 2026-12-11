@@ -1,0 +1,103 @@
+/* LiquidSpace Design System v5.2 for the app pages (Operations, License Admin, Transaction Manager).
+   Tokens and components come from marketplace/v5 (a copy of the design-system repo's tokens/).
+   Everything outside the Marketplace sits in .ls.ls-compact: Compact density, DM Sans, v5.2 colour.
+   This file adds the app shell and the v5.2 look for the Radix primitives in components/ui. */
+@import '../marketplace/v5/liquidspace.css';
+@import '../marketplace/v5/components.css';
+
+/* ---------- App scope ---------- */
+.ls-app { font-family: var(--ls-font); color: var(--ls-text-body); background: var(--ls-surface-app); -webkit-font-smoothing: antialiased; }
+.ls-app :where(h1, h2, h3, h4, p) { font-family: var(--ls-font); }
+/* Tailwind font utilities and inline Inter stacks fall back to DM Sans inside the app. */
+.ls-app [style*="Inter"], .ls-app .font-sans { font-family: var(--ls-font) !important; }
+
+/* ---------- Modal shell (Radix Dialog, components/ui/dialog.tsx) ---------- */
+.ls-dlg-scrim { position: fixed; inset: 0; z-index: 50; background: var(--ls-surface-scrim); }
+.ls-dlg {
+  position: fixed; top: 50%; left: 50%; z-index: 51; transform: translate(-50%, -50%);
+  width: min(calc(100vw - 32px), var(--ls-layout-modal-md)); max-height: min(92vh, 860px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--ls-surface-card); border-radius: var(--ls-radius-lg); box-shadow: var(--ls-shadow-modal);
+  font-family: var(--ls-font); color: var(--ls-text-body); outline: none;
+}
+.ls-dlg--sm { width: min(calc(100vw - 32px), var(--ls-layout-modal-sm)); }
+.ls-dlg--lg { width: min(calc(100vw - 32px), var(--ls-layout-modal-lg)); }
+.ls-dlg--xl { width: min(calc(100vw - 32px), 1200px); max-height: 92vh; }
+/* Content that is not split into head / body / foot gets the standard padding and scrolls. */
+.ls-dlg.is-plain { padding: 24px; overflow-y: auto; display: grid; gap: 16px; align-content: start; }
+.ls-dlg__x {
+  position: absolute; top: 14px; right: 14px; z-index: 2; width: 32px; height: 32px; display: grid; place-items: center;
+  border: 0; border-radius: var(--ls-radius-sm); background: transparent; color: var(--ls-text-secondary); cursor: pointer;
+}
+.ls-dlg__x:hover { background: var(--ls-surface-wash); color: var(--ls-text-heading); }
+.ls-dlg__x:focus-visible { outline: var(--ls-focus-ring); outline-offset: 0; }
+.ls-dlg__x svg { width: 20px; height: 20px; }
+.ls-dlg__head { display: grid; gap: 4px; padding: 20px 56px 16px 24px; border-bottom: 1px solid var(--ls-border-hairline); flex: none; text-align: left; }
+.ls-dlg.is-plain .ls-dlg__head { padding: 0 40px 0 0; border: 0; }
+.ls-dlg__title { margin: 0; font: 600 18px/1.3 var(--ls-font); color: var(--ls-text-heading); letter-spacing: -.01em; }
+.ls-dlg--lg .ls-dlg__title, .ls-dlg--xl .ls-dlg__title { font-size: 20px; }
+.ls-dlg__sub { margin: 0; font: 400 13px/1.45 var(--ls-font); color: var(--ls-text-secondary); }
+.ls-dlg__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px; }
+.ls-dlg__foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--ls-border-hairline); background: var(--ls-surface-card); flex: none; }
+.ls-dlg.is-plain .ls-dlg__foot { padding: 8px 0 0; border: 0; margin-top: 4px; }
+.ls-dlg__foot .ls-dlg__aside { margin-right: auto; color: var(--ls-text-secondary); font: 400 13px/1.3 var(--ls-font); }
+@media (max-width: 600px) {
+  .ls-dlg, .ls-dlg--sm, .ls-dlg--lg, .ls-dlg--xl { top: auto; bottom: 0; left: 0; transform: none; width: 100vw; max-height: 92vh; border-radius: var(--ls-radius-lg) var(--ls-radius-lg) 0 0; }
+  .ls-dlg__foot { justify-content: stretch; }
+  .ls-dlg__foot > .ls-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ls-dlg-scrim[data-state="open"] { animation: ls-fade-in 160ms ease; }
+  .ls-dlg[data-state="open"] { animation: ls-dlg-in 180ms cubic-bezier(.2,.8,.2,1); }
+  @keyframes ls-dlg-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 600px) {
+  .ls-dlg[data-state="open"] { animation: ls-sheet-up 200ms cubic-bezier(.2,.8,.2,1); }
+  @keyframes ls-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
+/* Confirm: small modal with an icon for destructive actions. */
+.ls-confirm__row { display: flex; gap: 14px; align-items: flex-start; }
+.ls-confirm__icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ls-status-danger-tint); color: var(--ls-status-danger-text); }
+.ls-confirm__icon.is-info { background: var(--ls-status-info-tint); color: var(--ls-status-info-text); }
+.ls-confirm__icon svg { width: 20px; height: 20px; }
+.ls-btn--danger { background: var(--ls-status-danger-text); color: #fff; }
+.ls-btn--danger:hover { background: #8f1e18; }
+
+/* ---------- Menu panel (Radix DropdownMenu, components/ui/dropdown-menu.tsx) ---------- */
+.ls-dd {
+  z-index: 60; min-width: 200px; padding: 6px; display: grid;
+  background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-md); box-shadow: var(--ls-shadow-float);
+  font-family: var(--ls-font); color: var(--ls-text-body); max-height: var(--radix-dropdown-menu-content-available-height, 70vh); overflow-y: auto;
+}
+.ls-dd__item {
+  position: relative; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: var(--ls-radius-sm);
+  font: 400 13px/1 var(--ls-font); color: var(--ls-text-body); cursor: pointer; outline: none; user-select: none; white-space: nowrap;
+}
+.ls-dd__item[data-highlighted] { background: var(--ls-surface-wash); }
+.ls-dd__item:focus-visible { box-shadow: inset 0 0 0 2px var(--ls-ocean-500); }
+.ls-dd__item[data-disabled] { color: var(--ls-text-disabled); pointer-events: none; }
+.ls-dd__item svg { width: 16px; height: 16px; color: var(--ls-text-muted); flex: none; }
+.ls-dd__item.is-danger, .ls-dd__item.is-danger svg { color: var(--ls-status-danger-text); }
+.ls-dd__item.is-check { padding-left: 32px; }
+.ls-dd__tick { position: absolute; left: 10px; display: grid; place-items: center; width: 16px; }
+.ls-dd__tick svg { color: var(--ls-ocean-500); }
+.ls-dd__label { padding: 8px 10px 4px; font: 600 11px/1.2 var(--ls-font); text-transform: uppercase; letter-spacing: .08em; color: var(--ls-text-muted); }
+.ls-dd__sep { height: 1px; margin: 6px 0; background: var(--ls-border-hairline); }
+.ls-dd__kbd { margin-left: auto; font: 400 12px/1 var(--ls-font); color: var(--ls-text-muted); }
+
+/* ---------- Toasts (components/ui/toast.tsx) ---------- */
+.ls-toasts { z-index: 1000; }
+.ls-toast--error { --_c: var(--ls-status-danger-dot); }
+.ls-toast--info { --_c: var(--ls-status-info-dot); }
+
+/* ---------- Tooltip ---------- */
+.ls-tip { z-index: 70; max-width: 280px; padding: 6px 10px; border-radius: var(--ls-radius-sm); background: var(--ls-ocean-900); color: #fff; font: 500 12px/1.4 var(--ls-font); box-shadow: var(--ls-shadow-float); }
+
+/* ---------- Side sheet (AI drawer) ---------- */
+.ls-side-scrim { position: fixed; inset: 0; z-index: 80; background: var(--ls-surface-scrim); }
+.ls-side {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 81; width: min(440px, 100vw); display: flex; flex-direction: column;
+  background: var(--ls-surface-card); box-shadow: var(--ls-shadow-modal); font-family: var(--ls-font); outline: none;
+}
+.ls-side.is-wide { width: min(720px, 100vw); }

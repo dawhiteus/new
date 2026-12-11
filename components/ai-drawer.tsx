@@ -13,7 +13,7 @@ import {
   Clock,
   DollarSign,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from './ui/button';
 import type { AgentCard, Deal } from './BrokerFlow';
 
@@ -34,34 +34,34 @@ export interface AIDrawerProps {
 
 const severityConfig = {
   informational: {
-    bg: '#D4EDDA',
-    text: '#28A745',
-    border: '#28A745',
-    headerBg: '#28A745',
+    bg: 'var(--ls-status-success-tint)',
+    text: 'var(--ls-status-success-text)',
+    border: 'var(--ls-status-success-dot)',
+    headerBg: 'var(--ls-status-success-dot)',
     Icon: CheckCircle,
     label: 'Informational',
   },
   suggestion: {
-    bg: '#D6EAF8',
-    text: '#005B94',
-    border: '#005B94',
-    headerBg: '#005B94',
+    bg: 'var(--ls-status-info-tint)',
+    text: 'var(--ls-status-info-text)',
+    border: 'var(--ls-status-info-dot)',
+    headerBg: 'var(--ls-status-info-dot)',
     Icon: Lightbulb,
     label: 'Suggestion',
   },
   'needs-review': {
-    bg: '#FFF3CD',
-    text: '#B8860B',
-    border: '#FFA500',
-    headerBg: '#FFA500',
+    bg: 'var(--ls-status-warning-tint)',
+    text: 'var(--ls-status-warning-text)',
+    border: 'var(--ls-status-warning-dot)',
+    headerBg: 'var(--ls-status-warning-dot)',
     Icon: AlertTriangle,
     label: 'Needs Review',
   },
   escalation: {
-    bg: '#F8D7DA',
-    text: '#DC3545',
-    border: '#DC3545',
-    headerBg: '#DC3545',
+    bg: 'var(--ls-status-danger-tint)',
+    text: 'var(--ls-status-danger-text)',
+    border: 'var(--ls-status-danger-dot)',
+    headerBg: 'var(--ls-status-danger-dot)',
     Icon: AlertCircle,
     label: 'Escalation',
   },
@@ -226,7 +226,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     <div className="mb-5">
       <div
         className="mb-2 uppercase tracking-wide"
-        style={{ fontSize: '11px', fontWeight: 700, color: '#6B7280', fontFamily: 'Inter, sans-serif' }}
+        style={{ fontSize: '11px', fontWeight: 700, color: 'var(--ls-text-secondary)', fontFamily: 'var(--ls-font)' }}
       >
         {title}
       </div>
@@ -246,7 +246,6 @@ export function AIDrawer({
   dealContext,
   aiPersona,
 }: AIDrawerProps) {
-  const width = isExpanded ? 780 : 420;
   const hasContext = !!(agentCard && dealContext);
 
   const cfg = hasContext
@@ -257,39 +256,17 @@ export function AIDrawer({
   const content = hasContext ? getAnalysisContent(agentCard, dealContext) : null;
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Scrim */}
-          <motion.div
-            key="scrim"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-40"
-            style={{ backgroundColor: 'rgba(0,0,0,0.25)' }}
-            onClick={onClose}
-          />
-
-          {/* Drawer */}
-          <motion.div
-            key="drawer"
-            initial={{ x: '100%' }}
-            animate={{ x: 0, width }}
-            exit={{ x: '100%' }}
-            transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-            className="fixed top-0 right-0 h-full z-50 bg-white flex flex-col overflow-hidden"
-            style={{
-              width,
-              boxShadow: '-4px 0 24px rgba(0,0,0,0.15)',
-              borderLeft: `4px solid ${cfg.border}`,
-            }}
-          >
+    // v5.2 side sheet: overlays the page (no push), Deep Sea scrim, Escape and click outside close it,
+    // focus stays inside while open and returns to the button that opened it.
+    <DialogPrimitive.Root open={isOpen} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="ls-side-scrim" />
+        <DialogPrimitive.Content className={`ls-side${isExpanded ? ' is-wide' : ''}`} aria-describedby={undefined}>
+          <DialogPrimitive.Title className="sr-only">{hasContext ? agentCard!.title : 'Liquid AI'}</DialogPrimitive.Title>
             {/* ── Header ─────────────────────────────────────── */}
             <div
               className="flex items-center justify-between px-5 py-4 flex-shrink-0"
-              style={{ borderBottom: '1px solid #E5E7EB' }}
+              style={{ borderBottom: '1px solid var(--ls-border-line)' }}
             >
               <div className="flex items-center gap-3">
                 <div
@@ -301,12 +278,12 @@ export function AIDrawer({
                 <div>
                   <div
                     className="font-semibold leading-tight"
-                    style={{ fontSize: '15px', color: '#374151', fontFamily: 'Inter, sans-serif' }}
+                    style={{ fontSize: '15px', color: 'var(--ls-text-body)', fontFamily: 'var(--ls-font)' }}
                   >
                     {hasContext ? agentCard.title : 'AI Assistant'}
                   </div>
                   <div
-                    style={{ fontSize: '12px', color: '#6B7280', fontFamily: 'Inter, sans-serif' }}
+                    style={{ fontSize: '12px', color: 'var(--ls-text-secondary)', fontFamily: 'var(--ls-font)' }}
                   >
                     {hasContext ? agentCard.agent : 'LiquidAI'}
                     {hasContext && (
@@ -355,31 +332,31 @@ export function AIDrawer({
                   {/* Deal context strip */}
                   <div
                     className="flex items-center gap-4 rounded-lg px-4 py-3 mb-5"
-                    style={{ backgroundColor: '#F8F9FA', border: '1px solid #E5E7EB' }}
+                    style={{ backgroundColor: 'var(--ls-surface-wash)', border: '1px solid var(--ls-border-line)' }}
                   >
                     <div className="flex items-center gap-1.5">
-                      <TrendingUp className="h-3.5 w-3.5" style={{ color: '#6B7280' }} />
-                      <span style={{ fontSize: '12px', color: '#6B7280', fontFamily: 'Inter, sans-serif' }}>
+                      <TrendingUp className="h-3.5 w-3.5" style={{ color: 'var(--ls-text-secondary)' }} />
+                      <span style={{ fontSize: '12px', color: 'var(--ls-text-secondary)', fontFamily: 'var(--ls-font)' }}>
                         {dealContext.clientName}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span
                         className="rounded-full px-2 py-0.5 text-xs font-medium"
-                        style={{ backgroundColor: '#E0F0FF', color: '#005B94', fontFamily: 'Inter, sans-serif' }}
+                        style={{ backgroundColor: 'var(--ls-status-info-tint)', color: 'var(--ls-ocean-500)', fontFamily: 'var(--ls-font)' }}
                       >
                         {dealContext.dealStage}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <DollarSign className="h-3.5 w-3.5" style={{ color: '#6B7280' }} />
-                      <span style={{ fontSize: '12px', color: '#374151', fontWeight: 600, fontFamily: 'Inter, sans-serif' }}>
+                      <DollarSign className="h-3.5 w-3.5" style={{ color: 'var(--ls-text-secondary)' }} />
+                      <span style={{ fontSize: '12px', color: 'var(--ls-text-body)', fontWeight: 600, fontFamily: 'var(--ls-font)' }}>
                         {formatARR(dealContext.estValue)}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5" style={{ color: '#6B7280' }} />
-                      <span style={{ fontSize: '12px', color: '#6B7280', fontFamily: 'Inter, sans-serif' }}>
+                      <Clock className="h-3.5 w-3.5" style={{ color: 'var(--ls-text-secondary)' }} />
+                      <span style={{ fontSize: '12px', color: 'var(--ls-text-secondary)', fontFamily: 'var(--ls-font)' }}>
                         {dealContext.closeDate ?? dealContext.lastUpdated}
                       </span>
                     </div>
@@ -391,7 +368,7 @@ export function AIDrawer({
                       className="rounded-lg px-4 py-3"
                       style={{ backgroundColor: cfg.bg, borderLeft: `3px solid ${cfg.border}` }}
                     >
-                      <p style={{ fontSize: '14px', color: '#374151', fontFamily: 'Inter, sans-serif', lineHeight: 1.6 }}>
+                      <p style={{ fontSize: '14px', color: 'var(--ls-text-body)', fontFamily: 'var(--ls-font)', lineHeight: 1.6 }}>
                         {content.summary}
                       </p>
                     </div>
@@ -403,7 +380,7 @@ export function AIDrawer({
                       {content.analysis.map((point, i) => (
                         <div key={i} className="flex items-start gap-2.5">
                           <ChevronRight className="h-4 w-4 mt-0.5 flex-shrink-0" style={{ color: cfg.text }} />
-                          <p style={{ fontSize: '14px', color: '#374151', fontFamily: 'Inter, sans-serif', lineHeight: 1.55 }}>
+                          <p style={{ fontSize: '14px', color: 'var(--ls-text-body)', fontFamily: 'var(--ls-font)', lineHeight: 1.55 }}>
                             {point}
                           </p>
                         </div>
@@ -418,7 +395,7 @@ export function AIDrawer({
                         <div
                           key={i}
                           className="flex items-start gap-3 rounded-lg px-3 py-2.5"
-                          style={{ backgroundColor: '#F8F9FA', border: '1px solid #E5E7EB' }}
+                          style={{ backgroundColor: 'var(--ls-surface-wash)', border: '1px solid var(--ls-border-line)' }}
                         >
                           <span
                             className="flex-shrink-0 flex items-center justify-center rounded-full text-white text-xs font-bold"
@@ -426,13 +403,13 @@ export function AIDrawer({
                               backgroundColor: cfg.text,
                               width: '18px',
                               height: '18px',
-                              fontFamily: 'Inter, sans-serif',
+                              fontFamily: 'var(--ls-font)',
                               marginTop: '1px',
                             }}
                           >
                             {i + 1}
                           </span>
-                          <p style={{ fontSize: '13px', color: '#374151', fontFamily: 'Inter, sans-serif', lineHeight: 1.5 }}>
+                          <p style={{ fontSize: '13px', color: 'var(--ls-text-body)', fontFamily: 'var(--ls-font)', lineHeight: 1.5 }}>
                             {rec}
                           </p>
                         </div>
@@ -455,15 +432,15 @@ export function AIDrawer({
                           <div
                             key={label}
                             className="rounded-lg px-3 py-2.5"
-                            style={{ backgroundColor: '#F8F9FA', border: '1px solid #E5E7EB' }}
+                            style={{ backgroundColor: 'var(--ls-surface-wash)', border: '1px solid var(--ls-border-line)' }}
                           >
                             <div
-                              style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600, fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+                              style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600, fontFamily: 'var(--ls-font)', textTransform: 'uppercase', letterSpacing: '0.04em' }}
                             >
                               {label}
                             </div>
                             <div
-                              style={{ fontSize: '14px', color: '#374151', fontWeight: 600, fontFamily: 'Inter, sans-serif', marginTop: '2px' }}
+                              style={{ fontSize: '14px', color: 'var(--ls-text-body)', fontWeight: 600, fontFamily: 'var(--ls-font)', marginTop: '2px' }}
                             >
                               {value}
                             </div>
@@ -476,7 +453,7 @@ export function AIDrawer({
                   {/* Timestamp */}
                   <div
                     className="mt-2 mb-1"
-                    style={{ fontSize: '12px', color: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}
+                    style={{ fontSize: '12px', color: '#9CA3AF', fontFamily: 'var(--ls-font)' }}
                   >
                     Flagged {agentCard.timestamp} · {agentCard.agent}
                   </div>
@@ -486,13 +463,13 @@ export function AIDrawer({
                 <div className="flex flex-col items-center justify-center h-full px-6 text-center">
                   <Bot className="h-12 w-12 mb-4" style={{ color: '#D1D5DB' }} />
                   <p
-                    style={{ fontSize: '16px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
+                    style={{ fontSize: '16px', fontWeight: 600, color: 'var(--ls-text-body)', fontFamily: 'var(--ls-font)' }}
                   >
                     LiquidAI Assistant
                   </p>
                   <p
                     className="mt-2"
-                    style={{ fontSize: '14px', color: '#6B7280', fontFamily: 'Inter, sans-serif' }}
+                    style={{ fontSize: '14px', color: 'var(--ls-text-secondary)', fontFamily: 'var(--ls-font)' }}
                   >
                     Select an agent card from a deal row to see AI-powered analysis and recommendations.
                   </p>
@@ -504,7 +481,7 @@ export function AIDrawer({
             {hasContext && content && (
               <div
                 className="flex-shrink-0 px-5 py-4 flex items-center gap-3"
-                style={{ borderTop: '1px solid #E5E7EB', backgroundColor: '#FAFAFA' }}
+                style={{ borderTop: '1px solid var(--ls-border-line)', backgroundColor: '#FAFAFA' }}
               >
                 {content.actions.map((label, i) => (
                   <Button
@@ -517,8 +494,8 @@ export function AIDrawer({
                     }
                     style={
                       i === 0
-                        ? { backgroundColor: cfg.headerBg, fontFamily: 'Inter, sans-serif' }
-                        : { fontFamily: 'Inter, sans-serif' }
+                        ? { backgroundColor: cfg.headerBg, fontFamily: 'var(--ls-font)' }
+                        : { fontFamily: 'var(--ls-font)' }
                     }
                   >
                     {label}
@@ -526,16 +503,15 @@ export function AIDrawer({
                 ))}
                 <button
                   className="ml-auto text-sm hover:underline"
-                  style={{ color: '#6B7280', fontFamily: 'Inter, sans-serif' }}
+                  style={{ color: 'var(--ls-text-secondary)', fontFamily: 'var(--ls-font)' }}
                   onClick={onClose}
                 >
                   Dismiss
                 </button>
               </div>
             )}
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

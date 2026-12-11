@@ -1,183 +1,74 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-react';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+// v5.2 toasts (styles: .ls-toast in marketplace/v5/components.css).
+// Bottom right, at most 3 at once. Success closes after 4s, info after 6s, a toast with an action (Undo) after 8s;
+// warnings and errors stay until closed. No Provider: import { toast } and call it from anywhere.
+//
+//   toast.success('Requirement removed', { action: { label: 'Undo', onClick: restore } });
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 
 export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
-
-interface ToastItem {
-  id: string;
-  message: string;
-  variant: ToastVariant;
-  duration: number;
+export interface ToastOptions {
+  /** A second line in smaller type. */
+  detail?: string;
+  /** One action, such as Undo. Keeps the toast up for 8s. */
+  action?: { label: string; onClick: () => void };
+  /** Milliseconds; 0 keeps it until closed. Defaults by variant. */
+  duration?: number;
 }
 
-// ─── Module-level singleton (no Provider needed) ──────────────────────────────
+interface ToastItem extends ToastOptions { id: string; message: string; variant: ToastVariant }
 
 type AddFn = (item: ToastItem) => void;
 let _add: AddFn | null = null;
 
-function emit(message: string, variant: ToastVariant, duration = 4000) {
+function emit(message: string, variant: ToastVariant, opts?: number | ToastOptions) {
   if (!_add) return;
-  _add({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, message, variant, duration });
+  const o: ToastOptions = typeof opts === 'number' ? { duration: opts } : opts ?? {};
+  _add({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, message, variant, ...o });
 }
 
-// ─── Public API ───────────────────────────────────────────────────────────────
-// Import { toast } and call toast.success("...") from any component.
-
 export const toast = {
-  success: (msg: string, duration?: number) => emit(msg, 'success', duration),
-  error:   (msg: string, duration?: number) => emit(msg, 'error',   duration),
-  warning: (msg: string, duration?: number) => emit(msg, 'warning', duration),
-  info:    (msg: string, duration?: number) => emit(msg, 'info',    duration),
+  success: (msg: string, opts?: number | ToastOptions) => emit(msg, 'success', opts),
+  error: (msg: string, opts?: number | ToastOptions) => emit(msg, 'error', opts),
+  warning: (msg: string, opts?: number | ToastOptions) => emit(msg, 'warning', opts),
+  info: (msg: string, opts?: number | ToastOptions) => emit(msg, 'info', opts),
 };
 
-// ─── Variant styles ───────────────────────────────────────────────────────────
-
-const VARIANTS: Record<
-  ToastVariant,
-  {
-    bg: string;
-    border: string;
-    iconColor: string;
-    textColor: string;
-    Icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
-  }
-> = {
-  success: { bg: '#F0FDF4', border: '#BBF7D0', iconColor: '#10B981', textColor: '#064E3B', Icon: CheckCircle2  },
-  error:   { bg: '#FEF2F2', border: '#FECACA', iconColor: '#EF4444', textColor: '#7F1D1D', Icon: XCircle       },
-  warning: { bg: '#FFFBEB', border: '#FDE68A', iconColor: '#D97706', textColor: '#78350F', Icon: AlertTriangle },
-  info:    { bg: '#EFF6FF', border: '#BFDBFE', iconColor: '#3B82F6', textColor: '#1E3A8A', Icon: Info          },
-};
-
-// ─── Single toast card ────────────────────────────────────────────────────────
+const ICON = { success: CheckCircle2, error: XCircle, warning: AlertTriangle, info: Info };
+const TONE = { success: 'ls-toast--success', error: 'ls-toast--danger', warning: 'ls-toast--warning', info: 'ls-toast--info' };
+const defaultDuration = (t: ToastItem) => t.duration ?? (t.action ? 8000 : t.variant === 'success' ? 4000 : t.variant === 'info' ? 6000 : 0);
 
 function ToastCard({ item, onRemove }: { item: ToastItem; onRemove: (id: string) => void }) {
-  // 'enter' → opacity 0 + translated; 'idle' → visible; 'exit' → slide out
-  const [phase, setPhase] = useState<'enter' | 'idle' | 'exit'>('enter');
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const v    = VARIANTS[item.variant];
-  const Icon = v.Icon;
-
-  const dismiss = useCallback(() => {
-    if (phase === 'exit') return;
-    setPhase('exit');
-    setTimeout(() => onRemove(item.id), 300);
-  }, [item.id, onRemove, phase]);
-
-  useEffect(() => {
-    // Kick off enter animation on next tick
-    const t1 = setTimeout(() => setPhase('idle'), 16);
-    // Auto-dismiss
-    timerRef.current = setTimeout(dismiss, item.duration);
-    return () => {
-      clearTimeout(t1);
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const transform =
-    phase === 'idle' ? 'translateX(0) scale(1)' : 'translateX(calc(100% + 24px)) scale(0.96)';
-  const opacity = phase === 'idle' ? 1 : 0;
-
+  const [shown, setShown] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const Icon = ICON[item.variant];
+  const close = useCallback(() => { setShown(false); setTimeout(() => onRemove(item.id), 200); }, [item.id, onRemove]);
+  const start = useCallback(() => { const d = defaultDuration(item); if (d > 0) timer.current = setTimeout(close, d); }, [item, close]);
+  const stop = () => { if (timer.current) clearTimeout(timer.current); };
+  useEffect(() => { const t = setTimeout(() => setShown(true), 16); start(); return () => { clearTimeout(t); stop(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const urgent = item.variant === 'error' || item.variant === 'warning';
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '10px',
-        padding: '13px 14px 13px 14px',
-        borderRadius: '10px',
-        border: `1px solid ${v.border}`,
-        backgroundColor: v.bg,
-        boxShadow: '0 4px 20px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.06)',
-        fontFamily: 'Inter, sans-serif',
-        minWidth: '280px',
-        maxWidth: '380px',
-        pointerEvents: 'all',
-        transform,
-        opacity,
-        transition: 'transform 0.32s cubic-bezier(0.16,1,0.3,1), opacity 0.22s ease',
-        willChange: 'transform, opacity',
-      }}
-    >
-      <Icon size={16} style={{ color: v.iconColor, flexShrink: 0, marginTop: '2px' }} />
-      <span
-        style={{
-          flex: 1,
-          fontSize: '14px',
-          fontWeight: 500,
-          color: v.textColor,
-          lineHeight: '1.45',
-          fontFamily: 'Inter, sans-serif',
-        }}
-      >
-        {item.message}
-      </span>
-      <button
-        onClick={dismiss}
-        aria-label="Dismiss"
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: '#9CA3AF',
-          padding: 0,
-          lineHeight: 0,
-          flexShrink: 0,
-          marginTop: '2px',
-        }}
-      >
-        <X size={14} />
-      </button>
+    <div className={`ls-toast ${TONE[item.variant]}`} role={urgent ? 'alert' : 'status'}
+      onMouseEnter={stop} onMouseLeave={start} onFocus={stop} onBlur={start}
+      style={{ opacity: shown ? 1 : 0, transform: shown ? 'none' : 'translateY(8px)', transition: 'opacity 180ms ease, transform 180ms ease' }}>
+      <Icon aria-hidden="true" />
+      <div className="ls-toast__text">{item.message}{item.detail && <small>{item.detail}</small>}</div>
+      {item.action && <button type="button" className="ls-toast__action" onClick={() => { item.action!.onClick(); close(); }}>{item.action.label}</button>}
+      <button type="button" className="ls-toast__x" aria-label="Dismiss" onClick={close}><X aria-hidden="true" /></button>
     </div>
   );
 }
 
-// ─── Toaster container ────────────────────────────────────────────────────────
-// Place <Toaster /> once near the root of your app (inside App.tsx).
-// It listens for toast() calls and renders up to 5 stacked notifications.
-
 export function Toaster() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-
   useEffect(() => {
-    // Register this Toaster as the active sink
-    _add = (item) =>
-      setToasts((prev) => [...prev.slice(-4), item]); // max 5
-    return () => {
-      _add = null;
-    };
+    _add = (item) => setToasts((prev) => [...prev.slice(-2), item]); // at most 3
+    return () => { _add = null; };
   }, []);
-
-  const remove = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  if (toasts.length === 0) return null;
-
+  const remove = useCallback((id: string) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
   return (
-    // Fixed bottom-right; column-reverse so newest toast sits closest to the corner
-    // and older toasts stack upward naturally.
-    <div
-      role="region"
-      aria-label="Notifications"
-      aria-live="polite"
-      style={{
-        position: 'fixed',
-        bottom: '24px',
-        right: '24px',
-        zIndex: 99999,
-        display: 'flex',
-        flexDirection: 'column-reverse',
-        gap: '8px',
-        pointerEvents: 'none',
-      }}
-    >
-      {toasts.map((t) => (
-        <ToastCard key={t.id} item={t} onRemove={remove} />
-      ))}
+    <div className="ls-toasts" aria-live="polite">
+      {toasts.map((t) => <ToastCard key={t.id} item={t} onRemove={remove} />)}
     </div>
   );
 }

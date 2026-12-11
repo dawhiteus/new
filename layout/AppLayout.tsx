@@ -5,6 +5,8 @@ import { UniversalNav } from '../nav/UniversalNav';
 import { AIDrawerProvider, useAIDrawer } from '../context/AIDrawerContext';
 import { AIDrawer } from '../components/ai-drawer';
 import { Toaster } from '../components/ui/toast';
+import { ConfirmHost } from '../components/ui/confirm';
+import '../styles/app-v5.css';
 
 function LayoutInner() {
   const location = useLocation();
@@ -23,11 +25,11 @@ function LayoutInner() {
   }
 
   return (
-    <div className={isMarketplace ? 'app-shell is-mk' : 'app-shell'} style={{
+    // Everything outside the Marketplace is a v5.2 app page: DM Sans, Compact density (styles/app-v5.css).
+    <div className={isMarketplace ? 'app-shell is-mk' : 'app-shell ls ls-app ls-compact'} style={{
       display: 'flex',
       height: '100vh',
       overflow: 'hidden',
-      fontFamily: 'Inter, sans-serif',
     }}>
       <div className="app-nav" style={{ display: 'contents' }}><UniversalNav /></div>
 
@@ -38,8 +40,6 @@ function LayoutInner() {
           flexDirection: 'column',
           minWidth: 0,
           overflow: 'auto',
-          paddingRight: isOpen ? 424 : 0,
-          transition: 'padding-right 350ms cubic-bezier(0.23,1,0.32,1)',
           backgroundColor: 'var(--surface-page)',
         }}
       >
@@ -60,6 +60,7 @@ function LayoutInner() {
       </AnimatePresence>
 
       <Toaster />
+      <ConfirmHost />
     </div>
   );
 }

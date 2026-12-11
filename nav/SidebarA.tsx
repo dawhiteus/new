@@ -13,18 +13,22 @@ import {
   type Product,
 } from './nav-data';
 
+// v5.2 sidebar (matches .ls-sidenav in the design system): white, 36px items, selected = Ocean 100 ground.
 const T = {
-  ls50:         '#e6f1f8',
-  ls500:        '#005b94',
-  teal:         '#00b8c4',
-  text:         '#374151',
-  textMuted:    '#6b7280',
-  textDisabled: '#9ca3af',
-  border:       '#e5e7eb',
-  page:         '#f8f9fa',
-  danger:       '#dc3545',
-  purple:       '#7c3aed',
+  ls50:         '#F3F8FB',
+  ls100:        '#E7EFF4',
+  ls500:        '#00609C',
+  heading:      '#00293A',
+  teal:         '#2E9E8B',
+  text:         '#4E5D68',
+  textMuted:    '#66757F',
+  textDisabled: '#7A8A95',
+  border:       '#DCE4E9',
+  page:         '#F7F9FA',
+  danger:       '#B3261E',
+  purple:       '#5B3FA6',
 } as const;
+const FONT = '"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 
 // ── Pillar header (product-level collapsible row) ─────────────────────
 
@@ -45,20 +49,21 @@ function PillarHeader({
       onMouseLeave={() => setHover(false)}
       style={{
         width: '100%',
-        padding: '11px 14px',
+        padding: '12px 12px',
         display: 'flex',
         alignItems: 'center',
-        gap: 10,
-        fontSize: 11,
+        gap: 8,
+        fontSize: 12,
         fontWeight: 700,
-        letterSpacing: '0.04em',
+        letterSpacing: '0.03em',
+        whiteSpace: 'nowrap',
         textTransform: 'uppercase',
-        color: T.text,
+        color: T.heading,
         cursor: 'pointer',
         background: hover ? T.page : 'transparent',
         border: 'none',
         borderBottom: `1px solid ${T.border}`,
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+        fontFamily: FONT,
         lineHeight: 1,
         transition: 'background 100ms ease',
       }}
@@ -66,8 +71,8 @@ function PillarHeader({
       <div style={{
         width: 22,
         height: 22,
-        borderRadius: 6,
-        background: product.color,
+        borderRadius: 4,
+        background: T.heading,
         color: '#fff',
         display: 'flex',
         alignItems: 'center',
@@ -110,9 +115,9 @@ function NavItemA({
 }) {
   const [hover, setHover] = useState(false);
   const locked = !!item.locked;
-  const bg = active ? T.ls500 : hover && !locked ? T.page : 'transparent';
-  const color = active ? '#fff' : locked ? T.textDisabled : T.text;
-  const iconColor = active ? '#fff' : locked ? T.textDisabled : T.textMuted;
+  const bg = active ? T.ls100 : hover && !locked ? T.page : 'transparent';
+  const color = active ? T.heading : locked ? T.textDisabled : hover ? T.heading : T.text;
+  const iconColor = active ? T.ls500 : locked ? T.textDisabled : T.textMuted;
 
   const handleClick = locked ? undefined : onClick;
 
@@ -125,19 +130,20 @@ function NavItemA({
         display: 'flex',
         alignItems: 'center',
         gap: 10,
-        padding: '6px 12px',
+        height: 34,
+        padding: '0 12px',
         paddingLeft: indent ? 28 : 12,
-        borderRadius: 12,
+        borderRadius: 10,
         background: bg,
         color,
-        fontSize: 13,
-        fontWeight: active ? 500 : 400,
+        fontSize: 14,
+        fontWeight: active ? 600 : 500,
         cursor: locked ? 'not-allowed' : 'pointer',
         userSelect: 'none',
         transition: 'background 100ms ease',
       }}
     >
-      <Icon name={item.icon} size={15} color={iconColor} />
+      <Icon name={item.icon} size={16} color={iconColor} />
       <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {item.label}
       </span>
@@ -145,10 +151,10 @@ function NavItemA({
       {!locked && item.badge != null && (
         typeof item.badge === 'number' ? (
           <span style={{
-            background: active ? 'rgba(255,255,255,.22)' : T.danger,
-            color: '#fff',
+            background: '#FCEBEA',
+            color: T.danger,
             borderRadius: 9999,
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: 600,
             padding: '1px 7px',
           }}>
@@ -156,10 +162,10 @@ function NavItemA({
           </span>
         ) : (
           <span style={{
-            background: active ? 'rgba(255,255,255,.22)' : T.teal,
-            color: '#fff',
+            background: T.ls100,
+            color: T.ls500,
             borderRadius: 9999,
-            fontSize: 9,
+            fontSize: 12,
             fontWeight: 700,
             padding: '2px 6px',
           }}>
@@ -171,7 +177,7 @@ function NavItemA({
         <Icon
           name="chevron-right"
           size={11}
-          color={active ? 'rgba(255,255,255,0.7)' : T.textDisabled}
+          color={T.textDisabled}
           style={{
             transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
             transition: 'transform 150ms ease',
@@ -228,17 +234,17 @@ function GroupSection({
           appearance: 'none',
           background: 'transparent',
           border: 'none',
-          padding: '10px 12px 6px',
+          padding: '14px 12px 6px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          fontSize: 10,
-          fontWeight: 700,
-          letterSpacing: '0.08em',
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: '0.1em',
           textTransform: 'uppercase',
           color: T.textMuted,
           cursor: 'pointer',
-          fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+          fontFamily: FONT,
           lineHeight: 1,
         }}
       >
@@ -246,8 +252,8 @@ function GroupSection({
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           {group.internalOnly && (
             <span style={{
-              fontSize: 8, fontWeight: 700, letterSpacing: '0.06em',
-              color: T.purple, background: T.purple + '18',
+              fontSize: 11, fontWeight: 600, letterSpacing: '0.04em',
+              color: T.purple, background: '#F2EEFA',
               padding: '1px 6px', borderRadius: 9999, textTransform: 'uppercase',
             }}>
               LS ONLY
@@ -341,7 +347,7 @@ export function SidebarA({ profile, productId, activeId, onSelectPage, pillars, 
       overflowY: 'auto',
       fontSize: 14,
       lineHeight: 1.5,
-      fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+      fontFamily: FONT,
       fontWeight: 400,
       letterSpacing: 'normal',
       color: T.text,

@@ -17,89 +17,37 @@ interface PageHeaderProps {
   maxWidth?: number;
 }
 
+/** v5.2 app page header (.ls-header, light): white band with a hairline bottom edge, eyebrow, title, one line
+    of description, page actions on the right. Every app page uses the light header; the old 'brand' gradient band
+    is retired, so both variants render it. The title uses the Compact app-title size (26/700). */
 export function PageHeader({
-  icon,
   title,
   subtitle,
   children,
-  variant = 'brand',
   breadcrumb,
   maxWidth = 1440,
 }: PageHeaderProps) {
-  if (variant === 'light') {
-    /* LS Design System v4.1 page header.
-       A white band with a hairline bottom edge frames the page title and joins the white sidebar,
-       so the title zone reads as structure rather than text floating on the grey canvas.
-       Left: product eyebrow (brand blue), title, subtitle. No icon: the sidebar already shows the page's icon.
-       Right: page-level actions (filters, export, primary action), centred on the title block. */
-    const [product, ...trail] = breadcrumb ?? [];
-    return (
-      <header style={{ background: '#ffffff', borderBottom: '1px solid #e5e7eb', marginBottom: 8, fontFamily: 'Inter, sans-serif' }}>
-        <div style={{ maxWidth, margin: '0 auto', padding: '24px 32px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
-          <div style={{ minWidth: 0 }}>
-            <div>
-              {product && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: 4 }}>
-                  <span style={{ color: '#005b94' }}>{product}</span>
-                  {trail.map(c => (
-                    <React.Fragment key={c}>
-                      <span style={{ color: '#d1d5db' }}>/</span>
-                      <span style={{ color: '#6b7280' }}>{c}</span>
-                    </React.Fragment>
-                  ))}
-                </div>
-              )}
-              <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2, color: '#002238', margin: 0 }}>
-                {title}
-              </h1>
-              <p style={{ fontSize: 14, lineHeight: 1.5, color: '#6b7280', margin: '4px 0 0', maxWidth: 640 }}>{subtitle}</p>
-            </div>
-          </div>
-          {children && <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{children}</div>}
-        </div>
-      </header>
-    );
-  }
-
+  const [product, ...trail] = breadcrumb ?? [];
   return (
-    <div
-      style={{
-        background: 'linear-gradient(135deg, #004A7C 0%, #005B94 60%, #0071B8 100%)',
-        padding: '28px 32px 32px',
-        color: '#FFFFFF',
-      }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              {icon}
-              <h1 style={{
-                fontSize: '28px',
-                fontWeight: 700,
-                letterSpacing: '-0.3px',
-                fontFamily: 'Inter, sans-serif',
-                color: '#FFFFFF',
-              }}>
-                {title}
-              </h1>
-            </div>
-            <p style={{
-              fontSize: '14px',
-              fontWeight: 400,
-              fontFamily: 'Inter, sans-serif',
-              color: 'rgba(255, 255, 255, 0.75)',
-            }}>
-              {subtitle}
+    <header className="ls-header" style={{ padding: 0, marginBottom: 8, display: 'block' }}>
+      <div style={{ maxWidth, margin: '0 auto', padding: '24px var(--ls-page-pad) 20px', boxSizing: 'border-box', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div className="ls-header__text">
+          {product && (
+            <p className="ls-eyebrow" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span>{product}</span>
+              {trail.map(c => (
+                <React.Fragment key={c}>
+                  <span aria-hidden="true" style={{ color: 'var(--ls-border-control)' }}>/</span>
+                  <span style={{ color: 'var(--ls-text-muted)' }}>{c}</span>
+                </React.Fragment>
+              ))}
             </p>
-          </div>
-          {children && (
-            <div className="flex items-center gap-3">
-              {children}
-            </div>
           )}
+          <h1 style={{ font: 'var(--ls-type-app-title)', letterSpacing: '-0.02em', color: 'var(--ls-text-heading)', margin: 0 }}>{title}</h1>
+          {subtitle && <p style={{ maxWidth: 640 }}>{subtitle}</p>}
         </div>
+        {children && <div className="ls-header__actions" style={{ alignItems: 'center' }}>{children}</div>}
       </div>
-    </div>
+    </header>
   );
 }
