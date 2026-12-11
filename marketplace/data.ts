@@ -203,7 +203,7 @@ export const INITIAL_THREADS: Thread[] = [
 
 // Helpers
 export const money = (n: number) => n === 0 ? 'Free' : '$' + n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const unitShort: Record<PriceUnit, string> = { hour: '/hour', day: '/day', month: '/month' };
+export const unitShort: Record<PriceUnit, string> = { hour: ' / hour', day: ' / day', month: ' / month' };
 export const priceLabel = (s: Space) => s.price === 0 ? 'Free' : money(s.price) + unitShort[s.unit];
 export const hourLabel = (h: number) => {
   const hh = h % 24; const ap = hh < 12 ? 'AM' : 'PM'; const v = hh % 12 === 0 ? 12 : hh % 12;

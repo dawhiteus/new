@@ -50,7 +50,7 @@ export default function SettingsPage() {
           <section id="set-security" className="mk-panel">
             <h2 className="mk-h2">Sign-in and security</h2>
             <ul className="mk-setlist">
-              <li><KeyRound aria-hidden="true" /><div><p className="ls-label">Single sign-on</p><p className="ls-meta">You sign in with your Northwind Labs account.</p></div><span className="ls-badge ls-badge--success ls-badge--dot">On</span></li>
+              <li><KeyRound aria-hidden="true" /><div><p className="ls-label">Single sign-on</p><p className="ls-meta">You sign in with your Northwind Labs account.</p></div><span className="ls-status ls-status--success">On</span></li>
               <li><ShieldCheck aria-hidden="true" /><div><p className="ls-label">Two-step verification</p><p className="ls-meta">An authenticator app or a text code when you sign in.</p></div><button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setMfaOpen(true)}>Set up</button></li>
               <li><KeyRound aria-hidden="true" /><div><p className="ls-label">Passkeys</p><p className="ls-meta">Sign in with your fingerprint, face or device PIN.</p></div><button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => toast({ tone: 'info', text: 'Your device would ask to create a passkey' })}>Add a passkey</button></li>
             </ul>

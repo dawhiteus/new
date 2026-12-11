@@ -269,9 +269,18 @@ const TONES = [
   { wall: '#F3F8FB', floor: '#80B0CE', ink: '#00609C', accent: '#ECF8F6' },
 ];
 
-export function Photo({ src, scene = 'lounge', tone = 0, label, className = '' }: { src?: string; scene?: Scene; tone?: number; label?: string; className?: string }) {
+export function Photo({ src: raw, scene = 'lounge', tone = 0, label, className = '', w = 720, eager = false }: { src?: string; scene?: Scene; tone?: number; label?: string; className?: string; w?: number; eager?: boolean }) {
+  // Listing photos are often stored at full camera size (up to 6000px). Ask the image server for what the slot needs.
+  const src = raw && raw.includes('liquidspace.com/Picture/') && !raw.includes('?') ? `${raw}?maxWidth=${w}` : raw;
   const [failed, setFailed] = useState<string | null>(null);
-  if (src && failed !== src) return <div className={`mk-photo ${className}`}><img src={src} alt={label ?? ''} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(src)} /></div>;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  if (src && failed !== src) return (
+    <div className={`mk-photo${loaded === src ? ' is-loaded' : ''} ${className}`}>
+      <img src={src} alt={label ?? ''} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer"
+        ref={(el) => { if (el?.complete && el.naturalWidth && loaded !== src) setLoaded(src); }}
+        onLoad={() => setLoaded(src)} onError={() => setFailed(src)} />
+    </div>
+  );
   const t = TONES[tone % TONES.length];
   return (
     <div className={`mk-photo ${className}`} role={label ? 'img' : undefined} aria-label={label} style={{ background: t.wall }}>

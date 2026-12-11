@@ -90,7 +90,7 @@ export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: st
             return (
               <React.Fragment key={r.id}>
                 <button type="button" role="rowheader" className={`mk-tl__room${here ? ' is-here' : ''}`} onClick={() => !here && onRoom(r.id)} aria-current={here || undefined}>
-                  <b>{r.name}</b><span>Up to {r.capacity} · {money(r.price)}/hr</span>
+                  <b>{r.name}</b><span>Up to {r.capacity} · {money(r.price)} / hour</span>
                 </button>
                 {hours.map(h => {
                   const closed = h < r.openFrom || h >= r.openTo, taken = !closed && booked(r).includes(h);
@@ -170,7 +170,7 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
 
   return (
     <div className={`mk-bookpanel${compact ? ' is-compact' : ''}`}>
-      <p className="mk-bookpanel__price"><b>{space.price === 0 ? 'Free' : money(space.price)}</b>{space.price > 0 && <span> /{space.unit}</span>}</p>
+      <p className="mk-bookpanel__price"><b>{space.price === 0 ? 'Free' : money(space.price)}</b>{space.price > 0 && <span> / {space.unit}</span>}</p>
       <div className="mk-bookpanel__fields">
         <div className="ls-field">
           <label htmlFor={`bp-date-${space.id}`}>{monthly ? 'Start date' : 'Date'}</label>
@@ -237,7 +237,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
   return (
     <div className={`mk-listing${inSheet ? ' is-sheet' : ''}`}>
       <div className="mk-gallery">
-        <Photo src={space.photos[0]} label={`${space.name} at ${venue.name}`} className="mk-gallery__main" />
+        <Photo src={space.photos[0]} label={`${space.name} at ${venue.name}`} className="mk-gallery__main" w={1400} />
         <Photo src={space.photos[1]} className="mk-gallery__a" />
         <Photo src={space.photos[2]} className="mk-gallery__b" />
       </div>

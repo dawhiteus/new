@@ -30,7 +30,7 @@ export default function SpacePage() {
         <span aria-current="page">{venue.name}</span>
       </nav>
       <header className="mk-spacehead">
-        <h1 className="ls-app-title">{space.name} <span className="mk-title-at">at {venue.name}</span></h1>
+        <h1 className="ls-page-title">{space.name} <span className="mk-title-at">at {venue.name}</span></h1>
         <p className="mk-pagehead__sub">{venue.address} · {venue.kind}</p>
       </header>
       <div className="mk-two mk-spacepage__body">

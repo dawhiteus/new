@@ -146,7 +146,7 @@ export const IA: Record<string, Product> = {
           { id: 'search-browse', icon: 'search', label: 'Search & Browse', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/search' },
           { id: 'mk-collections', icon: 'heart', label: 'Collections', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/collections' },
           { id: 'mk-reservations', icon: 'calendar', label: 'Reservations', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/reservations' },
-          { id: 'mk-team', icon: 'users', label: 'Team', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/team' },
+          { id: 'mk-team', icon: 'users', label: 'Team Connect', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/team' },
           { id: 'mk-messages', icon: 'message-square', label: 'Messages', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/messages' },
           { id: 'mk-settings', icon: 'settings', label: 'Settings', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/settings' },
           { id: 'mk-help', icon: 'help', label: 'Help', url: 'https://transaction-manager-git-main-david-4453s-projects.vercel.app/marketplace/help' },

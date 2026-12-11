@@ -16,7 +16,7 @@ export const MK_NAV = [
   { to: '/marketplace/search', label: 'Search & Browse', icon: Search },
   { to: '/marketplace/collections', label: 'Collections', icon: Heart },
   { to: '/marketplace/reservations', label: 'Reservations', icon: Calendar },
-  { to: '/marketplace/team', label: 'Team', icon: Users },
+  { to: '/marketplace/team', label: 'Team Connect', icon: Users },
   { to: '/marketplace/messages', label: 'Messages', icon: MessageSquare },
   { to: '/marketplace/settings', label: 'Settings', icon: Settings },
   { to: '/marketplace/help', label: 'Help', icon: CircleHelp },

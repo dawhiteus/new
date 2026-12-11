@@ -8,7 +8,7 @@ import { money, rangeLabel, spaceById, venueOf, type Booking } from '../../marke
 import { useStore } from '../../marketplace/store';
 
 const BADGE: Record<Booking['status'], string> = {
-  Confirmed: 'ls-badge--success', Requested: 'ls-badge--warning', Completed: '', Cancelled: 'ls-badge--danger',
+  Confirmed: 'ls-status--success', Requested: 'ls-status--warning', Completed: '', Cancelled: 'ls-status--danger',
 };
 
 export default function ReservationsPage() {
@@ -78,7 +78,7 @@ export default function ReservationsPage() {
                     <p className="mk-meta-line"><MapPin aria-hidden="true" /> {v.address}</p>
                   </div>
                   <div className="mk-upc__side">
-                    <span className={`ls-badge ls-badge--dot ${BADGE[b.status]}`}>{b.status === 'Requested' ? 'Waiting for approval' : b.status}</span>
+                    <span className={`ls-status ${BADGE[b.status]}`}>{b.status === 'Requested' ? 'Waiting for approval' : b.status}</span>
                     <span className="mk-upc__cost">{money(b.total)}</span>
                     <div className="mk-upc__actions">
                       <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openListing(s.id)}>View space</button>
@@ -127,7 +127,7 @@ export default function ReservationsPage() {
                 <div><p className="mk-co__name">{s.name}</p><p className="mk-meta-line">{v.name} · {v.hood}</p></div>
               </div>
               <dl className="ls-kv mk-kv-left">
-                <dt>Status</dt><dd><span className={`ls-badge ls-badge--dot ${BADGE[details.status]}`}>{details.status}</span></dd>
+                <dt>Status</dt><dd><span className={`ls-status ${BADGE[details.status]}`}>{details.status}</span></dd>
                 <dt>When</dt><dd>{details.dateLabel}, {s.unit === 'hour' ? rangeLabel(details.from, details.to) : 'all day'}</dd>
                 <dt>Where</dt><dd>{v.address}</dd>
                 <dt>People</dt><dd>{details.people}</dd>

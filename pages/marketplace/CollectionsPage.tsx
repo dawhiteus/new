@@ -1,7 +1,7 @@
 // Collections: saved spaces and shortlists, with a list-and-map view for each.
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Link2, MoreHorizontal, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { ChevronLeft, Link2, MoreHorizontal, Pencil, Plus, Share2, Trash2, X, Heart } from 'lucide-react';
 import { PageHead, ResultCard } from '../../marketplace/parts';
 import { MapView } from '../../marketplace/MapView';
 import { Avatar, Dialog, Menu, Photo, useToast } from '../../marketplace/ui';
@@ -65,12 +65,14 @@ export function CollectionsPage() {
       <div className="mk-colgrid">
         {collections.map(c => (
           <article key={c.id} className="mk-col">
-            <Link to={`/marketplace/collections/${c.id}`} className="mk-col__cover" aria-label={`Open ${c.name}`}>
-              {[0, 1, 2, 3].map(i => {
-                const ids = [...c.shortlist, ...c.spaceIds]; const s = ids[i] ? spaceById(ids[i]) : undefined;
-                return s ? <Photo key={i} src={s.photos[0]} /> : <span key={i} className="mk-col__blank" />;
-              })}
-            </Link>
+            {(() => {
+              const shots = [...c.shortlist, ...c.spaceIds].map(id => spaceById(id)).filter(Boolean).slice(0, 3);
+              return (
+                <Link to={`/marketplace/collections/${c.id}`} className={`mk-col__cover is-n${shots.length}`} aria-label={`Open ${c.name}`}>
+                  {shots.length ? shots.map(s => <Photo key={s!.id} src={s!.photos[0]} />) : <span className="mk-col__blank"><Heart aria-hidden="true" /> Nothing saved yet</span>}
+                </Link>
+              );
+            })()}
             <div className="mk-col__body">
               <div>
                 <h2 className="mk-col__name"><Link to={`/marketplace/collections/${c.id}`}>{c.name}</Link></h2>

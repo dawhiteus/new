@@ -2,17 +2,18 @@
 // listings open in a side sheet so the results stay where they are.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { List, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, List, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import { ResultCard } from '../../marketplace/parts';
 import { MapView, inArea, type Area } from '../../marketplace/MapView';
 import { fitFor } from '../../marketplace/availability';
 import { SearchBar } from '../../marketplace/SearchBar';
-import { Dialog } from '../../marketplace/ui';
+import { Dialog, Menu } from '../../marketplace/ui';
 import { AMENITIES, CITIES, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
 import { EMPTY_FILTERS, useStore, type Filters, type Search } from '../../marketplace/store';
 
 const OFFICE = { x: 585, y: 315 };
 type Sort = 'recommended' | 'price' | 'rating' | 'distance';
+const SORT_LABEL: Record<Sort, string> = { recommended: 'Recommended', price: 'Price, low to high', rating: 'Rating', distance: 'Nearest the office' };
 
 export function applyFilters(spaces: Space[], s: Search, f: Filters, left: number, area?: Area | null): Space[] {
   const q = s.where.trim().toLowerCase();
@@ -195,14 +196,9 @@ export default function SearchPage() {
               {area && <> · <button type="button" className="mk-linkbtn" onClick={showWhole}>Show all of {where}</button></>}
             </p>
             <div className="mk-results__tools">
-              <label className="mk-sort"><span className="ls-meta">Sort</span>
-                <select className="ls-select mk-select-sm" value={sort} onChange={e => setSort(e.target.value as Sort)} aria-label="Sort results">
-                  <option value="recommended">Recommended</option>
-                  <option value="price">Price, low to high</option>
-                  <option value="rating">Rating</option>
-                  <option value="distance">Nearest the office</option>
-                </select>
-              </label>
+              <Menu label="Sort results" align="end" triggerClass="ls-btn ls-btn--ghost ls-btn--sm"
+                trigger={<><ArrowUpDown aria-hidden="true" /> {SORT_LABEL[sort]} <ChevronDown aria-hidden="true" /></>}
+                items={(Object.keys(SORT_LABEL) as Sort[]).map(k => ({ label: SORT_LABEL[k], checked: sort === k, onSelect: () => setSort(k) }))} />
               <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm mk-hide-phone" onClick={() => setShowMap(m => !m)} aria-pressed={showMap}>
                 <MapIcon /> {showMap ? 'Hide map' : 'Show map'}
               </button>

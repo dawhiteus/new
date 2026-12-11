@@ -38,7 +38,7 @@ export default function HomePage() {
 
       <div className="mk-homegrid">
         <section className="mk-panel" aria-labelledby="next-h">
-          <div className="mk-cardhead"><h2 className="mk-h2" id="next-h">Your next booking</h2><Link to="/marketplace/reservations">All reservations</Link></div>
+          <div className="mk-cardhead"><h2 className="mk-h2" id="next-h">Your next booking</h2><Link to="/marketplace/reservations">All reservations <ArrowRight aria-hidden="true" /></Link></div>
           {next && nextSpace ? (
             <div className="mk-next">
               <Photo src={nextSpace.photos[0]} className="mk-next__img" />
@@ -47,7 +47,7 @@ export default function HomePage() {
                 <p className="mk-next__name">{nextSpace.name} at {venueOf(nextSpace).name}</p>
                 <p className="mk-meta-line"><MapPin aria-hidden="true" /> {venueOf(nextSpace).address}</p>
                 <div className="mk-next__actions">
-                  <span className={`ls-badge ${next.status === 'Confirmed' ? 'ls-badge--success' : 'ls-badge--warning'} ls-badge--dot`}>{next.status}</span>
+                  <span className={`ls-status ${next.status === 'Confirmed' ? 'ls-status--success' : 'ls-status--warning'}`}>{next.status}</span>
                   <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openListing(nextSpace.id)}>Details</button>
                   <Link className="ls-btn ls-btn--ghost ls-btn--sm" to="/marketplace/messages">Message host</Link>
                 </div>
@@ -70,14 +70,14 @@ export default function HomePage() {
       </div>
 
       <section aria-labelledby="near-h">
-        <div className="mk-cardhead"><h2 className="mk-h2" id="near-h">Near the office</h2><Link to="/marketplace/search?where=Mid%20Market">See all <ArrowRight aria-hidden="true" style={{ width: 14, height: 14, verticalAlign: -2 }} /></Link></div>
+        <div className="mk-cardhead"><h2 className="mk-h2" id="near-h">Near the office</h2><Link to="/marketplace/search?where=Mid%20Market">All nearby spaces <ArrowRight aria-hidden="true" /></Link></div>
         <div className="mk-row">
           {NEAR.map(id => <ResultCard key={id} space={SPACES.find(s => s.id === id)!} />)}
         </div>
       </section>
 
       <section className="mk-panel" aria-labelledby="team-h">
-        <div className="mk-cardhead"><h2 className="mk-h2" id="team-h">Your team this week</h2><Link to="/marketplace/team">Team</Link></div>
+        <div className="mk-cardhead"><h2 className="mk-h2" id="team-h">Your team this week</h2><Link to="/marketplace/team">Team Connect <ArrowRight aria-hidden="true" /></Link></div>
         <ul className="mk-teamlist">
           {days.map(day => (
             <li key={day}>

@@ -270,7 +270,7 @@ export function Checkout() {
           <div className="mk-bk__payer">
             <span className="ls-icon-tile"><Building2 /></span>
             <div><b>{COMPANY.name} company billing</b><p className="ls-meta">Charged to the company account. No expense report.</p></div>
-            <span className="ls-badge ls-badge--success ls-badge--dot">Active</span>
+            <span className="ls-status ls-status--success">Active</span>
           </div>
           <div className="mk-co__price">
             <dl className="ls-kv">

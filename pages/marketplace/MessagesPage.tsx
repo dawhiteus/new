@@ -75,7 +75,7 @@ export default function MessagesPage() {
             </div>
             <form className="mk-msgs__compose" onSubmit={send}>
               <label htmlFor="msg-text" className="mk-sr">Message</label>
-              <input id="msg-text" className="ls-input" placeholder={`Message ${thread.who.split(' ')[0]}`} value={text} onChange={e => setText(e.target.value)} />
+              <input id="msg-text" className="ls-input" placeholder={`Message ${thread.who}`} value={text} onChange={e => setText(e.target.value)} />
               <button type="submit" className="ls-btn ls-btn--primary ls-btn--icon" aria-label="Send" disabled={!text.trim()}><Send /></button>
             </form>
           </>) : (

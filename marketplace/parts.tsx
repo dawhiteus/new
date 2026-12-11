@@ -27,15 +27,13 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
       onMouseLeave={() => onHover?.(null)}
     >
       <div className="mk-card__media">
-        <Photo key={photos[pic]} src={photos[pic]} />
+        <Photo key={photos[pic]} src={photos[pic]} eager />
         {photos.length > 1 && <>
           <button type="button" className="mk-card__nav is-prev" aria-label="Previous photo" onClick={(e) => step(e, -1)}><ChevronLeft /></button>
           <button type="button" className="mk-card__nav is-next" aria-label="Next photo" onClick={(e) => step(e, 1)}><ChevronRight /></button>
           <span className="mk-card__dots" aria-hidden="true">{photos.map((_, i) => <i key={i} className={i === pic ? 'is-on' : ''} />)}</span>
         </>}
-        {space.instant
-          ? <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>
-          : <span className="ls-badge mk-card__badge">Request to book</span>}
+        {space.instant && <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>}
         <button type="button" className={`mk-heart${saved ? ' is-on' : ''}`} aria-pressed={saved} aria-label={saved ? `Remove ${space.name} at ${v.name} from Saved` : `Save ${space.name} at ${v.name}`}
           onClick={(e) => { e.stopPropagation(); toggleSaved(space.id); toast({ tone: 'success', text: saved ? 'Removed from Saved' : 'Saved to Collections', action: saved ? undefined : { label: 'Undo', run: () => toggleSaved(space.id) } }); }}>
           <Heart fill={saved ? 'currentColor' : 'none'} />
@@ -65,7 +63,7 @@ export function PageHead({ title, sub, actions, eyebrow }: { title: React.ReactN
     <header className="mk-pagehead">
       <div>
         {eyebrow && <p className="ls-eyebrow">{eyebrow}</p>}
-        <h1 className="ls-app-title">{title}</h1>
+        <h1 className="ls-page-title">{title}</h1>
         {sub && <p className="mk-pagehead__sub">{sub}</p>}
       </div>
       {actions && <div className="mk-pagehead__actions">{actions}</div>}
