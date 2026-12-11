@@ -1,5 +1,6 @@
 // Listing detail, shared by the side sheet on search and the full listing page.
 // Place first, one booking panel, availability beside it, other spaces at the venue straight after.
+import { DayStrip, VenueCalendar } from './VenueCalendar';
 import { Reviews } from './Reviews';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -8,7 +9,7 @@ import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import { PhotoGrid } from './Gallery';
 import {
-  amenitiesOf, dayList, galleryOf, isPreferred, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
+  amenitiesOf, dayList, galleryOf, HOOD_LINE, isClosed, isIwg, isNew, isPreferred, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
@@ -168,7 +169,7 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
   const to = Math.min(space.openTo, Math.max(from + 1, slot.to));
   const fit = fitFor(space, slot.date, from, to);
   const monthly = space.unit === 'month';
-  const blocked = (space.unit === 'hour' && (fit.state !== 'free')) || (space.unit === 'day' && fit.state === 'none');
+  const blocked = isClosed(venueOf(space).id) || ((space.unit === 'hour' && (fit.state !== 'free')) || (space.unit === 'day' && fit.state === 'none'));
   const total = bookingCost(space, from, to);
 
   return (
@@ -236,6 +237,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
   const others = SPACES.filter(s => s.venueId === venue.id && s.id !== space.id);
     const saved = isSaved(space.id);
   const onRoom = useRoomSwitch(inSheet);
+  const [cal, setCal] = useState(false);
 
   return (
     <div className={`mk-listing${inSheet ? ' is-sheet' : ''}`}>
@@ -248,7 +250,12 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         {space.instant ? <span className="ls-badge ls-badge--info"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span> : <span className="ls-badge">Request to book</span>}
         {venue.pro && <span className="ls-badge ls-badge--stage"><BadgeCheck aria-hidden="true" style={{ width: 12, height: 12 }} /> PRO</span>}
         {isPreferred(venue.id) && <span className="ls-badge">Preferred by Northwind Labs</span>}
+        {isNew(venue.id) && <span className="ls-badge">New</span>}
+        {isClosed(venue.id)
+          ? <span className="ls-status ls-status--danger">Not taking bookings</span>
+          : <span className="ls-status ls-status--success" title="Open status from the venue's LiquidSpace listing">Confirmed open</span>}
       </div>
+      {HOOD_LINE[venue.hood] && venue.city === 'San Francisco' && <p className="mk-hoodline"><MapPin aria-hidden="true" /> <b>{venue.hood}.</b> {HOOD_LINE[venue.hood]}</p>}
 
       <div className="mk-listing__actions">
         <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" aria-pressed={saved} onClick={() => { toggleSaved(space.id); toast({ tone: 'success', text: saved ? 'Removed from Saved' : 'Saved to Collections' }); }}>
@@ -259,8 +266,13 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
       </div>
 
       <section className="mk-section">
-        <h3 className="mk-h3">{space.unit === 'hour' ? `Rooms at ${venue.name}` : space.unit === 'day' ? 'Pick a day' : 'Start and term'}</h3>
+        <div className="mk-section__head">
+          <h3 className="mk-h3">{space.unit === 'hour' ? `Rooms at ${venue.name}` : space.unit === 'day' ? 'Pick a day' : 'Start and term'}</h3>
+          {space.unit !== 'month' && <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => setCal(true)}><CalendarDays /> View calendar</button>}
+        </div>
+        {space.unit === 'hour' && <DayStrip space={space} />}
         {space.unit === 'hour' ? <VenueTimeline space={space} onRoom={onRoom} /> : space.unit === 'day' ? <DayPicker space={space} /> : <OfficeTerms space={space} />}
+        {space.unit !== 'month' && <VenueCalendar open={cal} onClose={() => setCal(false)} spaces={SPACES.filter(s => s.venueId === venue.id)} venueName={venue.name} />}
       </section>
 
       <section className="mk-section">
@@ -320,7 +332,9 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
       <section className="mk-section">
         <h3 className="mk-h3">Cancellation</h3>
-        <p className="ls-small" style={{ margin: 0 }}>Free cancellation until 24 hours before the start. After that the full price is charged to {`Northwind Labs`}.</p>
+        {isIwg(venue.id)
+          ? <p className="ls-small" style={{ margin: 0 }}>{venue.name} is run by IWG (Regus, Spaces, HQ), so IWG's own cancellation policy applies instead of the LiquidSpace one. You see the terms before you pay, and any charge goes to Northwind Labs.</p>
+          : <p className="ls-small" style={{ margin: 0 }}>Free cancellation until 24 hours before the start. After that the full price is charged to {`Northwind Labs`}.</p>}
       </section>
     </div>
   );
@@ -335,7 +349,7 @@ export function ListingSheet() {
   const from = Math.max(space.openFrom, slot.from), to = Math.min(space.openTo, Math.max(from + 1, slot.to));
   const total = bookingCost(space, from, to);
   const fit = fitFor(space, slot.date, from, to);
-  const blocked = space.unit === 'hour' ? fit.state !== 'free' : fit.state === 'none';
+  const blocked = isClosed(venueOf(space).id) || (space.unit === 'hour' ? fit.state !== 'free' : fit.state === 'none');
   return (
     <Dialog
       open={!!listingId}

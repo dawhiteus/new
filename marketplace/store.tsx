@@ -52,10 +52,10 @@ export interface CheckoutPreset { date?: string; from?: number; to?: number; peo
 interface Store {
   search: Search; setSearch: (s: Partial<Search>) => void;
   filters: Filters; setFilters: (f: Filters) => void;
-  bookings: Booking[]; addBooking: (b: Booking) => void; cancelBooking: (id: string) => void;
+  bookings: Booking[]; addBooking: (b: Booking) => void; cancelBooking: (id: string) => void; missedBooking: (id: string) => void;
   collections: Collection[]; toggleSaved: (spaceId: string) => void; isSaved: (spaceId: string) => boolean;
   addToCollection: (cid: string, spaceId: string) => void; createCollection: (name: string, spaceId?: string) => string;
-  renameCollection: (cid: string, name: string) => void; deleteCollection: (cid: string) => void;
+  renameCollection: (cid: string, name: string) => void; copyCollection: (cid: string, name: string) => string; deleteCollection: (cid: string) => void;
   removeFromCollection: (cid: string, spaceId: string) => void;
   moveInCollection: (cid: string, spaceId: string, to: CollectionSection, index?: number) => void;
   setSpaceNote: (cid: string, spaceId: string, note: string) => void;
@@ -66,6 +66,7 @@ interface Store {
   /** The date, hours and group size being considered on a listing. Starts from the search; moving between rooms keeps it. */
   slot: Slot; setSlot: (s: Partial<Slot>) => void;
   tourId: string | null; openTour: (spaceId: string) => void; closeTour: () => void;
+  supportOpen: boolean; setSupportOpen: (open: boolean) => void;
   savedSearches: SavedSearch[]; saveSearch: (name: string, alert: AlertFreq) => string;
   updateSavedSearch: (id: string, p: Partial<Pick<SavedSearch, 'name' | 'alert'>>) => void; deleteSavedSearch: (id: string) => void;
   runSavedSearch: (id: string) => void;
@@ -95,6 +96,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [listingId, setListingId] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<Store['checkout']>(null);
   const [tourId, setTourId] = useState<string | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(() => INITIAL_SAVED.map(x => ({ ...x, search: { ...search0, ...x.search }, filters: { ...EMPTY_FILTERS, ...x.filters } })));
   const [slot, setSlotState] = useState<Slot>({ date: '2026-12-11', from: 9, to: 17, people: 1 });
 
@@ -112,6 +114,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     bookings,
     addBooking: (b) => setBookings(prev => [b, ...prev]),
     cancelBooking: (id) => setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'Cancelled' } : b)),
+    missedBooking: (id) => setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'Did not attend' } : b)),
     collections,
     isSaved: (sid) => collections.some(c => c.id === 'c-saved' && c.spaceIds.includes(sid)),
     toggleSaved: (sid) => setCollections(prev => prev.map(c => c.id !== 'c-saved' ? c
@@ -134,6 +137,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       setCollections(prev => [...prev, { id, name, spaceIds: sid ? [sid] : [], shared: [], note: 'Only you', shortlist: [], recommended: [] }]);
       return id;
     },
+    copyCollection: (cid, name) => {
+      const id = 'c-' + Date.now();
+      setCollections(prev => { const c = prev.find(x => x.id === cid); return c ? [...prev, { ...c, id, name, shared: [], note: 'Only you', notes: { ...(c.notes ?? {}) } }] : prev; });
+      return id;
+    },
     renameCollection: (cid, name) => setCollections(prev => prev.map(c => c.id === cid ? { ...c, name } : c)),
     deleteCollection: (cid) => setCollections(prev => prev.filter(c => c.id !== cid)),
     threads,
@@ -145,6 +153,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     // Booking replaces the listing panel rather than stacking a modal on it.
     openCheckout: (spaceId, preset = {}) => { const fromListing = listingId === spaceId; setListingId(null); setCheckout({ spaceId, preset, fromListing }); },
     closeCheckout: () => setCheckout(null),
+    supportOpen, setSupportOpen,
     tourId, openTour: (id) => { setListingId(null); setTourId(id); }, closeTour: () => setTourId(null),
     savedSearches,
     saveSearch: (name, alert) => {

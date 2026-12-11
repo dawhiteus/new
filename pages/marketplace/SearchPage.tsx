@@ -10,7 +10,7 @@ import { SearchBar } from '../../marketplace/SearchBar';
 import { SaveSearch } from '../../marketplace/SavedSearches';
 import { Dialog, Menu } from '../../marketplace/ui';
 import { PriceRange } from '../../marketplace/PriceRange';
-import { amenitiesOf, CITIES, isPreferred, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
+import { amenitiesOf, CITIES, isClosed, isPreferred, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
 import { EMPTY_FILTERS, useStore, type Filters, type Search } from '../../marketplace/store';
 
 const OFFICE = { x: 585, y: 315 };
@@ -32,6 +32,7 @@ export function applyFilters(spaces: Space[], s: Search, f: Filters, left: numbe
   const hoodHit = city && rest ? HOODS_BY_CITY[city]?.find(h => h.toLowerCase().includes(rest)) : undefined;
   return spaces.filter(sp => {
     const v = venueOf(sp);
+    if (isClosed(v.id)) return false; // not taking bookings (Pulse OpenStatus)
     // After the person moves the map, the map area is the place; otherwise the words typed are.
     if (area) { if (!inArea(v, area)) return false; }
     else if (city && v.city !== city) return false;

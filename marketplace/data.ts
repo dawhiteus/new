@@ -3,6 +3,7 @@
 // Members, colleagues, bookings, collections and messages are made up (Northwind Labs).
 import { PULSE_CITIES, PULSE_HOODS, PULSE_LABELS, PULSE_SPACES, PULSE_VENUES } from './pulse-listings';
 import { PULSE_REVIEWS, PULSE_REVIEW_STATS } from './pulse-reviews';
+import { PULSE_CLOSED, PULSE_IWG, PULSE_NEW } from './pulse-venue-status';
 
 export type SpaceType = 'desk' | 'meeting' | 'office' | 'event';
 export type PriceUnit = 'hour' | 'day' | 'month';
@@ -62,6 +63,33 @@ export const TYPE_PLURAL: Record<SpaceType, string> = {
 };
 
 /** A space's own amenities from its Pulse listing; when it lists none, the venue's (all its spaces together). */
+/** How many listings at the venue match this one (same type, size, price and terms): production shows "24 available". */
+const LIKE_KEY = (s: Space) => [s.venueId, s.type, s.capacity, s.price, s.unit].join('|');
+let LIKE: Map<string, number> | null = null;
+export const likeCount = (s: Space) => {
+  if (!LIKE) { LIKE = new Map(); SPACES.forEach(x => LIKE!.set(LIKE_KEY(x), (LIKE!.get(LIKE_KEY(x)) ?? 0) + 1)); }
+  return LIKE.get(LIKE_KEY(s)) ?? 1;
+};
+/** A space with its own lockable door (from its Pulse amenities). */
+export const isPrivate = (s: Space) => s.amenities.includes('Lockable door');
+/** Venue status from Pulse: closed (not taking bookings), new in the last 12 months, run by IWG (Regus, Spaces). */
+export const isClosed = (venueId: string) => PULSE_CLOSED.includes(venueId);
+export const isNew = (venueId: string) => PULSE_NEW.includes(venueId);
+export const isIwg = (venueId: string) => PULSE_IWG.includes(venueId);
+/** A line about each San Francisco neighbourhood, as production shows under the address. */
+export const HOOD_LINE: Record<string, string> = {
+  SoMa: 'Tech offices, galleries and converted warehouses south of Market Street.',
+  Embarcadero: 'The waterfront by the Ferry Building, with BART and ferries close by.',
+  'Jackson Square': 'The city\'s oldest commercial district, brick buildings and design showrooms.',
+  'Financial District': 'The business centre of the city, a short walk from BART and Muni.',
+  'North Beach': 'Cafes and restaurants between Chinatown and Telegraph Hill.',
+  'South Beach': 'Along the bay near the ballpark, with Caltrain a few blocks away.',
+  'Outer Sunset': 'A quiet residential area by Ocean Beach and Golden Gate Park.',
+  'Union Square': 'Shops, hotels and theatres at the centre of downtown.',
+  Marina: 'Shops and parks on the northern waterfront by the Presidio.',
+  'Mid Market': 'Between Civic Center and downtown, home to many tech offices.',
+  Mission: 'Murals, restaurants and two BART stations along Mission Street.',
+};
 export const amenitiesOf = (sp: Space) => (sp.amenities.length ? sp.amenities : venueOf(sp).amenities);
 
 export const CITIES = PULSE_CITIES;
@@ -180,7 +208,7 @@ export const longDate = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1].slice(0
 // Fill in thread venues and subjects from the bookings they belong to.
 export interface Booking {
   id: string; spaceId: string; date: string; dateLabel: string; from: number; to: number; people: number;
-  total: number; status: 'Confirmed' | 'Requested' | 'Completed' | 'Cancelled'; visible: boolean; note?: string;
+  total: number; status: 'Confirmed' | 'Requested' | 'Completed' | 'Cancelled' | 'Did not attend'; visible: boolean; note?: string;
   /** A tour of a monthly space rather than a booking. */
   kind?: 'tour'; tourBy?: 'In person' | 'Video call';
 }

@@ -8,21 +8,25 @@ import { hourLabel, money, rangeLabel, spaceById, venueOf, type Booking } from '
 import { useStore } from '../../marketplace/store';
 
 const BADGE: Record<Booking['status'], string> = {
-  Confirmed: 'ls-status--success', Requested: 'ls-status--warning', Completed: '', Cancelled: 'ls-status--danger',
+  Confirmed: 'ls-status--success', Requested: 'ls-status--warning', Completed: '', Cancelled: 'ls-status--danger', 'Did not attend': 'ls-status--warning',
 };
 
 export default function ReservationsPage() {
-  const { bookings, cancelBooking, openListing, openCheckout, openTour } = useStore();
+  const { bookings, cancelBooking, missedBooking, openListing, openCheckout, openTour } = useStore();
   const toast = useToast();
   const [tab, setTab] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming');
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [rated, setRated] = useState(0);
+  const [attended, setAttended] = useState<boolean | null>(null);
+  const [range, setRange] = useState({ from: '', to: '' });
+  const [shownPast, setShownPast] = useState(10);
   const [details, setDetails] = useState<Booking | null>(null);
 
   const upcoming = bookings.filter(b => (b.status === 'Confirmed' || b.status === 'Requested') && b.date >= '2026-12-10').sort((a, b) => a.date.localeCompare(b.date));
-  const past = bookings.filter(b => b.status === 'Completed').sort((a, b) => b.date.localeCompare(a.date));
+  const allPast = bookings.filter(b => b.status === 'Completed' || b.status === 'Did not attend').sort((a, b) => b.date.localeCompare(a.date));
+  const past = allPast.filter(b => (!range.from || b.date >= range.from) && (!range.to || b.date <= range.to));
   const cancelled = bookings.filter(b => b.status === 'Cancelled');
-  const lastPast = past[0];
+  const lastPast = allPast.find(b => b.status === 'Completed');
   const toCancel = bookings.find(b => b.id === cancelId);
 
   const rowMenu = (b: Booking) => {
@@ -50,7 +54,7 @@ export default function ReservationsPage() {
         actions={<Link className="ls-btn ls-btn--blue" to="/marketplace/search">Find a space</Link>} />
 
       <div className="ls-tabs" role="tablist" aria-label="Reservations">
-        {([['upcoming', `Upcoming (${upcoming.length})`], ['past', `Past (${past.length})`], ['cancelled', `Cancelled (${cancelled.length})`]] as const).map(([k, l]) => (
+        {([['upcoming', `Upcoming (${upcoming.length})`], ['past', `Past (${allPast.length})`], ['cancelled', `Cancelled (${cancelled.length})`]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -93,7 +97,16 @@ export default function ReservationsPage() {
       )}
 
       {tab === 'past' && (<>
-        {lastPast && rated === 0 && (
+        {lastPast && rated === 0 && attended === null && (
+          <div className="mk-panel mk-rate">
+            <p><b>Did you attend {spaceById(lastPast.spaceId)!.name} at {venueOf(spaceById(lastPast.spaceId)!).name}?</b><span className="ls-meta mk-block">{lastPast.dateLabel}</span></p>
+            <div className="mk-rate__ask">
+              <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setAttended(true)}>Yes, I went</button>
+              <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => { setAttended(false); missedBooking(lastPast.id); toast({ tone: 'success', text: 'Marked as did not attend', small: 'The host has been told. Your company may follow up.' }); }}>No, I didn't go</button>
+            </div>
+          </div>
+        )}
+        {lastPast && rated === 0 && attended === true && (
           <div className="mk-panel mk-rate">
             <p><b>How was {spaceById(lastPast.spaceId)!.name} at {venueOf(spaceById(lastPast.spaceId)!).name}?</b><span className="ls-meta mk-block">{lastPast.dateLabel}</span></p>
             <div className="mk-stars" role="radiogroup" aria-label="Rate it">
@@ -103,7 +116,14 @@ export default function ReservationsPage() {
             </div>
           </div>
         )}
-        <BookingTable rows={past} menu={rowMenu} />
+        <div className="mk-datefilter" role="group" aria-label="Filter by date">
+          <div className="ls-field"><label htmlFor="past-from">From</label><input id="past-from" type="date" className="ls-input" value={range.from} max={range.to || '2026-12-10'} onChange={e => setRange({ ...range, from: e.target.value })} /></div>
+          <div className="ls-field"><label htmlFor="past-to">To</label><input id="past-to" type="date" className="ls-input" value={range.to} min={range.from} max="2026-12-10" onChange={e => setRange({ ...range, to: e.target.value })} /></div>
+          {(range.from || range.to) && <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => setRange({ from: '', to: '' })}>Clear dates</button>}
+          <p className="ls-meta mk-datefilter__count">{past.length} of {allPast.length}</p>
+        </div>
+        <BookingTable rows={past.slice(0, shownPast)} menu={rowMenu} empty={allPast.length ? 'No bookings between these dates.' : undefined} />
+        {past.length > shownPast && <button type="button" className="ls-btn ls-btn--secondary mk-showmore" onClick={() => setShownPast(n => n + 10)}>Show more</button>}
       </>)}
 
       {tab === 'cancelled' && <BookingTable rows={cancelled} menu={rowMenu} />}
@@ -144,8 +164,8 @@ export default function ReservationsPage() {
   );
 }
 
-function BookingTable({ rows, menu }: { rows: Booking[]; menu: (b: Booking) => React.ReactNode }) {
-  if (!rows.length) return <div className="ls-empty mk-empty"><p className="ls-small">Nothing here yet.</p></div>;
+function BookingTable({ rows, menu, empty }: { rows: Booking[]; menu: (b: Booking) => React.ReactNode; empty?: string }) {
+  if (!rows.length) return <div className="ls-empty mk-empty"><p className="ls-small">{empty ?? 'Nothing here yet.'}</p></div>;
   return (
     <div className="ls-table-wrap mk-tablewrap">
       <table className="ls-table">
@@ -160,7 +180,7 @@ function BookingTable({ rows, menu }: { rows: Booking[]; menu: (b: Booking) => R
                 <td className="is-truncate">{v.name}</td>
                 <td>{s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'}</td>
                 <td className="is-num">{money(b.total)}</td>
-                <td><span className={`ls-status ${b.status === 'Cancelled' ? 'ls-status--danger' : ''}`}>{b.status}</span></td>
+                <td><span className={`ls-status ${BADGE[b.status]}`}>{b.status}</span></td>
                 <td style={{ width: 48 }}>{menu(b)}</td>
               </tr>
             );

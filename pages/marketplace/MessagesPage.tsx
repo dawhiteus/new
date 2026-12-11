@@ -1,6 +1,6 @@
 // Messages: conversations beside the thread, each tied to a booking where there is one.
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, MessageSquare, Plus, Send } from 'lucide-react';
+import { ChevronLeft, MessageSquare, Plus, Send, LifeBuoy } from 'lucide-react';
 import { PageHead } from '../../marketplace/parts';
 import { Avatar, Dialog, useToast } from '../../marketplace/ui';
 import { VENUES } from '../../marketplace/data';
@@ -9,7 +9,7 @@ import { useStore } from '../../marketplace/store';
 const initials = (n: string) => n.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
 
 export default function MessagesPage() {
-  const { threads, sendMessage, markRead } = useStore();
+  const { threads, sendMessage, markRead, setSupportOpen } = useStore();
   const toast = useToast();
   const [sel, setSel] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -35,7 +35,7 @@ export default function MessagesPage() {
   return (
     <div className="mk-page">
       <PageHead title="Messages" sub="Talk to hosts about your bookings, or to LiquidSpace support."
-        actions={<button type="button" className="ls-btn ls-btn--primary" onClick={() => setComposeOpen(true)}><Plus /> New message</button>} />
+        actions={<><button type="button" className="ls-btn ls-btn--secondary" onClick={() => setSupportOpen(true)}><LifeBuoy /> Get help</button><button type="button" className="ls-btn ls-btn--primary" onClick={() => setComposeOpen(true)}><Plus /> New message</button></>} />
       <div className={`mk-msgs${thread ? ' has-thread' : ''}`}>
         <aside className="mk-msgs__list" aria-label="Conversations">
           <div className="ls-segmented" role="group" aria-label="Show">

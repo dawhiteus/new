@@ -28,6 +28,7 @@ import MkSpacePage           from './pages/marketplace/SpacePage';
 import MkVenuePage           from './pages/marketplace/VenuePage';
 import MkReservationsPage    from './pages/marketplace/ReservationsPage';
 import { CollectionsPage as MkCollectionsPage, CollectionPage as MkCollectionPage } from './pages/marketplace/CollectionsPage';
+import MkCollectionViewPage from './pages/marketplace/CollectionViewPage';
 import MkTeamPage            from './pages/marketplace/TeamPage';
 import MkMessagesPage        from './pages/marketplace/MessagesPage';
 import MkSettingsPage        from './pages/marketplace/SettingsPage';
@@ -74,6 +75,7 @@ export const router = createBrowserRouter([
           { path: 'search/venue/:id',         element: <MkVenuePage /> },
           { path: 'collections',              element: <MkCollectionsPage /> },
           { path: 'collections/:id',          element: <MkCollectionPage /> },
+          { path: 'collections/:id/view',     element: <MkCollectionViewPage /> },
           { path: 'reservations',             element: <MkReservationsPage /> },
           { path: 'team',                     element: <MkTeamPage /> },
           { path: 'messages',                 element: <MkMessagesPage /> },

@@ -18,7 +18,7 @@ const FAQ: [string, string][] = [
 ];
 
 export default function HelpPage() {
-  const { left, budget } = useStore();
+  const { left, budget, setSupportOpen } = useStore();
   const toast = useToast();
   const [q, setQ] = useState('');
   const shown = FAQ.filter(([a, b]) => (a + b).toLowerCase().includes(q.trim().toLowerCase()));
@@ -50,7 +50,7 @@ export default function HelpPage() {
             <h2 className="mk-h2">Talk to a person</h2>
             <p className="ls-small" style={{ marginTop: 6 }}>Weekdays, 6 AM to 6 PM Pacific.</p>
             <div className="mk-contact">
-              <Link className="ls-btn ls-btn--secondary ls-btn--sm" to="/marketplace/messages"><MessageSquare /> Message support</Link>
+              <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setSupportOpen(true)}><MessageSquare /> Get help now</button>
               <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => toast({ tone: 'info', text: 'support@liquidspace.example' })}><Mail /> Email</button>
               <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => toast({ tone: 'info', text: '1 800 555 0199' })}><Phone /> Call</button>
             </div>

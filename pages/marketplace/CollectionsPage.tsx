@@ -1,7 +1,7 @@
 // Collections: saved spaces and shortlists, with a list-and-map view for each.
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Link2, MoreHorizontal, Pencil, Plus, Share2, Trash2, X, Heart } from 'lucide-react';
+import { ChevronLeft, Copy, ExternalLink, Link2, MoreHorizontal, Pencil, Plus, Share2, Trash2, X, Heart } from 'lucide-react';
 import { PageHead, ResultCard } from '../../marketplace/parts';
 import { MapView } from '../../marketplace/MapView';
 import { Avatar, Dialog, Menu, Photo, useToast } from '../../marketplace/ui';
@@ -51,7 +51,9 @@ function ShareDialog({ col, onClose }: { col: Collection | null; onClose: () => 
 }
 
 export function CollectionsPage() {
-  const { collections, createCollection, renameCollection, deleteCollection } = useStore();
+  const { collections, createCollection, renameCollection, deleteCollection, copyCollection } = useStore();
+  const [copying, setCopying] = useState<Collection | null>(null);
+  const navigate = useNavigate();
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Collection | null>(null);
@@ -84,6 +86,8 @@ export function CollectionsPage() {
                   <Menu label={`Actions for ${c.name}`} trigger={<MoreHorizontal />} align="end" items={[
                     { label: 'Share', icon: <Share2 />, onSelect: () => setSharing(c) },
                     { label: 'Rename', icon: <Pencil />, onSelect: () => setRenaming(c) },
+                    { label: 'Make a copy', icon: <Copy />, onSelect: () => setCopying(c) },
+                    { label: 'View collection page', icon: <ExternalLink />, onSelect: () => navigate(`/marketplace/collections/${c.id}/view`) },
                     { divider: true, label: '' },
                     { label: 'Delete', icon: <Trash2 />, danger: true, onSelect: () => setDeleting(c) },
                   ]} />
@@ -102,6 +106,7 @@ export function CollectionsPage() {
       <NameDialog open={creating} onClose={() => setCreating(false)} title="New collection" initial="" cta="Create" onSave={(n) => { createCollection(n); toast({ tone: 'success', text: `${n} created` }); }} />
       <NameDialog open={!!renaming} onClose={() => setRenaming(null)} title="Rename collection" initial={renaming?.name ?? ''} cta="Save" onSave={(n) => { renameCollection(renaming!.id, n); toast({ tone: 'success', text: 'Renamed' }); }} />
       <ShareDialog col={sharing} onClose={() => setSharing(null)} />
+      <NameDialog open={!!copying} onClose={() => setCopying(null)} title="Make a copy" initial={copying ? `Copy of ${copying.name}` : ''} cta="Make copy" onSave={(n) => { const id = copyCollection(copying!.id, n); toast({ tone: 'success', text: 'Copy made', small: 'Only you can see it until you share it' }); navigate(`/marketplace/collections/${id}`); }} />
       <Dialog open={!!deleting} onClose={() => setDeleting(null)} size="sm" title={`Delete ${deleting?.name ?? ''}?`}
         foot={<>
           <button type="button" className="ls-btn ls-btn--secondary" data-autofocus onClick={() => setDeleting(null)}>Keep it</button>

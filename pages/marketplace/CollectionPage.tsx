@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  Copy, ExternalLink,
   ArrowDownToLine, ArrowUpToLine, BookmarkPlus, CalendarCheck, ChevronLeft, Download, Eye, GripVertical, LayoutGrid, List,
   MoreHorizontal, NotebookPen, Pencil, Plus, Share2, Sparkles, Star, Target, Trash2, X, Zap,
 } from 'lucide-react';
@@ -242,6 +243,8 @@ export function CollectionPage() {
             <Menu label="More actions" trigger={<MoreHorizontal />} triggerClass="ls-btn ls-btn--secondary ls-btn--icon" align="end" items={[
               { label: 'Edit name and description', icon: <Pencil />, onSelect: () => { setDraftName(col.name); setDraftDesc(col.description ?? ''); setEditing(true); } },
               { label: 'Download as CSV', icon: <Download />, onSelect: downloadCsv },
+              { label: 'Make a copy', icon: <Copy />, onSelect: () => { const nid = store.copyCollection(col.id, `Copy of ${col.name}`); toast({ tone: 'success', text: 'Copy made', small: 'Only you can see it until you share it' }); navigate(`/marketplace/collections/${nid}`); } },
+              { label: 'View collection page', icon: <ExternalLink />, onSelect: () => navigate(`/marketplace/collections/${col.id}/view`) },
               { divider: true, label: '' },
               { label: 'Delete collection', icon: <Trash2 />, danger: true, onSelect: () => setConfirmDelete(true) },
             ]} />

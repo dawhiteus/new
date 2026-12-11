@@ -1,8 +1,9 @@
 // Venue page: everything about one building and every space in it, hourly and monthly.
 import { Reviews } from '../../marketplace/Reviews';
+import { VenueCalendar } from '../../marketplace/VenueCalendar';
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BadgeCheck, ChevronRight, Clock, MapPin, MessageSquare, Share2 } from 'lucide-react';
+import { BadgeCheck, CalendarDays, ChevronRight, Clock, MapPin, MessageSquare, Share2 } from 'lucide-react';
 import { PhotoGrid } from '../../marketplace/Gallery';
 import { VenueTimeline } from '../../marketplace/Listing';
 import { MapView } from '../../marketplace/MapView';
@@ -22,6 +23,7 @@ export default function VenuePage() {
   const monthly = spaces.filter(s => s.unit === 'month').sort((a, b) => a.capacity - b.capacity);
   const [tab, setTab] = useState<'hourly' | 'monthly'>(search.mode === 'monthly' && monthly.length ? 'monthly' : hourly.length ? 'hourly' : 'monthly');
   const [more, setMore] = useState(false);
+  const [cal, setCal] = useState(false);
 
   if (!venue) {
     return (
@@ -72,6 +74,7 @@ export default function VenuePage() {
           <section className="mk-section" id="spaces">
             <div className="mk-venue__spacehead">
               <h2 className="mk-h2">Choose a space</h2>
+              {hourly.length > 0 && <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => setCal(true)}><CalendarDays /> View calendar</button>}
               {hourly.length > 0 && monthly.length > 0 && (
                 <div className="ls-segmented" role="group" aria-label="Booking">
                   <button type="button" aria-pressed={tab === 'hourly'} onClick={() => setTab('hourly')}>Hourly and daily ({hourly.length})</button>
@@ -119,6 +122,7 @@ export default function VenuePage() {
           </section>
         </div>
 
+        <VenueCalendar open={cal} onClose={() => setCal(false)} spaces={hourly} venueName={venue.name} />
         <aside className="mk-sticky">
           <div className="mk-panel mk-venueside">
             {from(rooms, 'hour') && <p className="mk-venueside__price"><b>{from(rooms, 'hour')}</b></p>}
