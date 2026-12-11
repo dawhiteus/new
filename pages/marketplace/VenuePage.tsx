@@ -1,4 +1,5 @@
 // Venue page: everything about one building and every space in it, hourly and monthly.
+import { Reviews } from '../../marketplace/Reviews';
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BadgeCheck, ChevronRight, Clock, MapPin, MessageSquare, Share2 } from 'lucide-react';
@@ -114,9 +115,7 @@ export default function VenuePage() {
 
           <section className="mk-section">
             <h3 className="mk-h3">Reviews</h3>
-            {venue.reviews > 0
-              ? <p className="mk-meta-line"><Rating value={venue.rating} compact /> Average of {venue.reviews} {venue.reviews === 1 ? 'review' : 'reviews'} from LiquidSpace members.</p>
-              : <p className="ls-meta" style={{ margin: 0 }}>No reviews yet. Members can rate a space after they book.</p>}
+            <Reviews venue={venue} />
           </section>
         </div>
 

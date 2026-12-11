@@ -2,6 +2,7 @@
 // Venues and spaces are real listings from LiquidSpace Pulse (pulse-listings.ts): San Francisco plus 12 more US cities.
 // Members, colleagues, bookings, collections and messages are made up (Northwind Labs).
 import { PULSE_CITIES, PULSE_HOODS, PULSE_LABELS, PULSE_SPACES, PULSE_VENUES } from './pulse-listings';
+import { PULSE_REVIEWS, PULSE_REVIEW_STATS } from './pulse-reviews';
 
 export type SpaceType = 'desk' | 'meeting' | 'office' | 'event';
 export type PriceUnit = 'hour' | 'day' | 'month';
@@ -84,10 +85,15 @@ export function resolveCity(where: string): string | undefined {
 }
 
 // Real listings from LiquidSpace Pulse. See pulse-listings.ts.
-export const VENUES: Venue[] = PULSE_VENUES;
+// Ratings and review counts come from every review of the venue in Pulse.
+export const VENUES: Venue[] = PULSE_VENUES.map(v => {
+  const st = PULSE_REVIEW_STATS[v.id];
+  return st ? { ...v, reviews: st[0], rating: st[1] } : { ...v, reviews: 0 };
+});
+const STAT_OF = new Map(VENUES.map(v => [v.id, v]));
 const TYPE_WORD: Record<SpaceType, string> = { desk: 'Desk space', meeting: 'Meeting room', office: 'Private office', event: 'Event space' };
 export const SPACES: Space[] = PULSE_SPACES.map(sp => ({
-  ...sp, photos: [],
+  ...sp, photos: [], rating: STAT_OF.get(sp.venueId)!.rating, reviews: STAT_OF.get(sp.venueId)!.reviews,
   description: `${TYPE_WORD[sp.type]} for ${sp.capacity > 1 ? `up to ${sp.capacity}` : 'one'} at ${PULSE_VENUES.find(v => v.id === sp.venueId)!.name}.`,
 }));
 
@@ -168,8 +174,11 @@ export const ACTIVITY: Activity[] = [
   { personId: 'p5', when: 'Dec 4', text: 'worked from', spaceId: 'at-pass', following: false },
 ];
 
-export interface Review { name: string; when: string; rating: number; text: string; spaceId: string; }
-export const REVIEWS: Review[] = [];
+/** Written reviews from Pulse: first names only. spaceId is null when the reviewed space is not in the demo. */
+export interface Review { name: string; date: string; rating: number; text: string; venueId: string; spaceId: string | null; }
+export const REVIEWS: Review[] = PULSE_REVIEWS;
+export const reviewsOf = (venueId: string) => REVIEWS.filter(r => r.venueId === venueId);
+export const longDate = (iso: string) => `${MONTHS[+iso.slice(5, 7) - 1].slice(0, 3)} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
 
 // Fill in thread venues and subjects from the bookings they belong to.
 export interface Booking {

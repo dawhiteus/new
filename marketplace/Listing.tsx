@@ -1,5 +1,6 @@
 // Listing detail, shared by the side sheet on search and the full listing page.
 // Place first, one booking panel, availability beside it, other spaces at the venue straight after.
+import { Reviews } from './Reviews';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BadgeCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, ExternalLink, Heart, MapPin, MessageSquare, Share2, Users, Zap } from 'lucide-react';
@@ -7,7 +8,7 @@ import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import { PhotoGrid } from './Gallery';
 import {
-  dayList, galleryOf, isPreferred, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
+  dayList, galleryOf, isPreferred, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
@@ -233,8 +234,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
   const toast = useToast();
   const venue = venueOf(space);
   const others = SPACES.filter(s => s.venueId === venue.id && s.id !== space.id);
-  const reviews = REVIEWS.filter(r => venueOf(spaceById(r.spaceId)!).id === venue.id);
-  const saved = isSaved(space.id);
+    const saved = isSaved(space.id);
   const onRoom = useRoomSwitch(inSheet);
 
   return (
@@ -312,9 +312,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
       <section className="mk-section">
         <h3 className="mk-h3">Reviews</h3>
-        {venue.reviews > 0
-          ? <p className="mk-meta-line"><Rating value={venue.rating} compact /> Average of {venue.reviews} {venue.reviews === 1 ? 'review' : 'reviews'} from LiquidSpace members.</p>
-          : <p className="ls-meta" style={{ margin: 0 }}>No reviews yet. Members can rate a space after they book.</p>}
+        <Reviews venue={venue} spaceId={space.id} />
       </section>
 
       <section className="mk-section">

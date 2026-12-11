@@ -1015,3 +1015,16 @@ dialog.ls-modal.mk-bk-modal[open] { height: min(92vh, 700px); }
 .mk-range__ends small { font-size: 12px; color: var(--ls-text-muted); }
 .mk-range__ends b { font: var(--ls-type-label); color: var(--ls-text-heading); }
 .mk-range__ends span:last-child { text-align: right; }
+
+/* Written reviews */
+.mk-reviews { display: grid; gap: 16px; justify-items: start; }
+.mk-reviews__sum { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--ls-type-body); color: var(--ls-text-secondary); }
+.mk-reviews__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; width: 100%; }
+.mk-review { display: grid; gap: 8px; align-content: start; }
+.mk-review__who { display: flex; align-items: center; gap: 12px; }
+.mk-review__stars { display: inline-flex; gap: 2px; }
+.mk-review__stars svg { width: 14px; height: 14px; color: var(--ls-border-line); fill: currentColor; }
+.mk-review__stars svg.is-on { color: var(--ls-ocean-900); }
+.mk-review__text { margin: 0; font: var(--ls-type-body); color: var(--ls-text-body); overflow-wrap: anywhere; }
+.is-sheet .mk-reviews__list { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 720px) { .mk-reviews__list { grid-template-columns: minmax(0, 1fr); } }
