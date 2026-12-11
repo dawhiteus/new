@@ -92,6 +92,7 @@ export const SPACES: Space[] = PULSE_SPACES.map(sp => ({
 }));
 
 // Photos: the space's own listing photos from LiquidSpace, then other photos of the same venue, then stock.
+const VENUE_PHOTOS = new Map<string, string[]>();
 const PHOTO_COUNT: Record<Scene, number> = { desks: 6, lounge: 7, meeting: 9, office: 6, event: 5, library: 4 };
 const photo = (scene: Scene, n: number) => `/marketplace/photos/${scene}-${(n % PHOTO_COUNT[scene]) + 1}.jpg`;
 export const listingPhoto = (id: string) => `https://liquidspace.com/Picture/Index/${id}`;
@@ -107,10 +108,20 @@ export const listingPhoto = (id: string) => `https://liquidspace.com/Picture/Ind
     const stock = [photo(sp.scene, i), photo(second, i + 3), photo(sp.scene === 'lounge' ? 'desks' : 'lounge', i + 1)];
     sp.photos = [...real, ...stock].slice(0, Math.max(3, real.length));
   });
+  byVenue.forEach((ids, vid) => VENUE_PHOTOS.set(vid, Array.from(new Set(ids)).map(listingPhoto)));
 }
 
 
 export const venueOf = (s: Space) => VENUES.find(v => v.id === s.venueId)!;
+export const venueById = (id: string) => VENUES.find(v => v.id === id);
+export const spacesAt = (venueId: string) => SPACES.filter(s => s.venueId === venueId);
+/** Every photo of a venue (all its listings), or its spaces' photos when it has none of its own. */
+export const venuePhotos = (venueId: string) => {
+  const own = VENUE_PHOTOS.get(venueId) ?? [];
+  return own.length ? own : Array.from(new Set(spacesAt(venueId).flatMap(s => s.photos)));
+};
+/** A listing's full gallery: its own photos first, then the rest of the venue's. */
+export const galleryOf = (s: Space) => { const own = s.photos; return [...own, ...venuePhotos(s.venueId).filter(p => !own.includes(p))]; };
 export const spaceById = (id: string) => SPACES.find(s => s.id === id);
 
 // Member and company

@@ -26,11 +26,13 @@ export default function SpacePage() {
     <div className="mk-page mk-spacepage">
       <nav className="ls-crumbs" aria-label="Breadcrumb">
         <Link to="/marketplace/search">Search & Browse</Link><ChevronRight aria-hidden="true" style={{ width: 14, height: 14 }} />
+        <span>{venue.city}</span><ChevronRight aria-hidden="true" style={{ width: 14, height: 14 }} />
         <span>{venue.hood}</span><ChevronRight aria-hidden="true" style={{ width: 14, height: 14 }} />
-        <span aria-current="page">{venue.name}</span>
+        <Link to={`/marketplace/search/venue/${venue.id}`}>{venue.name}</Link><ChevronRight aria-hidden="true" style={{ width: 14, height: 14 }} />
+        <span aria-current="page">{space.name}</span>
       </nav>
       <header className="mk-spacehead">
-        <h1 className="ls-page-title">{space.name} <span className="mk-title-at">at {venue.name}</span></h1>
+        <h1 className="ls-page-title">{space.name} <span className="mk-title-at">at <Link to={`/marketplace/search/venue/${venue.id}`}>{venue.name}</Link></span></h1>
         <p className="mk-pagehead__sub">{venue.address} · {venue.kind}</p>
       </header>
       <div className="mk-two mk-spacepage__body">

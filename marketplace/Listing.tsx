@@ -5,8 +5,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BadgeCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, ExternalLink, Heart, MapPin, MessageSquare, Share2, Users, Zap } from 'lucide-react';
 import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
+import { PhotoGrid } from './Gallery';
 import {
-  dayList, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
+  dayList, galleryOf, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
@@ -34,7 +35,7 @@ const LENGTHS = [{ h: 1, label: '1 hour' }, { h: 2, label: '2 hours' }, { h: 4, 
 
 /** Meeting and event rooms: every room at the venue that fits the group, against the hours of the day.
  *  Your time is a band down the grid, so free rooms show at a glance. Click or drag along a row to pick a room and time. */
-export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: string) => void }) {
+export function VenueTimeline({ space, onRoom, anyRoom = false }: { space: Space; onRoom: (id: string) => void; /** Venue page: no room is current; a free hour opens that room. */ anyRoom?: boolean }) {
   const { slot, setSlot } = useStore();
   const rooms = useMemo(() => SPACES
     .filter(s => s.venueId === space.venueId && s.unit === 'hour' && (s.id === space.id || s.capacity >= slot.people))
@@ -54,7 +55,7 @@ export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: st
   };
   const start = (r: Space, h: number) => {
     if (!isFree(r, h)) return;
-    if (r.id !== space.id) onRoom(r.id);
+    if (anyRoom || r.id !== space.id) onRoom(r.id);
     const len = slot.to - slot.from;
     const [a, b] = span(r, h, h + len - 1); // keep the length you had, where it fits
     setSlot({ from: a, to: b });
@@ -86,7 +87,7 @@ export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: st
           <div className="mk-tl__corner" role="columnheader">{freeRooms} of {rooms.length} free at your time</div>
           {hours.map(h => <div key={h} role="columnheader" className={`mk-tl__hour${h >= slot.from && h < slot.to ? ' is-band' : ''}`}>{h % 12 === 0 ? 12 : h % 12}<small>{h < 12 ? 'AM' : 'PM'}</small></div>)}
           {rooms.map(r => {
-            const here = r.id === space.id;
+            const here = !anyRoom && r.id === space.id;
             return (
               <React.Fragment key={r.id}>
                 <button type="button" role="rowheader" className={`mk-tl__room${here ? ' is-here' : ''}`} onClick={() => !here && onRoom(r.id)} aria-current={here || undefined}>
@@ -111,10 +112,10 @@ export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: st
         </div>
       </div>
       <div className="mk-tl__foot">
-        <span className="mk-avail__key ls-meta"><i className="k-sel" /> Your pick <i className="k-open" /> Free at your time <i className="k-taken" /> Booked</span>
-        <span className="ls-meta">Drag along a row to change the time.</span>
+        <span className="mk-avail__key ls-meta">{!anyRoom && <><i className="k-sel" /> Your pick </>}<i className="k-open" /> Free at your time <i className="k-taken" /> Booked</span>
+        <span className="ls-meta">{anyRoom ? 'Click a free hour to open that room.' : 'Drag along a row to change the time.'}</span>
       </div>
-      {fit.state === 'free'
+      {anyRoom ? null : fit.state === 'free'
         ? <p className="mk-tl__ok"><CheckCircle2 aria-hidden="true" /> {space.name} is free {dateLabel(slot.date)}, {rangeLabel(slot.from, slot.to)}.</p>
         : <Suggestions space={space} onRoom={onRoom} />}
     </div>
@@ -227,7 +228,7 @@ export function useRoomSwitch(inSheet: boolean) {
 
 /* The body of a listing. `inSheet` trims spacing and moves booking into the footer. */
 export function ListingContent({ space, inSheet = false }: { space: Space; inSheet?: boolean }) {
-  const { openListing, isSaved, toggleSaved } = useStore();
+  const { openListing, isSaved, toggleSaved, closeListing } = useStore();
   const toast = useToast();
   const venue = venueOf(space);
   const others = SPACES.filter(s => s.venueId === venue.id && s.id !== space.id);
@@ -237,11 +238,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
   return (
     <div className={`mk-listing${inSheet ? ' is-sheet' : ''}`}>
-      <div className="mk-gallery">
-        <Photo src={space.photos[0]} label={`${space.name} at ${venue.name}`} className="mk-gallery__main" w={1400} />
-        <Photo src={space.photos[1]} className="mk-gallery__a" />
-        <Photo src={space.photos[2]} className="mk-gallery__b" />
-      </div>
+      <PhotoGrid photos={galleryOf(space)} title={`${space.name} at ${venue.name}`} />
 
       <div className="mk-listing__facts">
         <Rating value={space.rating} count={space.reviews} />
@@ -278,7 +275,10 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
       {others.length > 0 && (
         <section className="mk-section">
-          <h3 className="mk-h3">Other spaces at {venue.name}</h3>
+          <div className="mk-venue__spacehead">
+            <h3 className="mk-h3">Other spaces at {venue.name}</h3>
+            <Link className="mk-linkbtn" to={`/marketplace/search/venue/${venue.id}`} onClick={closeListing}>View venue →</Link>
+          </div>
           <ul className="mk-others">
             {others.map(o => (
               <li key={o.id}>

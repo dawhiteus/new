@@ -1,6 +1,7 @@
 // A real map: Esri World Street Map tiles, softened (blue water, green parks, quiet streets),
 // placed by plain tile maths, no map library. Price pins sit on top as real buttons, so they can be tabbed to.
 // Drag to pan; wheel, double-click or the buttons to zoom. Click a pin for a preview card; pins you have opened turn grey.
+import { Link } from 'react-router-dom';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { Photo, Rating } from './ui';
@@ -227,7 +228,7 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
               <span>{s.name}</span><b>{priceLabel(s)}</b>
             </button></li>
           ))}
-          {popList.length > 4 && <li className="ls-meta">and {popList.length - 4} more here</li>}
+          <li className="mk-mappop__venue"><Link to={`/marketplace/search/venue/${ven.id}`}>{popList.length > 4 ? `See all ${popList.length} spaces here` : 'View venue'} →</Link></li>
         </ul>
       </div>
     );
