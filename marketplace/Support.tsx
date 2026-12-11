@@ -37,7 +37,7 @@ export function SupportChat() {
   return (
     <>
       {!open && (
-        <button type="button" className="mk-support__fab" onClick={() => setOpen(true)} aria-label="Support chat">
+        <button type="button" className={`mk-support__fab${loc.pathname.startsWith('/marketplace/team') ? ' is-raised' : ''}`} onClick={() => setOpen(true)} aria-label="Support chat">
           <LifeBuoy aria-hidden="true" /> <span>Support</span>
         </button>
       )}

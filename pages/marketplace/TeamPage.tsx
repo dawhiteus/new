@@ -1,7 +1,7 @@
 // Team Connect: see where colleagues work on a map, follow their activity, and plan a day
 // to focus, cowork or collaborate, then book the space in one step.
 import React, { useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronUp, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
 import { Menu, Photo, ratingText, useToast } from '../../marketplace/ui';
 import { DATES, PEOPLE, PHOTO_BY_INITIALS, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
@@ -33,10 +33,14 @@ const RANGES = [
   { id: 'last', label: 'Last 7 days', from: '2026-12-03', to: '2026-12-10' },
 ] as const;
 
-const longDay = (iso: string) => {
-  const d = new Date(iso + 'T12:00:00');
-  return `${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
+// Feed headings: Today, Tomorrow, else "Monday, Dec 14".
+const dayHead = (iso: string) => {
+  if (iso === TODAY) return 'Today';
+  if (iso === '2026-12-11') return 'Tomorrow';
+  return new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 };
+const firstName = (n: string) => n.split(' ')[0];
+const nameList = (ns: string[]) => ns.length <= 1 ? ns.join('') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
 const shortDay = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 const passLabel = (s: Space) => ({ desk: 'Day pass', meeting: 'Meeting room', office: 'Office', event: 'Event space' }[s.type]);
 
@@ -58,13 +62,23 @@ export default function TeamPage() {
   const [venueFocus, setVenueFocus] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [planOpen, setPlanOpen] = useState(true);
+  const [showEarlier, setShowEarlier] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   const inRange = FEED.filter(e => e.date >= range.from && e.date <= range.to && (visible || !e.mine));
   const shown = inRange.filter(e => feed === 'all' || (feed === 'following' ? e.following : e.mine))
     .filter(e => !venueFocus || spaceById(e.spaceId)!.venueId === venueFocus)
-    .sort((a, b) => b.date.localeCompare(a.date) || a.from - b.from);
-  const days = Array.from(new Set(shown.map(e => e.date)));
+    .sort((a, b) => a.date.localeCompare(b.date) || a.from - b.from);
+  // Coming up runs forward from today; earlier days sit in a closed section, newest first.
+  const upcoming = Array.from(new Set(shown.filter(e => e.date >= TODAY).map(e => e.date)));
+  const earlier = Array.from(new Set(shown.filter(e => e.date < TODAY).map(e => e.date))).reverse();
+  // Everyone at the same venue on the same day becomes one row: "Priya and Tom are working at…".
+  const groupsOn = (d: string) => {
+    const m = new Map<string, Entry[]>();
+    shown.filter(e => e.date === d).forEach(e => { const v = spaceById(e.spaceId)!.venueId; m.set(v, [...(m.get(v) ?? []), e]); });
+    return Array.from(m.values());
+  };
 
   // One face pin per venue, with everyone who is there in the range.
   const venuePeople = useMemo(() => {
@@ -97,6 +111,44 @@ export default function TeamPage() {
     listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  function renderDay(d: string) {
+    return (
+      <section key={d} className="mk-tc__day">
+        <h2 className="mk-tc__date">{dayHead(d)}</h2>
+        <ul>
+          {groupsOn(d).map(g => {
+            const s = spaceById(g[0].spaceId)!; const v = venueOf(s);
+            const future = d >= TODAY;
+            const withMe = g.some(e => e.mine);
+            const others = g.filter(e => !e.mine);
+            const names = [...others.map(e => g.length > 1 ? firstName(person(e.personId).name) : person(e.personId).name), ...(withMe ? [g.length > 1 ? 'you' : 'You'] : [])];
+            const plural = g.length > 1 || (withMe && g.length === 1);
+            const verb = future ? (plural ? 'are working at' : 'is working at') : 'worked at';
+            const from = Math.min(...g.map(e => e.from)), to = Math.max(...g.map(e => e.to));
+            const types = Array.from(new Set(g.map(e => passLabel(spaceById(e.spaceId)!))));
+            return (
+              <li key={v.id} className="mk-act" onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
+                <span className={`mk-act__avs${g.length > 1 ? ' is-many' : ''}`} aria-hidden="true">
+                  {g.slice(0, 3).map(e => <span key={e.personId} className={`ls-avatar mk-act__av mk-avatar-photo${e.mine ? ' is-me' : ''}`}><img src={PHOTO_BY_INITIALS[person(e.personId).initials]} alt="" /></span>)}
+                </span>
+                <div className="mk-act__body">
+                  <p className="mk-act__name">{nameList(names)} <span className="mk-act__verb">{verb}</span></p>
+                  <button type="button" className="mk-textbtn mk-act__venue" onClick={() => openListing(s.id)}>{v.name}</button>
+                  <p className="ls-meta mk-act__when">{v.hood} · {types.join(', ')} · {rangeLabel(from, to)}</p>
+                  {!withMe && (
+                    <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm mk-act__cta" onClick={() => workHere({ ...others[0], from, to })}>
+                      {others.length > 1 && future ? 'Join them' : 'Work here'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  }
+
   return (
     <div className={`mk-tc${full ? ' is-full' : ''}`}>
       <section className="mk-tc__map" aria-label="Where your team works">
@@ -105,7 +157,7 @@ export default function TeamPage() {
           activeId={hover}
           onHover={setHover}
           onSelect={openListing}
-          padBottom={window.innerWidth < 768 ? 0 : mode ? 380 : 200}
+          padBottom={window.innerWidth < 768 ? 0 : mode ? 380 : planOpen ? 200 : 40}
           fitTo={Array.from(venuePeople.keys()).map(vid => venueOf(SPACES.find(s => s.venueId === vid)!))}
           overlay={(pos) => Array.from(venuePeople.entries()).map(([vid, ids]) => {
             const v = venueOf(SPACES.find(s => s.venueId === vid)!);
@@ -132,9 +184,17 @@ export default function TeamPage() {
           )}
         </div>
 
+        {!mode && !planOpen ? (
+          <button type="button" className="mk-plan__pill" onClick={() => setPlanOpen(true)} aria-expanded="false">
+            <CalendarDays aria-hidden="true" /> Plan an activity <ChevronUp aria-hidden="true" />
+          </button>
+        ) : (
         <div className={`mk-plan${mode ? ' is-open' : ''}`}>
           {!mode ? (<>
-            <h2 className="mk-plan__title">Plan an activity</h2>
+            <div className="mk-plan__head">
+              <h2 className="mk-plan__title">Plan an activity</h2>
+              <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm mk-hide-sm" aria-expanded="true" onClick={() => setPlanOpen(false)}>Hide <ChevronDown aria-hidden="true" /></button>
+            </div>
             <div className="mk-plan__modes">
               {MODES.map(m => (
                 <button key={m.id} type="button" className="mk-plan__mode" onClick={() => setMode(m.id)}>
@@ -181,6 +241,7 @@ export default function TeamPage() {
             </ul>
           </>)}
         </div>
+        )}
       </section>
 
       <aside className="mk-tc__feed" aria-label="Activity">
@@ -195,31 +256,20 @@ export default function TeamPage() {
             ]} />
         </div>
         <div className="mk-tc__list" ref={listRef}>
-          {days.length === 0 ? (
+          {upcoming.length === 0 && earlier.length === 0 && (
             <div className="ls-empty"><p className="ls-small">No activity in this range.</p></div>
-          ) : days.map(d => (
-            <section key={d} className="mk-tc__day">
-              <h2 className="mk-tc__date">{longDay(d)}{d === '2026-12-11' ? ' · Tomorrow' : ''}</h2>
-              <ul>
-                {shown.filter(e => e.date === d).map((e, i) => {
-                  const p = person(e.personId); const s = spaceById(e.spaceId)!; const v = venueOf(s);
-                  const future = e.date >= TODAY;
-                  return (
-                    <li key={i} className="mk-act" onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
-                      <span className={`ls-avatar mk-act__av mk-avatar-photo${e.mine ? ' is-me' : ''}`} aria-hidden="true"><img src={PHOTO_BY_INITIALS[p.initials]} alt="" /></span>
-                      <div className="mk-act__body">
-                        <p className="mk-act__name">{p.name}</p>
-                        <p className="ls-meta">{future ? (e.mine ? 'are working at' : 'is working at') : 'worked at'}</p>
-                        <button type="button" className="mk-textbtn mk-act__venue" onClick={() => openListing(s.id)}>{v.name} · {v.hood}</button>
-                        <p className="ls-meta mk-act__when">{passLabel(s)} · {rangeLabel(e.from, e.to)}</p>
-                      </div>
-                      {!e.mine && <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm mk-act__cta" onClick={() => workHere(e)}>Work here</button>}
-                    </li>
-                  );
-                })}
-              </ul>
+          )}
+          {upcoming.length === 0 && earlier.length > 0 && <p className="ls-small mk-tc__none">Nobody has booked anything coming up in this range.</p>}
+          {upcoming.map(d => renderDay(d))}
+          {earlier.length > 0 && (
+            <section className="mk-tc__earlier">
+              <button type="button" className="mk-tc__earlierbtn" aria-expanded={showEarlier} onClick={() => setShowEarlier(o => !o)}>
+                Earlier <span className="ls-meta">{earlier.length} {earlier.length === 1 ? 'day' : 'days'}</span>
+                <ChevronDown aria-hidden="true" className={showEarlier ? 'is-up' : ''} />
+              </button>
+              {showEarlier && earlier.map(d => renderDay(d))}
             </section>
-          ))}
+          )}
         </div>
         <label className="mk-switch mk-tc__me">
           <input type="checkbox" className="ls-toggle" checked={visible} onChange={e => { setVisible(e.target.checked); toast({ tone: 'info', text: e.target.checked ? 'Your team can see where you work' : 'You are hidden from Team' }); }} />
