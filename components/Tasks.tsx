@@ -361,8 +361,8 @@ export function Tasks({ onAIAssistantOpen = () => {}, isAIDrawerOpen = false }: 
             <DialogBody>
               <div style={{ display: 'grid', gap: 16 }}>
                 {detailTask.action && (
-                  <div className="ls-alert" style={{ fontSize: 14 }}>
-                    <span><strong>Next step:</strong> {detailTask.action}</span>
+                  <div className="ls-alert ls-alert--neutral">
+                    <div className="ls-alert__body"><strong>Next step</strong><p>{detailTask.action}</p></div>
                   </div>
                 )}
 

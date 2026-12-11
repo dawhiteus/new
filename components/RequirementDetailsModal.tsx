@@ -291,7 +291,7 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
       assess: {
         line: a && a.state === 'ok' && run ? `${a.confirmedFits} of ${a.total} meet every criterion · assessed ${run.at}` : 'Not assessed yet',
         warn: q?.stale ? 'The collection has changed since it was last assessed.' : undefined,
-        actions: [{ label: 'Assess Collection', onClick: () => collectionActions.assess(requirement) }],
+        actions: [{ label: 'Assess collection', onClick: () => collectionActions.assess(requirement) }],
       },
     };
   })();
@@ -299,11 +299,11 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
   const overview = (
     <div style={{ display: 'grid', gap: 20 }}>
       {requirement.origin && (
-        <div className="ls-alert ls-alert--success" style={{ display: 'grid', gap: 4 }}>
-          <strong style={{ fontWeight: 600 }}>{requirement.origin.reqId} · From Workplace Strategist (Hub Locator)</strong>
-          {requirement.origin.summary.length > 0 && <span>{requirement.origin.summary.join(' · ')}</span>}
+        // Where the requirement came from is a fact that doesn't change: a meta line, not a coloured callout (v5.2 Callouts).
+        <p className="tm-meta" style={{ margin: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px' }}>
+          <span>From Workplace Strategist (Hub Locator) · {requirement.origin.reqId}{requirement.origin.summary.length > 0 ? ` · ${requirement.origin.summary.join(' · ')}` : ''}</span>
           {requirement.origin.backUrl && <a className="tm-linkbtn" href={requirement.origin.backUrl}><ArrowLeft aria-hidden="true" />Back to Hub Locator</a>}
-        </div>
+        </p>
       )}
 
       {replyOpen ? (
