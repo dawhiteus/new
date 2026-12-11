@@ -211,15 +211,27 @@ export const hourLabel = (h: number) => {
 };
 export const rangeLabel = (a: number, b: number) => `${hourLabel(a)} to ${hourLabel(b)}`;
 export const spaceTitle = (s: Space) => s.name;
-export const DATES = [
-  { value: '2026-12-11', label: 'Fri, Dec 11' },
-  { value: '2026-12-14', label: 'Mon, Dec 14' },
-  { value: '2026-12-15', label: 'Tue, Dec 15' },
-  { value: '2026-12-16', label: 'Wed, Dec 16' },
-  { value: '2026-12-17', label: 'Thu, Dec 17' },
-  { value: '2026-12-18', label: 'Fri, Dec 18' },
-];
-export const dateLabel = (v: string) => DATES.find(d => d.value === v)?.label ?? v;
+// Dates. "Today" in the demo is Thu, Dec 10, 2026; any later day can be searched.
+export const TODAY_ISO = '2026-12-10';
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const asDate = (v: string) => new Date(v + 'T12:00:00');
+export const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const addDays = (v: string, n: number) => { const d = asDate(v); d.setDate(d.getDate() + n); return isoOf(d); };
+export const isWeekend = (v: string) => [0, 6].includes(asDate(v).getDay());
+/** n working days starting at v (v itself is always included). */
+export function weekdaysFrom(v: string, n: number): string[] {
+  const out = [v]; let d = v;
+  while (out.length < n) { d = addDays(d, 1); if (!isWeekend(d)) out.push(d); }
+  return out;
+}
+export const shortDate = (v: string) => { const d = asDate(v); return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
+export const dateLabel = (v: string) => `${WD[asDate(v).getDay()]}, ${shortDate(v)}`;
+/** "Dec 14 to 18", or "Dec 28 to Jan 1" across a month. */
+export const spanLabel = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7) ? `${shortDate(a)} to ${asDate(b).getDate()}` : `${shortDate(a)} to ${shortDate(b)}`;
+export const DATES = weekdaysFrom('2026-12-11', 6).map(v => ({ value: v, label: dateLabel(v) }));
+/** The day chips to show: the usual next six working days, or six from the day picked if it is further out. */
+export const dayList = (selected: string) => (DATES.some(d => d.value === selected) ? DATES : weekdaysFrom(selected, 6).map(v => ({ value: v, label: dateLabel(v) })));
 
 export function bookingCost(s: Space, from: number, to: number): number {
   if (s.price === 0) return 0;

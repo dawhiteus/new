@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowUpDown, ChevronDown, List, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import { ResultCard } from '../../marketplace/parts';
 import { MapView, inArea, type Area } from '../../marketplace/MapView';
-import { fitFor } from '../../marketplace/availability';
+import { findTime, whenLabel } from '../../marketplace/availability';
 import { SearchBar } from '../../marketplace/SearchBar';
 import { Dialog, Menu } from '../../marketplace/ui';
 import { AMENITIES, CITIES, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
@@ -28,13 +28,15 @@ export function applyFilters(spaces: Space[], s: Search, f: Filters, left: numbe
     else if (city && v.city !== city) return false;
     if (!area && city && hoodHit && v.hood !== hoodHit) return false;
     if (!area && !city && q && !(v.hood.toLowerCase().includes(q) || v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q))) return false;
+    if ((s.mode === 'monthly') !== (sp.unit === 'month')) return false;
     if (s.type !== 'all' && sp.type !== s.type) return false;
     if (sp.capacity < s.people) return false;
-    if (fitFor(sp, s.date, s.from, s.to).state === 'none') return false; // only what can actually be booked
+    const found = findTime(sp, s);
+    if (found.fit.state === 'none') return false; // only what can actually be booked
     if (f.instant && !sp.instant) return false;
     if (f.pro && !v.pro) return false;
     if (f.free && sp.price !== 0) return false;
-    if (f.withinBudget && (sp.unit === 'month' || bookingCost(sp, s.from, s.to) > left)) return false;
+    if (f.withinBudget && s.mode === 'hourly' && bookingCost(sp, found.from, found.to) > left) return false;
     if (f.maxPrice && sp.unit === 'hour' && sp.price > f.maxPrice) return false;
     if (f.minCapacity && sp.capacity < f.minCapacity) return false;
     if (f.amenities.length && !f.amenities.every(a => v.amenities.includes(a))) return false;
@@ -120,7 +122,7 @@ function FiltersSheet({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 export default function SearchPage() {
-  const { search, setSearch, filters, setFilters, left, openListing, listingId } = useStore();
+  const { search, setSearch, filters, setFilters, left, openListing, listingId, setSlot } = useStore();
   const [params] = useSearchParams();
   const [hover, setHover] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>('recommended');
@@ -141,28 +143,30 @@ export default function SearchPage() {
   useEffect(() => {
     const t = params.get('type') as Search['type'] | null;
     const where = params.get('where');
-    if (t || where) setSearch({ ...(t ? { type: t } : {}), ...(where ? { where } : {}) });
+    if (t || where) setSearch({ ...(t ? { type: t } : {}), ...(t === 'meeting' || t === 'event' ? { mode: 'hourly' as const } : {}), ...(where ? { where } : {}) });
   }, []);
 
-  const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left, area), sort, s => fitFor(s, search.date, search.from, search.to).state), [search, filters, left, sort, area]);
+  const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left, area), sort, s => findTime(s, search).fit.state), [search, filters, left, sort, area]);
   const active = hover ?? listingId;
   const nf = filterCount(filters);
 
   const selectFromMap = (id: string) => {
     const el = listRef.current?.querySelector(`[data-space="${id}"]`);
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const sp = SPACES.find(x => x.id === id);
+    if (sp) { const f = findTime(sp, search); setSlot(sp.unit === 'hour' ? { date: f.date, from: f.from, to: f.to } : { date: f.date }); }
     openListing(id);
   };
 
   const quick: { key: keyof Filters; label: string }[] = [
     { key: 'instant', label: 'Instant book' },
-    { key: 'withinBudget', label: 'Within budget' },
+    ...(search.mode === 'hourly' ? [{ key: 'withinBudget' as const, label: 'Within budget' }] : []),
     { key: 'pro', label: 'PRO' },
-    { key: 'free', label: 'Free' },
+    ...(search.mode === 'hourly' ? [{ key: 'free' as const, label: 'Free' }] : []),
   ];
 
   const where = search.where.trim() || 'San Francisco';
-  const types: ('all' | SpaceType)[] = ['all', 'desk', 'meeting', 'office', 'event'];
+  const types: ('all' | SpaceType)[] = search.mode === 'monthly' ? ['all', 'desk', 'office'] : ['all', 'desk', 'meeting', 'office', 'event'];
 
   return (
     <div className={`mk-search${showMap ? '' : ' no-map'} is-${phoneView}`}>
@@ -192,7 +196,7 @@ export default function SearchPage() {
         <div className="mk-results" ref={listRef}>
           <div className="mk-results__head">
             <p className="mk-results__count" aria-live="polite">
-              <b>{results.length} {results.length === 1 ? 'space' : 'spaces'}</b> {area ? 'in this map area' : `in ${where}`} · {dateLabel(search.date)}, {rangeLabel(search.from, search.to)}
+              <b>{results.length} {results.length === 1 ? 'space' : 'spaces'}</b> {area ? 'in this map area' : `in ${where}`} · {whenLabel(search)}
               {area && <> · <button type="button" className="mk-linkbtn" onClick={showWhole}>Show all of {where}</button></>}
             </p>
             <div className="mk-results__tools">
@@ -245,7 +249,7 @@ export default function SearchPage() {
         {showMap && (
           <div className="mk-mappane">
             <MapView spaces={results} activeId={active} onHover={setHover} onSelect={selectFromMap} preview
-              fitKey={`${search.where}|${search.type}|${search.people}|${JSON.stringify(filters)}|${refit}`}
+              fitKey={`${search.where}|${search.mode}|${search.type}|${search.people}|${JSON.stringify(filters)}|${refit}`}
               onArea={(a) => { setShown(10); if (follow) setArea(a); else setPending(a); }}>
               <div className="mk-mapfollow">
                 {!follow && pending

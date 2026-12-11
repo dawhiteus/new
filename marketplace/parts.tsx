@@ -3,19 +3,25 @@ import { ChevronLeft, ChevronRight, Heart, Zap } from 'lucide-react';
 import { Photo, Rating, useToast } from './ui';
 import { bookingCost, money, priceLabel, venueOf, type Space } from './data';
 import { useStore } from './store';
-import { fitFor } from './availability';
+import { findTime } from './availability';
 
 /* Listing card: one title, one meta line, one price line. Opens the side sheet. */
 export function ResultCard({ space, active, onHover, onOpen, footer }: {
   space: Space; active?: boolean; onHover?: (id: string | null) => void; onOpen?: () => void; footer?: React.ReactNode;
 }) {
-  const { openListing, isSaved, toggleSaved, search } = useStore();
+  const { openListing, isSaved, toggleSaved, search, setSlot } = useStore();
   const toast = useToast();
   const v = venueOf(space);
   const saved = isSaved(space.id);
-  const fit = fitFor(space, search.date, search.from, search.to);
+  // The time this space has for the search (the day and hours it found when the search is flexible).
+  const found = findTime(space, search);
+  const fit = found.fit;
   // Airbnb-style: what your time costs, not only the rate.
-  const total = space.unit === 'hour' && fit.state === 'free' && space.price > 0 ? bookingCost(space, Math.max(space.openFrom, search.from), Math.min(space.openTo, search.to)) : 0;
+  const total = space.unit === 'hour' && fit.state === 'free' && space.price > 0 ? bookingCost(space, found.from, found.to) : 0;
+  const open = () => {
+    setSlot(space.unit === 'hour' ? { date: found.date, from: found.from, to: found.to } : { date: found.date });
+    if (onOpen) onOpen(); else openListing(space.id);
+  };
   const photos = space.photos.slice(0, 5);
   const [pic, setPic] = useState(0);
   const step = (e: React.MouseEvent, d: number) => { e.stopPropagation(); setPic(i => (i + d + photos.length) % photos.length); };
@@ -41,7 +47,7 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
       </div>
       <div className="ls-listing__body mk-card__body">
         <h3 className="ls-listing__title mk-card__title">
-          <button type="button" className="mk-card__link" onClick={() => (onOpen ? onOpen() : openListing(space.id))}
+          <button type="button" className="mk-card__link" onClick={open}
             onFocus={() => onHover?.(space.id)} onBlur={() => onHover?.(null)}>
             {space.name}
           </button>

@@ -53,7 +53,7 @@
 .mk-photo svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* ---------- Search bar (GUIDE: search bar) ---------- */
-.mk-searchbar { display: grid; grid-template-columns: minmax(200px, 1.6fr) minmax(150px, 1fr) minmax(220px, 1.3fr) auto auto; gap: 12px; align-items: end; }
+.mk-searchbar { display: grid; grid-template-columns: minmax(200px, 1.5fr) minmax(260px, 1.5fr) auto auto; gap: 12px; align-items: end; }
 .mk-searchbar .ls-field > label { font-size: 13px; font-weight: 600; color: var(--ls-text-secondary); }
 .mk-inputicon { position: relative; }
 .mk-inputicon svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--ls-ocean-500); pointer-events: none; }
@@ -62,7 +62,36 @@
 .mk-timepair span { color: var(--ls-text-muted); font: var(--ls-type-small); }
 .mk-timepair .ls-select { padding-right: 32px; background-position: right 10px center; }
 .mk-sb-go { height: var(--ls-control-h); }
-.mk-searchbar.is-compact { grid-template-columns: minmax(180px, 1.4fr) minmax(130px, .9fr) minmax(210px, 1.3fr) auto auto; }
+.mk-searchbar.is-compact { grid-template-columns: minmax(180px, 1.3fr) minmax(260px, 1.5fr) auto auto; }
+
+/* When: one field that opens the picker */
+.mk-sb-when { position: relative; }
+.mk-sb-whenbtn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer; color: var(--ls-text-body); }
+.mk-sb-whenbtn svg { flex: none; width: 18px; height: 18px; color: var(--ls-ocean-500); }
+.mk-sb-whenbtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-sb-whenbtn[aria-expanded="true"] { border-color: var(--ls-selected-border); }
+.mk-whenpop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(640px, calc(100vw - 32px)); padding: 20px; display: grid; gap: 18px;
+  background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-lg); box-shadow: var(--ls-shadow-float); }
+.mk-whenpop__mode { justify-self: start; }
+.mk-whenpop__body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
+.mk-whenpop__side, .mk-whenpop__month { display: grid; gap: 16px; align-content: start; }
+.mk-whenpop__label { font-size: 13px; font-weight: 600; color: var(--ls-text-secondary); }
+.mk-whenpop__note { margin: 0; }
+.mk-whenpop__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--ls-border-line); }
+.mk-cal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.mk-cal__head b { font: var(--ls-type-label); color: var(--ls-text-heading); }
+.mk-cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.mk-cal__wd { text-align: center; font-size: 12px; color: var(--ls-text-muted); padding: 4px 0; }
+.mk-cal__day { height: 36px; border: 1px solid transparent; border-radius: var(--ls-radius-sm); background: transparent; font: var(--ls-type-small); font-family: var(--ls-font); color: var(--ls-text-body); cursor: pointer; }
+.mk-cal__day:hover:not(:disabled) { background: var(--ls-surface-tint); }
+.mk-cal__day:disabled { color: var(--ls-text-muted); opacity: .5; cursor: default; }
+.mk-cal__day.is-today { font-weight: 700; }
+.mk-cal__day.is-inweek { background: var(--ls-surface-tint); color: var(--ls-selected-text); }
+.mk-cal__day[aria-pressed="true"] { background: var(--ls-selected-ground); border-color: var(--ls-selected-border); color: var(--ls-selected-text); font-weight: 700; }
+@media (max-width: 767px) {
+  .mk-whenpop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 88dvh; overflow-y: auto; border-radius: var(--ls-radius-lg) var(--ls-radius-lg) 0 0; }
+  .mk-whenpop__body { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------- Search page (GUIDE: results with map) ---------- */
 .mk-search { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
@@ -216,15 +245,11 @@
 
 /* Responsive */
 @media (max-width: 1280px) {
-  .mk-searchbar, .mk-searchbar.is-compact { grid-template-columns: 1.4fr 1fr 1.4fr auto; }
-  .mk-sb-go { grid-column: 1 / -1; justify-self: start; }
-  .mk-searchbar.is-compact .mk-sb-go { grid-column: auto; justify-self: stretch; }
-  .mk-searchbar.is-compact { grid-template-columns: 1.4fr 1fr 1.4fr auto auto; }
+  .mk-searchbar, .mk-searchbar.is-compact { grid-template-columns: 1.2fr 1.5fr auto auto; }
 }
 @media (max-width: 1100px) {
-  .mk-searchbar.is-compact { grid-template-columns: 1fr 1fr; }
-  .mk-searchbar.is-compact .mk-sb-where, .mk-searchbar.is-compact .mk-sb-time { grid-column: span 1; }
-  .mk-searchbar.is-compact .mk-sb-go { grid-column: auto; justify-self: stretch; align-self: end; }
+  .mk-searchbar.is-compact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mk-searchbar.is-compact .mk-sb-go { justify-self: stretch; align-self: end; }
   .mk-two { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
@@ -241,7 +266,7 @@
   .mk-search__top { padding: 12px 16px; }
   .mk-results { overflow: visible; padding: 12px 16px 96px; }
   .mk-searchbar, .mk-searchbar.is-compact { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .mk-sb-where, .mk-sb-time { grid-column: 1 / -1; }
+  .mk-sb-where, .mk-sb-when { grid-column: 1 / -1; }
   .mk-sb-go, .mk-searchbar.is-compact .mk-sb-go { grid-column: auto; justify-self: stretch; }
   .mk-toolbar { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .mk-toolbar::-webkit-scrollbar { display: none; }
@@ -446,7 +471,7 @@
 @media (max-width: 767px) {
   .mk-teamrow--3 { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
   .mk-teamrow--3 > button { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
-  .mk-searchbar.is-compact .mk-sb-where, .mk-searchbar.is-compact .mk-sb-time { grid-column: 1 / -1; }
+  .mk-searchbar.is-compact .mk-sb-where, .mk-searchbar.is-compact .mk-sb-when { grid-column: 1 / -1; }
   .mk-toolbar { flex-direction: column; align-items: stretch; gap: 10px; overflow: visible; mask-image: none; margin: 0; padding: 0; }
   .mk-toolbar > * { max-width: 100%; }
   .mk-types, .mk-chiprow { overflow-x: auto; scrollbar-width: none; }
@@ -454,7 +479,7 @@
 }
 @media (max-width: 767px) {
   .mk-searchbar, .mk-searchbar.is-compact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; }
-  .mk-searchbar > *, .mk-sb-time > * { min-width: 0; }
+  .mk-searchbar > *, .mk-sb-when > * { min-width: 0; }
   .mk-search__top { min-width: 0; overflow: hidden; }
 }
 .mk-search__top { grid-template-columns: minmax(0, 1fr); }

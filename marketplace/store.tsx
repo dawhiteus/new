@@ -13,6 +13,16 @@ export interface Search {
   to: number;
   people: number;
   type: 'all' | SpaceType;
+  /** Hourly and daily bookings, or monthly ones (desks and offices on a term). */
+  mode: 'hourly' | 'monthly';
+  /** Any working day in the five from `date`, not only that day. */
+  flex: boolean;
+  /** Any free hours of `length` within opening hours, not only `from` to `to`. */
+  anyTime: boolean;
+  length: number;
+  /** Monthly: 'any', or the month to move in, as YYYY-MM. */
+  moveIn: string;
+  term: string;
 }
 
 export interface Filters {
@@ -58,7 +68,7 @@ export const useStore = () => {
 };
 
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
-  const [search, setSearchState] = useState<Search>({ where: 'San Francisco', date: '2026-12-11', from: 9, to: 17, people: 1, type: 'all' });
+  const [search, setSearchState] = useState<Search>({ where: 'San Francisco', date: '2026-12-11', from: 9, to: 17, people: 1, type: 'all', mode: 'hourly', flex: false, anyTime: false, length: 2, moveIn: 'any', term: 'Month to month' });
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
   const [collections, setCollections] = useState<Collection[]>(INITIAL_COLLECTIONS);

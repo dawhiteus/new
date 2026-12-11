@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CalendarPlus, Check, CheckCircle2, Info, MapPin, ShieldCheck, Star } from 'lucide-react';
 import { bookedOn } from './availability';
 import { Avatar, Dialog, Disclosure, Photo, Stepper, ratingText, useToast } from './ui';
-import { COMPANY, DATES, MEMBER, PEOPLE, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf, type Booking } from './data';
+import { COMPANY, dayList, MEMBER, PEOPLE, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf, type Booking } from './data';
 import { useStore } from './store';
 
 const AMENITIES = [
@@ -187,7 +187,7 @@ export function Checkout() {
             <div className="ls-field">
               <label htmlFor="co-date">{monthly ? 'Start date' : 'Date'}</label>
               <select id="co-date" className="ls-select" value={date} onChange={(e) => setDate(e.target.value)} data-autofocus>
-                {DATES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                {dayList(date).map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
               </select>
             </div>
             {space.unit === 'hour' ? (<>

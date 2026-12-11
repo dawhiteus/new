@@ -6,7 +6,7 @@ import { BadgeCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, ExternalLink, 
 import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import {
-  DATES, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
+  dayList, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
@@ -72,7 +72,7 @@ export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: st
     <div className="mk-tl">
       <div className="mk-tl__bar">
         <div className="mk-chips mk-tl__dates" role="group" aria-label="Date">
-          {DATES.map(d => <button key={d.value} type="button" className="ls-chip" aria-pressed={slot.date === d.value} onClick={() => setSlot({ date: d.value })}>{d.label}</button>)}
+          {dayList(slot.date).map(d => <button key={d.value} type="button" className="ls-chip" aria-pressed={slot.date === d.value} onClick={() => setSlot({ date: d.value })}>{d.label}</button>)}
         </div>
         <div className="mk-chips" role="group" aria-label="How long">
           {LENGTHS.map(l => <button key={l.h} type="button" className="ls-chip" aria-pressed={len === l.h}
@@ -126,7 +126,7 @@ export function DayPicker({ space }: { space: Space }) {
   const { slot, setSlot } = useStore();
   return (
     <div className="mk-days" role="group" aria-label="Date">
-      {DATES.map(d => {
+      {dayList(slot.date).map(d => {
         const n = spotsLeft(space, d.value);
         const many = space.type === 'desk' && space.capacity > 1;
         return (
@@ -140,11 +140,12 @@ export function DayPicker({ space }: { space: Space }) {
   );
 }
 
-const TERMS = ['Month to month', '6 months', '12 months'];
+export const TERMS = ['Month to month', '6 months', '12 months'];
 
 /** Offices: when it can start and for how long. */
 export function OfficeTerms({ space }: { space: Space }) {
-  const [term, setTerm] = useState(TERMS[0]);
+  const { search } = useStore();
+  const [term, setTerm] = useState(TERMS.includes(search.term) ? search.term : TERMS[0]);
   const from = availableFrom(space);
   return (
     <div className="mk-terms">
@@ -175,7 +176,7 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
         <div className="ls-field">
           <label htmlFor={`bp-date-${space.id}`}>{monthly ? 'Start date' : 'Date'}</label>
           <select id={`bp-date-${space.id}`} className="ls-select" value={slot.date} onChange={(e) => setSlot({ date: e.target.value })}>
-            {DATES.map(d => <option key={d.value} value={d.value}>{d.label}{space.unit === 'day' && !spotsLeft(space, d.value) ? ' (full)' : ''}</option>)}
+            {dayList(slot.date).map(d => <option key={d.value} value={d.value}>{d.label}{space.unit === 'day' && !spotsLeft(space, d.value) ? ' (full)' : ''}</option>)}
           </select>
         </div>
         {space.unit === 'hour' && (

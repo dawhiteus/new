@@ -1,6 +1,7 @@
 // Availability for the prototype. Spaces and prices are real (Pulse); who has booked what is demo state,
 // generated the same way every time from the space and the date so it is stable across pages.
-import { DATES, SPACES, dateLabel, hourLabel, rangeLabel, type Space } from './data';
+import { MONTHS, SPACES, addDays, dateLabel, hourLabel, rangeLabel, spanLabel, weekdaysFrom, type Space } from './data';
+import type { Search } from './store';
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
@@ -28,6 +29,10 @@ export function spotsLeft(sp: Space, date: string): number {
 
 /** Monthly spaces: when they can start. */
 export const availableFrom = (sp: Space) => ['now', 'Jan 4', 'Feb 1'][hash(sp.id) % 3];
+const AVAILABLE_ISO: Record<string, string> = { now: '2026-12-10', 'Jan 4': '2027-01-04', 'Feb 1': '2027-02-01' };
+/** The months a monthly search can move in: this one and the next three. */
+export const MOVE_IN = ['2026-12', '2027-01', '2027-02', '2027-03'];
+export const monthName = (ym: string) => MONTHS[+ym.slice(5) - 1];
 
 export type FitState = 'free' | 'partial' | 'none';
 export interface Fit { state: FitState; clash: number[]; best?: [number, number]; text: string }
@@ -73,7 +78,61 @@ export function suggestions(sp: Space, date: string, from: number, to: number, p
   SPACES.filter(s => s.venueId === sp.venueId && s.id !== sp.id && s.unit === 'hour' && s.capacity >= people && freeAt(s, date, from))
     .sort((p, q) => p.capacity - q.capacity).slice(0, 2)
     .forEach(s => out.push({ spaceId: s.id, date, from, to, kind: 'room', label: `${s.name}, up to ${s.capacity}, at your time` }));
-  const next = DATES.find(d => d.value > date && freeAt(sp, d.value, from));
-  if (next) out.push({ spaceId: sp.id, date: next.value, from, to, kind: 'day', label: `${dateLabel(next.value)}, same time` });
+  const next = weekdaysFrom(addDays(date, 1), 10).find(d => freeAt(sp, d, from));
+  if (next) out.push({ spaceId: sp.id, date: next, from, to, kind: 'day', label: `${dateLabel(next)}, same time` });
   return out;
+}
+
+/** The days a search covers: one, or five working days when it is flexible. */
+export const searchDays = (s: Pick<Search, 'date' | 'flex'>) => (s.flex ? weekdaysFrom(s.date, 5) : [s.date]);
+
+/** The search's "when", in words: "Fri, Dec 11 · 9 AM to 5 PM", "Dec 11 to 17 · any 2 hours", "Move in January · 12 months". */
+export function whenLabel(s: Search): string {
+  if (s.mode === 'monthly') return `${s.moveIn === 'any' ? 'Move in anytime' : `Move in ${monthName(s.moveIn)}`} · ${s.term.toLowerCase()}`;
+  const days = searchDays(s);
+  const day = s.flex ? spanLabel(days[0], days[days.length - 1]) : dateLabel(s.date);
+  const time = s.anyTime ? (s.length >= 8 ? 'a full day' : `any ${s.length} ${s.length === 1 ? 'hour' : 'hours'}`) : rangeLabel(s.from, s.to);
+  return `${day} · ${time}`;
+}
+
+export interface Found { date: string; from: number; to: number; fit: Fit }
+
+/**
+ * The best time a space has for the search. An exact search checks that day and those hours. A flexible one
+ * looks through the week, and "any time" looks for the hours needed anywhere in the day, so the card can say when.
+ */
+export function findTime(sp: Space, s: Search): Found {
+  const days = searchDays(s);
+  if (sp.unit === 'month') {
+    const a = availableFrom(sp);
+    const ok = s.moveIn === 'any' || AVAILABLE_ISO[a] <= `${s.moveIn}-31`;
+    return { date: s.date, from: sp.openFrom, to: sp.openTo, fit: { state: ok ? 'free' : 'partial', clash: [], text: a === 'now' ? 'Available now' : `Available from ${a}` } };
+  }
+  if (sp.unit === 'day') {
+    const d = days.find(x => spotsLeft(sp, x) > 0);
+    const f = fitFor(sp, d ?? days[0], s.from, s.to);
+    return { date: d ?? days[0], from: sp.openFrom, to: sp.openTo, fit: d ? { ...f, text: s.flex ? `${dateLabel(d)}: ${f.text.replace('Free all day', 'free all day')}` : f.text } : { ...f, text: s.flex ? 'Full all week' : f.text } };
+  }
+  if (s.anyTime) {
+    const len = Math.min(s.length, sp.openTo - sp.openFrom);
+    for (const d of days) {
+      const booked = bookedOn(sp, d);
+      // Start from the hour they usually start (the search's From), then try earlier hours.
+      const starts = Array.from({ length: sp.openTo - len - sp.openFrom + 1 }, (_, i) => sp.openFrom + i)
+        .sort((p, q) => Number(p < s.from) - Number(q < s.from) || (p < s.from ? q - p : p - q));
+      for (const a of starts) {
+        if (!booked.some(h => h >= a && h < a + len)) {
+          return { date: d, from: a, to: a + len, fit: { state: 'free', clash: [], best: [a, a + len], text: `Free ${s.flex ? `${dateLabel(d)}, ` : ''}${rangeLabel(a, a + len)}` } };
+        }
+      }
+    }
+    return { date: days[0], from: s.from, to: s.to, fit: { state: 'none', clash: [], text: s.flex ? 'Booked all week' : 'Booked all day' } };
+  }
+  let partial: Found | null = null;
+  for (const d of days) {
+    const f = fitFor(sp, d, s.from, s.to);
+    if (f.state === 'free') return { date: d, from: Math.max(s.from, sp.openFrom), to: Math.min(s.to, sp.openTo), fit: { ...f, text: s.flex ? `Free ${dateLabel(d)}, ${f.text.replace(/^Free /, '')}` : f.text } };
+    if (f.state === 'partial' && !partial) partial = { date: d, from: s.from, to: s.to, fit: { ...f, text: s.flex ? `${dateLabel(d)}: ${f.text.toLowerCase()}` : f.text } };
+  }
+  return partial ?? { date: days[0], from: s.from, to: s.to, fit: fitFor(sp, days[0], s.from, s.to) };
 }
