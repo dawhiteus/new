@@ -117,9 +117,9 @@ export function StatusBadge({ label, tone }: { label: string; tone?: Tone }) {
 
 const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`;
 
-/** v5.2 native select (form fields and short filters): 36 high, radius 6, control border. */
+/** v5.2 native select (form fields and short filters): 36 high, radius 10 like .ls-input, control border. */
 export const selectStyle: React.CSSProperties = {
-  appearance: 'none', WebkitAppearance: 'none', height: 36, padding: '0 32px 0 12px', borderRadius: 6,
+  appearance: 'none', WebkitAppearance: 'none', height: 36, padding: '0 32px 0 12px', borderRadius: 10,
   border: `1px solid ${T.control}`, background: `#fff ${CHEVRON} no-repeat right 10px center`, color: T.text,
   fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: 'pointer', outline: 'none',
 };

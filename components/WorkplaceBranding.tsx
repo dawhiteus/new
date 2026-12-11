@@ -1,8 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { PageHeader } from './PageHeader';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
-import { Palette, Upload, Trash2, MoreHorizontal, Plus, Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, AlignJustify, Link2, Undo2, Redo2, Highlighter, Eraser } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter, DialogClose } from './ui/dialog';
+import { Palette, Upload, Trash2, Plus, Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, AlignJustify, Link2, Undo2, Redo2, Highlighter, Eraser } from 'lucide-react';
 import { toast } from './ui/toast';
+import { confirmAction } from './ui/confirm';
+import { StatusBadge } from './wm/ds';
+import { RowMenu } from './WorkplaceSearches';
+import '../styles/wm-activity-v5.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,60 +29,60 @@ interface FaqRow {
 
 const FAQ_ROWS: FaqRow[] = [
   {
-    id: '1', type: 'QuestionAnswer', subject: 'What is LiquidSpace?', visible: false,
-    content: 'LiquidSpace is a marketplace that connects providers of office space (hosts) with users (guests) who need on-demand space. Users of LiquidSpace can search for desks and conference rooms in any city of their choosing using a variety of filters to narrow down results, and can book a desired space directly through the platform.',
+    id: '1', type: 'Question and answer', subject: 'What is LiquidSpace?', visible: false,
+    content: 'LiquidSpace is a marketplace that connects providers of office space (hosts) with people (guests) who need on-demand space. You can search for desks and meeting rooms in any city, narrow the results with filters, and book directly on the platform.',
   },
   {
-    id: '2', type: 'QuestionAnswer', subject: 'Welcome to LiquidSpace!', visible: false,
-    content: 'Congratulations, with LiquidSpace you now have access to a global marketplace of on-demand workspaces! Find the perfect space to work or meet at thousands of independent and brand-name flexible office spaces. Book instantly with a click and pay-as-you-go, by the hour, day, month or longer.',
+    id: '2', type: 'Question and answer', subject: 'Welcome to LiquidSpace', visible: false,
+    content: 'You now have access to a global marketplace of on-demand workspace. Find a place to work or meet at thousands of independent and brand-name flexible offices. Book instantly and pay as you go, by the hour, day, month or longer.',
   },
   {
-    id: '3', type: 'QuestionAnswer', subject: 'Payments for reservations', visible: false,
-    content: 'LiquidSpace provides simple and secure payment processing to book and manage all of your reservations in one place. You may add a credit card to your account to pay for reservations, your card will be charged 24 hours before the start-time of the reservation. If your company is paying you will see the cost of the reservation but will not be required to enter a payment method.',
+    id: '3', type: 'Question and answer', subject: 'Payments for reservations', visible: false,
+    content: 'LiquidSpace processes payments simply and securely, so you can book and manage all your reservations in one place. You can add a card to pay for reservations; it is charged 24 hours before the reservation starts. If your company pays, you will see the cost but will not need a payment method.',
   },
   {
-    id: '4', type: 'QuestionAnswer', subject: 'Where can I book?', visible: false,
-    content: 'Your company has configured preferred locations to empower employees with the freedom to choose where to work from a network of approved workspace locations. View recommended locations nearby or use the search bar in the header to search anywhere you need to work.',
+    id: '4', type: 'Question and answer', subject: 'Where can I book?', visible: false,
+    content: 'Your company has set preferred locations so you can choose where to work from a network of approved workspaces. See recommended locations nearby, or use the search bar in the header to search anywhere you need to work.',
   },
   {
-    id: '5', type: 'QuestionAnswer', subject: 'How much can I spend?', visible: false,
-    content: 'Your company has configured a budget for each employee to empower you with the freedom to make your own workspace choices. You will see a warning on the booking window if you exceed the approved budget limits. If you need to continue you may contact your admin to request help in booking space above your budget limit.',
+    id: '5', type: 'Question and answer', subject: 'How much can I spend?', visible: false,
+    content: 'Your company has set a budget for each employee so you can make your own workspace choices. You will see a warning when booking if you go over the approved limits. To go ahead, ask your admin for help booking above your limit.',
   },
   {
-    id: '6', type: 'QuestionAnswer', subject: 'How do I book a desk or conference room on Liquidspace?', visible: true,
-    content: 'Booking is as easy as a few clicks. First– start by going to www.liquidspace.com/teltech and search for the space type, duration, and location where you’d like to book. Once you find something that looks good, click on the listing and it will bring you to a page with a description and (for most listings) an interactive calendar. Then, select the times that you need the space and click the “Book It” button. Many listings are ‘instant book’ and will send you instructions on how to check in right away, but others may require the host to confirm availability before they confirm and send instructions. Feel familiar?',
+    id: '6', type: 'Question and answer', subject: 'How do I book a desk or meeting room?', visible: true,
+    content: 'Go to www.liquidspace.com/teltech and search by space type, duration and location. Open a listing to see its description and, for most listings, a calendar. Choose your times and select Book it. Many listings are instant book and send check-in instructions straight away; others ask the host to confirm availability first.',
   },
   {
-    id: '7', type: 'QuestionAnswer', subject: 'What happens when I book a desk or conference room? How do I get into the building and know where to go?', visible: true,
-    content: 'Each coworking space listing will have its own set of instructions for how to access a desk or conference room. Liquidspace works with each individual provider to make sure that they are prepared to receive folks who book through the platform, so your visit will not be a surprise to your host. Most reservations will involve you checking in at some kind of reception desk, where you can be shown to your booked space.',
+    id: '7', type: 'Question and answer', subject: 'What happens when I book? How do I get into the building?', visible: true,
+    content: 'Each listing has its own access instructions. LiquidSpace works with every provider so they are ready for people who book through the platform, so your visit will not be a surprise. Most reservations start with a check-in at reception, where you are shown to your space.',
   },
   {
-    id: '8', type: 'QuestionAnswer', subject: 'Cancellation policy', visible: true,
-    content: 'Most LiquidSpace locations have a standard 24-hour cancellation policy to provide the most flexibility for your schedule. However, some venues require an earlier cancellation notice. You can always view the cancellation policy in the bottom right-hand corner of your reservation details.\n\nWe recommend you book ahead and make changes as needed. You can cancel or modify your reservation up to the cancellation notice stated before the start time of your reservation, no questions asked. If you cancel after this period, the full reservation cost will be charged to your payment method.',
+    id: '8', type: 'Question and answer', subject: 'Cancellation policy', visible: true,
+    content: 'Most locations have a 24-hour cancellation policy, though some need more notice. You can see the policy in your reservation details.\n\nYou can cancel or change a reservation up to the notice period before it starts, no questions asked. If you cancel later, the full cost is charged to your payment method.',
   },
   {
-    id: '9', type: 'QuestionAnswer', subject: 'I’m trying to book a Liquidspace in a certain city, but there’s a red bubble around the city and it’s not showing anything there. What’s going on?', visible: true,
-    content: 'Any listings within 50 miles of an existing Tel Tech office have automatically been restricted. The purpose of this program is to support employees who don’t live near a Tel Tech office and who have an unsustainable working situation. Anyone living in general proximity to a Tel Tech office is expected to utilize that office space (e.g. Bay Area employees should visit our SF office).',
+    id: '9', type: 'Question and answer', subject: 'A city on the map is circled in red and shows nothing. Why?', visible: true,
+    content: 'Listings within 50 miles of a Tel Tech office are restricted. This programme supports employees who do not live near an office. If you live near one, please use it (for example, Bay Area employees should use the SF office).',
   },
   {
-    id: '10', type: 'QuestionAnswer', subject: 'Is there a limit to what I can book?', visible: true,
-    content: 'An individual budget limit of $150/USD per day and $800/USD per month has been set. If you need to make a booking that exceeds this limit for a business-approved reason, please contact coworkingspace@teltech.com.',
+    id: '10', type: 'Question and answer', subject: 'Is there a limit to what I can book?', visible: true,
+    content: 'Each person has a limit of $150 a day and $800 a month. If you need to go over it for an approved business reason, contact coworkingspace@teltech.com.',
   },
   {
-    id: '11', type: 'QuestionAnswer', subject: 'I can’t find any locations on Liquidspace that are conveniently located for me. Am I out of luck?', visible: true,
-    content: 'Liquidspace is constantly bringing new providers and locations online. If you can’t find an existing office location on the platform that works for you, please reach out to coworkingspace@teltech.com and we will see if there is an office space near you that can be onboarded to the platform. If you are already aware of a provider that is close by, please let us know.',
+    id: '11', type: 'Question and answer', subject: 'I cannot find a location near me. What now?', visible: true,
+    content: 'New providers join LiquidSpace all the time. If nothing near you works, email coworkingspace@teltech.com and we will look for a space near you that can join the platform. If you already know a provider nearby, tell us.',
   },
   {
-    id: '12', type: 'QuestionAnswer', subject: 'Need help?', visible: true,
-    content: 'Contact the LiquidSpace team through chat, email (support@liquidspace.com), or phone at 1-855-257-2665. Our team is here to help you with any questions about the LiquidSpace.com platform or with our flexible office space partners.',
+    id: '12', type: 'Question and answer', subject: 'Need help?', visible: true,
+    content: 'Contact the LiquidSpace team by chat, by email at support@liquidspace.com, or by phone. We can help with any question about the platform or our flexible office partners.',
   },
   {
-    id: '13', type: 'QuestionAnswer', subject: 'Request to Book', visible: true,
-    content: 'Some locations within LiquidSpace will have a ‘Request to book’ button instead of ‘Book it now’. ‘Request to book’ spaces require a person to review the request to confirm availability for the booker. Because of the confirmation step, request to book spaces require 2-day notice so we can confirm space availability in time to notify the booker. It may take up to 1 business day to confirm a space request.\n\nIf the space requested is unavailable during the requested duration, the LiquidSpace team will be available to assist in sourcing an alternative.',
+    id: '13', type: 'Question and answer', subject: 'Request to book', visible: true,
+    content: 'Some locations show Request to book instead of Book it now. Someone reviews these requests to confirm availability, so they need 2 days’ notice and can take up to 1 business day to confirm.\n\nIf the space is not available, the LiquidSpace team can help you find another.',
   },
   {
-    id: '14', type: 'QuestionAnswer', subject: 'Social Discovery', visible: true,
-    content: 'When you have colleagues booking in your area, you’ll be able to see this booking activity week by week in your dashboard. Use this feature to plan coworking days with your team or to network with colleagues of other teams at your company.\n\nIf you wish to keep your booking information private, you can update your visibility by clicking on your profile icon at the top right of your dashboard.\n\nNote: Your booking activity is only visible to coworkers who have set their home base within 50 miles of your home base. Colleagues located outside of your area do not have visibility into your bookings.',
+    id: '14', type: 'Question and answer', subject: 'Social discovery', visible: true,
+    content: 'When colleagues book near you, you will see that activity week by week on your dashboard. Use it to plan days with your team or meet people from other teams.\n\nTo keep your bookings private, change your visibility from your profile menu.\n\nYour bookings are only visible to colleagues whose home base is within 50 miles of yours.',
   },
 ];
 
@@ -98,163 +102,89 @@ const UPLOAD_POOL = [
   'https://images.unsplash.com/photo-1517502884422-41eaead166d4?w=400&h=250&fit=crop',
 ];
 
-// ─── Shared styles ────────────────────────────────────────────────────────────
-
-const S = {
-  input: {
-    fontSize: 14, fontFamily: 'Inter, sans-serif', borderRadius: 8,
-    border: '1px solid #D1D5DB', padding: '9px 12px', width: '100%',
-    outline: 'none', color: '#374151', backgroundColor: '#fff',
-  } as React.CSSProperties,
-  label: {
-    fontSize: 13, fontWeight: 600, color: '#374151',
-    fontFamily: 'Inter, sans-serif', display: 'block', marginBottom: 6,
-  } as React.CSSProperties,
-  btnPrimary: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px',
-    borderRadius: 8, border: 'none', backgroundColor: '#005B94', color: '#fff',
-    fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer',
-  } as React.CSSProperties,
-  btnOutline: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px',
-    borderRadius: 8, border: '1px solid #D1D5DB', backgroundColor: '#fff',
-    color: '#374151', fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif',
-    cursor: 'pointer',
-  } as React.CSSProperties,
-  th: {
-    fontSize: 11, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' as const,
-    letterSpacing: '0.05em', fontFamily: 'Inter, sans-serif', textAlign: 'left' as const,
-    padding: '10px 16px', borderBottom: '1px solid #E5E7EB',
-  } as React.CSSProperties,
-};
-
 // ─── Shared sub-components ────────────────────────────────────────────────────
 
-function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Card({ title, sub, action, flush, children }: { title: string; sub?: string; action?: React.ReactNode; flush?: boolean; children: React.ReactNode }) {
   return (
-    <div className="ls-card overflow-hidden" style={{ marginBottom: 20 }}>
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '18px 24px 0', backgroundColor: '#fff',
-      }}>
-        <span style={{ fontSize: 16, fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>{title}</span>
+    <section className="wma-card" style={{ marginBottom: 20, overflow: 'hidden' }}>
+      <div className="wma-card__head" style={{ padding: '20px 24px 0', marginBottom: flush ? 16 : 0 }}>
+        <div>
+          <h2 className="wma-card__title">{title}</h2>
+          {sub && <p className="wma-card__sub">{sub}</p>}
+        </div>
         {action}
       </div>
-      <div style={{ padding: '16px 24px 24px' }}>{children}</div>
+      <div style={{ padding: flush ? 0 : '16px 24px 24px' }}>{children}</div>
+    </section>
+  );
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="wma-toggles">
+      <label className="wma-toggle">
+        <input type="checkbox" role="switch" className="ls-toggle" checked={checked} onChange={e => onChange(e.target.checked)} />
+        {label}
+      </label>
     </div>
   );
 }
 
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      style={{
-        width: 44, height: 24, borderRadius: 12, flexShrink: 0,
-        backgroundColor: checked ? '#005B94' : '#D1D5DB',
-        border: 'none', cursor: 'pointer', position: 'relative',
-        transition: 'background-color 0.15s', display: 'inline-flex', alignItems: 'center',
-      }}
-    >
-      <span style={{
-        position: 'absolute', top: 2, left: checked ? 22 : 2, width: 20, height: 20,
-        borderRadius: 10, backgroundColor: '#fff', transition: 'left 0.15s',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-      }} />
-    </button>
-  );
-}
+const SaveBtn = ({ onClick }: { onClick: () => void }) => (
+  <div className="wma-actions"><button type="button" className="ls-btn ls-btn--primary" onClick={onClick}>Save</button></div>
+);
 
-function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function FieldRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-      <Toggle checked={checked} onChange={onChange} />
-      <span style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: '#374151' }}>{label}</span>
+    <div className="wma-row">
+      {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span className="wma-row__label">{label}</span>}
+      <div style={{ minWidth: 0 }}>{children}</div>
     </div>
   );
 }
 
-function SaveBtn({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{ marginTop: 16, padding: '9px 22px', borderRadius: 8, border: 'none', backgroundColor: '#005B94', color: '#fff', fontSize: 14, fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}
-    >
-      Save
-    </button>
-  );
-}
-
-function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 16, alignItems: 'start', marginBottom: 14 }}>
-      <span style={{ ...S.label, marginBottom: 0, paddingTop: 10 }}>{label}</span>
-      <div>{children}</div>
-    </div>
-  );
-}
-
+/** The customer's own logo (mock), so it keeps its own brand colours. */
 function TelTechLogo({ height = 30 }: { height?: number }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-      <svg height={height} viewBox="0 0 24 24" fill="none" aria-hidden>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }} role="img" aria-label="Tel Tech logo">
+      <svg height={height} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="1" y="1" width="22" height="22" rx="6" fill="#1D4ED8" />
         <path d="M6 8.2h12M12 8.2v8" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="18.4" cy="16.6" r="1.7" fill="#38BDF8" />
       </svg>
-      <span style={{ fontFamily: 'Inter, sans-serif', fontWeight: 700, fontSize: height * 0.62, color: '#1E3A8A', letterSpacing: '-0.02em' }}>
+      <span aria-hidden="true" style={{ fontWeight: 700, fontSize: height * 0.62, color: '#1E3A8A', letterSpacing: '-0.02em' }}>
         Tel<span style={{ color: '#1D4ED8' }}>Tech</span>
       </span>
     </span>
   );
 }
 
-function UploadCard({ hint = 'JPG or PNG no larger than 5 MB' }: { hint?: string }) {
+function UploadCard({ hint = 'JPG or PNG, up to 5 MB' }: { hint?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ display: 'inline-block', border: '1px solid #E5E7EB', borderRadius: 10, padding: '18px 34px', marginBottom: 12 }}>
-        <TelTechLogo />
-      </div>
-      <div>
-        <button style={S.btnPrimary} onClick={() => ref.current?.click()}>
-          Upload
-        </button>
-        <input ref={ref} type="file" style={{ display: 'none' }} onChange={() => toast.success('Image uploaded.')} />
-      </div>
-      <p style={{ fontSize: 12, color: '#9CA3AF', fontFamily: 'Inter, sans-serif', fontStyle: 'italic', marginTop: 8 }}>{hint}</p>
+    <div className="wma-upload">
+      <div className="wma-logo-box"><TelTechLogo /></div>
+      <button type="button" className="ls-btn ls-btn--secondary" onClick={() => ref.current?.click()}><Upload aria-hidden="true" /> Upload</button>
+      <input ref={ref} type="file" accept="image/png,image/jpeg" hidden onChange={() => toast.success('Image uploaded')} />
+      <p className="wma-meta">{hint}</p>
     </div>
   );
 }
 
 // Static toolbar mimicking the production rich-text editor chrome.
-function RichToolbar() {
-  const icons = [Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter, Eraser, Link2, Undo2, Redo2];
-  return (
-    <div style={{
-      display: 'flex', gap: 2, padding: '5px 8px', border: '1px solid #D1D5DB',
-      borderTop: 'none', borderRadius: '0 0 8px 8px', backgroundColor: '#FAFBFC', flexWrap: 'wrap',
-    }}>
-      {icons.map((I, i) => (
-        <button key={i} style={{ border: 'none', background: 'none', padding: 5, borderRadius: 4, cursor: 'pointer', color: '#374151', display: 'inline-flex' }} className="hover:bg-gray-200">
-          <I className="h-3.5 w-3.5" />
-        </button>
-      ))}
-    </div>
-  );
-}
+const RTE_TOOLS: [React.ComponentType<any>, string][] = [
+  [Bold, 'Bold'], [Italic, 'Italic'], [Underline, 'Underline'], [Strikethrough, 'Strikethrough'], [List, 'Bulleted list'], [ListOrdered, 'Numbered list'],
+  [AlignLeft, 'Align left'], [AlignCenter, 'Centre'], [AlignRight, 'Align right'], [AlignJustify, 'Justify'], [Highlighter, 'Highlight'], [Eraser, 'Clear formatting'],
+  [Link2, 'Link'], [Undo2, 'Undo'], [Redo2, 'Redo'],
+];
 
-function RichTextArea({ value, onChange, minHeight = 90 }: { value: string; onChange: (v: string) => void; minHeight?: number }) {
+function RichTextArea({ id, value, onChange, minHeight = 90 }: { id?: string; value: string; onChange: (v: string) => void; minHeight?: number }) {
   return (
-    <div>
-      <textarea
-        style={{ ...S.input, minHeight, resize: 'vertical', borderRadius: '8px 8px 0 0', display: 'block' }}
-        value={value}
-        onChange={e => onChange(e.target.value)}
-      />
-      <RichToolbar />
+    <div className="wma-rte">
+      <textarea id={id} style={{ minHeight }} value={value} onChange={e => onChange(e.target.value)} />
+      <div className="wma-rte__bar" role="toolbar" aria-label="Formatting">
+        {RTE_TOOLS.map(([I, label]) => <button key={label} type="button" aria-label={label} title={label}><I aria-hidden="true" /></button>)}
+      </div>
     </div>
   );
 }
@@ -265,74 +195,63 @@ function GeneralTab() {
   const [hqLabel, setHqLabel] = useState('Tel Tech Office');
   const [hqColor, setHqColor] = useState('#1D4ED8');
   const [hqColorHover, setHqColorHover] = useState('#1E3A8A');
+  const [hasLogo, setHasLogo] = useState(true);
+  const HEX = /^#[0-9a-f]{6}$/i;
+
+  const deleteLogo = async () => {
+    const ok = await confirmAction({ title: 'Delete the HQ pin logo?', body: 'The map pin shows the label only until you upload a new logo.', confirmLabel: 'Delete logo' });
+    if (!ok) return;
+    setHasLogo(false);
+    toast.success('Logo deleted', { action: { label: 'Undo', onClick: () => setHasLogo(true) } });
+  };
+
+  const colourField = (id: string, label: string, value: string, set: (v: string) => void) => (
+    <FieldRow label={label} htmlFor={id}>
+      <div className="wma-inline">
+        <input type="color" className="wma-swatch" value={HEX.test(value) ? value : '#000000'} onChange={e => set(e.target.value)} aria-label={`${label} picker`} />
+        <input id={id} className="ls-input" style={{ maxWidth: 140 }} value={value} onChange={e => set(e.target.value)} aria-invalid={!HEX.test(value)} />
+      </div>
+      {!HEX.test(value) && <p className="wma-error" style={{ marginTop: 6 }}>Use a hex colour such as #1D4ED8.</p>}
+    </FieldRow>
+  );
 
   return (
     <>
-      <Card title="Header Preview">
-        <div style={{
-          border: '1px solid #E5E7EB', borderRadius: 10, padding: '14px 22px',
-          display: 'flex', alignItems: 'center', gap: 14, backgroundColor: '#fff',
-        }}>
+      <Card title="Header preview">
+        <div className="wma-preview">
           <TelTechLogo height={26} />
-          <span style={{ width: 1, height: 26, backgroundColor: '#E5E7EB' }} />
-          <span style={{ fontSize: 13, color: '#6B7280', fontFamily: 'Inter, sans-serif' }}>
-            Powered by <span style={{ fontWeight: 600, color: '#005B94' }}>LiquidSpace</span>
-          </span>
+          <hr />
+          <span>Powered by <b>LiquidSpace</b></span>
         </div>
       </Card>
 
-      <Card title="Header Image">
+      <Card title="Header image">
         <UploadCard />
       </Card>
 
-      <Card title="Map Pin">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
-          <div style={{ borderRadius: 10, overflow: 'hidden', border: '1px solid #E5E7EB' }}>
-            <iframe
-              title="Map pin preview"
-              src="https://www.openstreetmap.org/export/embed.html?bbox=-122.4494%2C37.7549%2C-122.3694%2C37.7949&layer=mapnik&marker=37.7719%2C-122.4094"
-              style={{ width: '100%', height: 240, border: 'none', display: 'block' }}
-            />
-          </div>
-          <div>
-            <p style={{ fontSize: 13, color: '#6B7280', fontFamily: 'Inter, sans-serif', lineHeight: 1.6 }}>
-              Preview of how your branded HQ pin appears on the member search map. The pin uses your HQ Pin label and colors below.
-            </p>
-          </div>
+      <Card title="Map pin" sub="How your HQ pin appears on the member search map. It uses the label and colours below.">
+        <div className="wma-map" style={{ height: 240 }}>
+          <iframe title="Map pin preview" src="https://www.openstreetmap.org/export/embed.html?bbox=-122.4494%2C37.7549%2C-122.3694%2C37.7949&layer=mapnik&marker=37.7719%2C-122.4094" />
         </div>
       </Card>
 
-      <Card title="HQ Pin">
-        <div style={{ maxWidth: 640 }}>
-          <FieldRow label="Label">
-            <input style={S.input} value={hqLabel} onChange={e => setHqLabel(e.target.value)} />
+      <Card title="HQ pin">
+        <div className="wma-form">
+          <FieldRow label="Label" htmlFor="br-label">
+            <input id="br-label" className="ls-input" value={hqLabel} onChange={e => setHqLabel(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Color">
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input type="color" value={hqColor} onChange={e => setHqColor(e.target.value)} style={{ width: 42, height: 38, border: '1px solid #D1D5DB', borderRadius: 8, padding: 2, cursor: 'pointer', backgroundColor: '#fff' }} />
-              <input style={{ ...S.input, maxWidth: 140 }} value={hqColor} onChange={e => setHqColor(e.target.value)} />
-            </div>
-          </FieldRow>
-          <FieldRow label="Color hover">
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input type="color" value={hqColorHover} onChange={e => setHqColorHover(e.target.value)} style={{ width: 42, height: 38, border: '1px solid #D1D5DB', borderRadius: 8, padding: 2, cursor: 'pointer', backgroundColor: '#fff' }} />
-              <input style={{ ...S.input, maxWidth: 140 }} value={hqColorHover} onChange={e => setHqColorHover(e.target.value)} />
-            </div>
-          </FieldRow>
+          {colourField('br-colour', 'Colour', hqColor, setHqColor)}
+          {colourField('br-colour-hover', 'Hover colour', hqColorHover, setHqColorHover)}
           <FieldRow label="Logo">
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, padding: '8px 14px' }}>
-                <TelTechLogo height={20} />
-              </div>
-              <button style={S.btnOutline} onClick={() => toast.success('Logo uploaded.')}>
-                <Upload className="h-3.5 w-3.5" /> Upload
+            <div className="wma-inline" style={{ flexWrap: 'wrap' }}>
+              {hasLogo ? <div className="wma-logo-box is-sm"><TelTechLogo height={20} /></div> : <span className="wma-muted">No logo</span>}
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={() => { setHasLogo(true); toast.success('Logo uploaded'); }}>
+                <Upload aria-hidden="true" /> Upload
               </button>
-              <button style={{ ...S.btnOutline, color: '#DC2626' }} onClick={() => toast.info('Logo deleted.')}>
-                Delete
-              </button>
+              {hasLogo && <button type="button" className="ls-btn ls-btn--ghost" style={{ color: 'var(--ls-status-danger-text)' }} onClick={deleteLogo}>Delete</button>}
             </div>
           </FieldRow>
-          <SaveBtn onClick={() => toast.success('Branding saved.')} />
+          <SaveBtn onClick={() => { if (!HEX.test(hqColor) || !HEX.test(hqColorHover)) return; toast.success('Branding saved'); }} />
         </div>
       </Card>
     </>
@@ -345,7 +264,7 @@ function OnboardingTab() {
   const [welcomeMsg, setWelcomeMsg] = useState('Welcome to LiquidSpace for Tel Tech');
   const [welcomeTitle, setWelcomeTitle] = useState('Book coworking space near you');
   const [welcomeContent, setWelcomeContent] = useState(
-    'You’ve been granted access to book space in coworking office spaces to support your productivity. Search desks and conference rooms near your home, book with a click, and get to work — Tel Tech pays centrally, so you’ll never be charged.'
+    'You can now book coworking space to support your work. Search desks and meeting rooms near home, book with a click and get to work. Tel Tech pays centrally, so you are never charged.'
   );
   const [videoUrl, setVideoUrl] = useState('https://vimeo.com/liquidspace/getstarted');
   const [images, setImages] = useState<string[]>(ONBOARDING_IMAGES);
@@ -353,63 +272,54 @@ function OnboardingTab() {
 
   const handleUploadImage = () => {
     const next = UPLOAD_POOL.find(src => !images.includes(src));
-    if (!next) { toast.info('Image gallery is full.'); return; }
+    if (!next) { toast.info('The gallery is full.'); return; }
     setImages(prev => [...prev, next]);
-    toast.success('Image uploaded.');
+    toast.success('Image uploaded');
+  };
+
+  const removeImage = async (src: string, n: number) => {
+    const ok = await confirmAction({ title: `Remove image ${n}?`, body: 'New members will no longer see it during onboarding.', confirmLabel: 'Remove image' });
+    if (!ok) return;
+    const index = images.indexOf(src);
+    setImages(prev => prev.filter(s => s !== src));
+    toast.success('Image removed', { action: { label: 'Undo', onClick: () => setImages(prev => { const next = [...prev]; next.splice(index, 0, src); return next; }) } });
   };
 
   return (
     <>
-      <Card title="Onboarding Images">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+      <Card title="Onboarding images" sub="Shown to new members as they join.">
+        <div className="wma-gallery">
           {images.map((src, i) => (
-            <div key={src} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid #E5E7EB', aspectRatio: '16/10' }}>
-              <img src={src} alt={`Onboarding ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              <button
-                onClick={() => { setImages(prev => prev.filter(s => s !== src)); toast.info('Image removed.'); }}
-                style={{
-                  position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14,
-                  border: 'none', backgroundColor: 'rgba(255,255,255,0.92)', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#DC2626',
-                  boxShadow: '0 1px 4px rgba(0,0,0,0.15)',
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
+            <div key={src} className="wma-tile">
+              <img src={src} alt={`Onboarding image ${i + 1}`} />
+              <button type="button" className="wma-iconbtn" aria-label={`Remove image ${i + 1}`} onClick={() => removeImage(src, i + 1)}>
+                <Trash2 aria-hidden="true" />
               </button>
             </div>
           ))}
-          <button
-            onClick={() => uploadRef.current?.click()}
-            style={{
-              border: '2px dashed #D1D5DB', borderRadius: 10, aspectRatio: '16/10',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              gap: 8, cursor: 'pointer', backgroundColor: '#FAFBFC', color: '#6B7280',
-              fontSize: 13, fontFamily: 'Inter, sans-serif',
-            }}
-            className="hover:border-blue-300 transition-colors"
-          >
-            <Upload className="h-5 w-5" style={{ color: '#9CA3AF' }} />
-            Upload image
+          <button type="button" className="wma-drop is-tile" onClick={() => uploadRef.current?.click()}>
+            <Upload aria-hidden="true" />
+            <b>Upload image</b>
           </button>
-          <input ref={uploadRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { if (e.target.files?.[0]) handleUploadImage(); e.target.value = ''; }} />
+          <input ref={uploadRef} type="file" accept="image/*" hidden onChange={e => { if (e.target.files?.[0]) handleUploadImage(); e.target.value = ''; }} />
         </div>
       </Card>
 
       <Card title="Welcome">
-        <div style={{ maxWidth: 720 }}>
-          <FieldRow label="Welcome message">
-            <input style={S.input} value={welcomeMsg} onChange={e => setWelcomeMsg(e.target.value)} />
+        <div className="wma-form">
+          <FieldRow label="Welcome message" htmlFor="br-wmsg">
+            <input id="br-wmsg" className="ls-input" value={welcomeMsg} onChange={e => setWelcomeMsg(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Title">
-            <input style={S.input} value={welcomeTitle} onChange={e => setWelcomeTitle(e.target.value)} />
+          <FieldRow label="Title" htmlFor="br-wtitle">
+            <input id="br-wtitle" className="ls-input" value={welcomeTitle} onChange={e => setWelcomeTitle(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Content">
-            <textarea style={{ ...S.input, minHeight: 110, resize: 'vertical' }} value={welcomeContent} onChange={e => setWelcomeContent(e.target.value)} />
+          <FieldRow label="Content" htmlFor="br-wcontent">
+            <textarea id="br-wcontent" className="ls-input" style={{ minHeight: 110 }} value={welcomeContent} onChange={e => setWelcomeContent(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Get Started Video">
-            <input style={S.input} value={videoUrl} onChange={e => setVideoUrl(e.target.value)} placeholder="https://" />
+          <FieldRow label="Get started video" htmlFor="br-video">
+            <input id="br-video" type="url" className="ls-input" value={videoUrl} onChange={e => setVideoUrl(e.target.value)} placeholder="https://" />
           </FieldRow>
-          <SaveBtn onClick={() => toast.success('Onboarding settings saved.')} />
+          <SaveBtn onClick={() => toast.success('Onboarding saved')} />
         </div>
       </Card>
     </>
@@ -418,246 +328,168 @@ function OnboardingTab() {
 
 // ─── Tab: Portal ──────────────────────────────────────────────────────────────
 
-function FaqRowMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, []);
-  return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button
-        style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 6, borderRadius: 6, color: '#9CA3AF', display: 'inline-flex' }}
-        className="hover:bg-gray-100"
-        onClick={() => setOpen(o => !o)}
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div style={{
-          position: 'absolute', right: 0, top: '100%', marginTop: 4, zIndex: 30,
-          backgroundColor: '#fff', border: '1px solid #E5E7EB', borderRadius: 10,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.12)', minWidth: 130, overflow: 'hidden', padding: 4,
-        }}>
-          <button
-            onClick={() => { setOpen(false); onEdit(); }}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 13, fontFamily: 'Inter, sans-serif', border: 'none', background: 'none', cursor: 'pointer', borderRadius: 6, color: '#374151' }}
-            className="hover:bg-gray-50"
-          >
-            Edit
-          </button>
-          <button
-            onClick={() => { setOpen(false); onDelete(); }}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 13, fontFamily: 'Inter, sans-serif', border: 'none', background: 'none', cursor: 'pointer', borderRadius: 6, color: '#DC2626' }}
-            className="hover:bg-gray-50"
-          >
-            Delete
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function PortalTab() {
   const [portalEnabled, setPortalEnabled] = useState(true);
   const [portalUrl, setPortalUrl] = useState('https://www.liquidspace.com/teltech');
   const [portalType, setPortalType] = useState('Marketplace');
   const [faqs, setFaqs] = useState<FaqRow[]>(FAQ_ROWS);
   const [bannerEnabled, setBannerEnabled] = useState(true);
-  const [bannerTitle, setBannerTitle] = useState('Tel Tech + Liquidspace');
+  const [bannerTitle, setBannerTitle] = useState('Tel Tech + LiquidSpace');
   const [bannerSubtitle, setBannerSubtitle] = useState(
-    'You’ve been granted access to book space in coworking office spaces to support your productivity. Click to learn more about the rules and guidelines of this program.'
+    'You can now book coworking space to support your work. Select to read the programme rules and guidelines.'
   );
-  const [popupTitle, setPopupTitle] = useState('Tel Tech + Liquidspace');
+  const [popupTitle, setPopupTitle] = useState('Tel Tech + LiquidSpace');
   const [popupContent, setPopupContent] = useState(
-    'Welcome to Liquidspace! We encourage you to use this platform to book desks and conference rooms in coworking spaces near your home to enable your day-to-day work.\n\nPlease note: bookings are not allowed and have been restricted within 50 miles of most existing Tel Tech offices (with the exception of NYC, Los Angeles, and Washington DC). If you are traveling to an area where we have a Tel Tech office, you can access our office by registering at tel.tech/register.\n\nBookings are paid for centrally by Tel Tech, and you/your team will not be charged. However, we ask that you please book responsibly and only use space that is the right size and for only the amount of time that you need it. All members are subject to a $150/day and $800/month booking limit.\n\nAdditional program information for our coworking support program can be found at tel.tech/coworkingspace'
+    'Welcome to LiquidSpace. Use it to book desks and meeting rooms in coworking spaces near home for your day-to-day work.\n\nBookings are restricted within 50 miles of most Tel Tech offices (except NYC, Los Angeles and Washington DC). If you are travelling to a city with a Tel Tech office, register at tel.tech/register to use it.\n\nTel Tech pays centrally, so you and your team are not charged. Please book responsibly: choose the right size of space for only the time you need. Everyone has a limit of $150 a day and $800 a month.\n\nMore about the coworking programme: tel.tech/coworkingspace'
   );
   const [forcePopup, setForcePopup] = useState(false);
 
-  // FAQ add/edit modal
   const [faqModal, setFaqModal] = useState<'none' | 'add' | 'edit'>('none');
   const [faqForm, setFaqForm] = useState({ id: '', subject: '', content: '', visible: true });
+  const [faqTried, setFaqTried] = useState(false);
 
-  const toggleVisible = (id: string) =>
-    setFaqs(rows => rows.map(r => r.id === id ? { ...r, visible: !r.visible } : r));
+  const toggleVisible = (id: string) => setFaqs(rows => rows.map(r => r.id === id ? { ...r, visible: !r.visible } : r));
 
-  const openAddFaq = () => {
-    setFaqForm({ id: '', subject: '', content: '', visible: true });
-    setFaqModal('add');
-  };
+  const openAddFaq = () => { setFaqForm({ id: '', subject: '', content: '', visible: true }); setFaqTried(false); setFaqModal('add'); };
+  const openEditFaq = (row: FaqRow) => { setFaqForm({ id: row.id, subject: row.subject, content: row.content, visible: row.visible }); setFaqTried(false); setFaqModal('edit'); };
 
-  const openEditFaq = (row: FaqRow) => {
-    setFaqForm({ id: row.id, subject: row.subject, content: row.content, visible: row.visible });
-    setFaqModal('edit');
-  };
+  const subjectErr = !faqForm.subject.trim() ? 'Enter a question.' : '';
+  const contentErr = !faqForm.content.trim() ? 'Enter an answer.' : '';
 
   const handleSaveFaq = () => {
+    setFaqTried(true);
+    if (subjectErr || contentErr) return;
     const subject = faqForm.subject.trim();
     const content = faqForm.content.trim();
-    if (!subject || !content) return;
     if (faqModal === 'add') {
-      setFaqs(rows => [...rows, { id: String(Date.now()), type: 'QuestionAnswer', subject, content, visible: faqForm.visible }]);
-      toast.success('Content added.');
+      setFaqs(rows => [...rows, { id: String(Date.now()), type: 'Question and answer', subject, content, visible: faqForm.visible }]);
+      toast.success('Question added');
     } else {
       setFaqs(rows => rows.map(r => r.id === faqForm.id ? { ...r, subject, content, visible: faqForm.visible } : r));
-      toast.success('Content updated.');
+      toast.success('Question updated');
     }
     setFaqModal('none');
   };
 
-  const handleDeleteFaq = (id: string) => {
-    setFaqs(rows => rows.filter(r => r.id !== id));
-    toast.info('Content deleted.');
+  const handleDeleteFaq = async (row: FaqRow) => {
+    const ok = await confirmAction({ title: 'Delete this question?', body: `“${row.subject}” will be removed from your member portal.`, confirmLabel: 'Delete question' });
+    if (!ok) return;
+    const index = faqs.findIndex(r => r.id === row.id);
+    setFaqs(rows => rows.filter(r => r.id !== row.id));
+    toast.success('Question deleted', { action: { label: 'Undo', onClick: () => setFaqs(rows => { const next = [...rows]; next.splice(index, 0, row); return next; }) } });
   };
 
   return (
     <>
       <Card title="Portal">
-        <div style={{ maxWidth: 720 }}>
-          <ToggleRow label="Enable Portal" checked={portalEnabled} onChange={setPortalEnabled} />
-          <FieldRow label="URL">
-            <input style={S.input} value={portalUrl} onChange={e => setPortalUrl(e.target.value)} />
+        <div className="wma-form">
+          <Toggle label="Enable portal" checked={portalEnabled} onChange={setPortalEnabled} />
+          <FieldRow label="URL" htmlFor="br-url">
+            <input id="br-url" type="url" className="ls-input" value={portalUrl} onChange={e => setPortalUrl(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Type">
-            <select style={{ ...S.input, cursor: 'pointer' }} value={portalType} onChange={e => setPortalType(e.target.value)}>
-              <option>Marketplace</option>
-              <option>Curated</option>
-              <option>Private</option>
+          <FieldRow label="Type" htmlFor="br-type">
+            <select id="br-type" className="ls-select" value={portalType} onChange={e => setPortalType(e.target.value)}>
+              <option>Marketplace</option><option>Curated</option><option>Private</option>
             </select>
           </FieldRow>
-          <SaveBtn onClick={() => toast.success('Portal settings saved.')} />
+          <SaveBtn onClick={() => toast.success('Portal saved')} />
         </div>
       </Card>
 
       <Card
-        title="FAQ Editor"
-        action={
-          <button style={S.btnPrimary} onClick={openAddFaq}>
-            <Plus className="h-3.5 w-3.5" /> Add Content
-          </button>
-        }
+        title="FAQ"
+        sub="Questions and answers on your member portal."
+        flush
+        action={<button type="button" className="ls-btn ls-btn--primary" onClick={openAddFaq}><Plus aria-hidden="true" /> Add question</button>}
       >
-        <div style={{ margin: -20 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div className="wma-scroll">
+          <table className="ls-table wma-table">
             <thead>
-              <tr>
-                <th style={{ ...S.th, width: 130 }}>Type</th>
-                <th style={{ ...S.th, width: 200 }}>Subject</th>
-                <th style={{ ...S.th, width: 70 }}>Visible</th>
-                <th style={S.th}>Content</th>
-                <th style={{ ...S.th, width: 50 }} />
-              </tr>
+              <tr><th>Question</th><th>Answer</th><th>Visible</th><th className="is-act"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
               {faqs.map(row => (
-                <tr key={row.id} style={{ verticalAlign: 'top' }}>
-                  <td style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', color: '#374151', padding: '16px', borderBottom: '1px solid #F3F4F6' }}>
-                    {row.type}
+                <tr key={row.id}>
+                  <td className="is-trunc is-strong" title={row.subject}>
+                    <button type="button" className="wma-linkcell" style={{ color: 'inherit', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }} onClick={() => openEditFaq(row)}>{row.subject}</button>
                   </td>
-                  <td style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', color: '#374151', padding: '16px', borderBottom: '1px solid #F3F4F6' }}>
-                    {row.subject}
+                  <td className="is-trunc-lg is-muted" title={row.content}>{row.content.replace(/\n+/g, ' ')}</td>
+                  <td>
+                    <label className="ls-check" title={row.visible ? 'Shown on portal' : 'Hidden'}>
+                      <input type="checkbox" checked={row.visible} onChange={() => toggleVisible(row.id)} aria-label={`Show “${row.subject}” on portal`} />
+                      {row.visible ? <StatusBadge label="Shown" tone="green" /> : <StatusBadge label="Hidden" tone="slate" />}
+                    </label>
                   </td>
-                  <td style={{ padding: '16px', borderBottom: '1px solid #F3F4F6', textAlign: 'center' }}>
-                    <input
-                      type="checkbox"
-                      checked={row.visible}
-                      onChange={() => toggleVisible(row.id)}
-                      style={{ width: 17, height: 17, accentColor: '#005B94', cursor: 'pointer' }}
-                    />
-                  </td>
-                  <td style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', color: '#4B5563', padding: '16px', borderBottom: '1px solid #F3F4F6', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
-                    {row.content}
-                  </td>
-                  <td style={{ padding: '12px 16px', borderBottom: '1px solid #F3F4F6', textAlign: 'right' }}>
-                    <FaqRowMenu
-                      onEdit={() => openEditFaq(row)}
-                      onDelete={() => handleDeleteFaq(row.id)}
-                    />
+                  <td className="is-act">
+                    <RowMenu label={`Actions for “${row.subject}”`} items={[
+                      { label: 'Edit', onSelect: () => openEditFaq(row) },
+                      { label: 'Delete', danger: true, onSelect: () => handleDeleteFaq(row) },
+                    ]} />
                   </td>
                 </tr>
               ))}
+              {faqs.length === 0 && <tr><td colSpan={4} className="is-empty">No questions yet. Add one to help members get started.</td></tr>}
             </tbody>
           </table>
         </div>
       </Card>
 
       <Card title="Banner">
-        <div style={{ maxWidth: 900 }}>
-          <ToggleRow label="Enable Banner" checked={bannerEnabled} onChange={setBannerEnabled} />
-          <FieldRow label="Banner Title">
-            <input style={S.input} value={bannerTitle} onChange={e => setBannerTitle(e.target.value)} />
+        <div className="wma-form" style={{ maxWidth: 900 }}>
+          <Toggle label="Enable banner" checked={bannerEnabled} onChange={setBannerEnabled} />
+          <FieldRow label="Banner title" htmlFor="br-btitle">
+            <input id="br-btitle" className="ls-input" value={bannerTitle} onChange={e => setBannerTitle(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Banner Subtitle">
-            <RichTextArea value={bannerSubtitle} onChange={setBannerSubtitle} minHeight={80} />
+          <FieldRow label="Banner subtitle" htmlFor="br-bsub">
+            <RichTextArea id="br-bsub" value={bannerSubtitle} onChange={setBannerSubtitle} minHeight={80} />
           </FieldRow>
-          <FieldRow label="Popup Title">
-            <input style={S.input} value={popupTitle} onChange={e => setPopupTitle(e.target.value)} />
+          <FieldRow label="Pop-up title" htmlFor="br-ptitle">
+            <input id="br-ptitle" className="ls-input" value={popupTitle} onChange={e => setPopupTitle(e.target.value)} />
           </FieldRow>
-          <FieldRow label="Popup Content">
-            <RichTextArea value={popupContent} onChange={setPopupContent} minHeight={260} />
+          <FieldRow label="Pop-up content" htmlFor="br-pcontent">
+            <RichTextArea id="br-pcontent" value={popupContent} onChange={setPopupContent} minHeight={260} />
           </FieldRow>
-          <ToggleRow label="Force Popup" checked={forcePopup} onChange={setForcePopup} />
-          <SaveBtn onClick={() => toast.success('Banner saved.')} />
+          <Toggle label="Always show the pop-up" checked={forcePopup} onChange={setForcePopup} />
+          <SaveBtn onClick={() => toast.success('Banner saved')} />
         </div>
       </Card>
 
-      {/* ── Add / Edit Content modal ─────────────────────────────────────── */}
       <Dialog open={faqModal !== 'none'} onOpenChange={open => { if (!open) setFaqModal('none'); }}>
-        <DialogContent className="max-w-lg p-0 overflow-hidden" style={{ borderRadius: 12 }}>
-          <div style={{ backgroundColor: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 20px' }}>
-            <DialogHeader>
-              <DialogTitle style={{ fontSize: 18, fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>
-                {faqModal === 'add' ? 'Add Content' : 'Edit Content'}
-              </DialogTitle>
-              <DialogDescription style={{ fontSize: 12, color: '#6b7280', fontFamily: 'Inter, sans-serif' }}>
-                Question & answer shown on your member portal
-              </DialogDescription>
-            </DialogHeader>
-          </div>
-          <div style={{ padding: 20 }}>
-            <label style={S.label}>Type</label>
-            <input style={{ ...S.input, backgroundColor: '#F9FAFB', color: '#6B7280' }} value="QuestionAnswer" readOnly />
-            <label style={{ ...S.label, marginTop: 14 }}>Subject</label>
-            <input
-              style={S.input}
-              value={faqForm.subject}
-              onChange={e => setFaqForm(f => ({ ...f, subject: e.target.value }))}
-              placeholder="e.g. How do I cancel a reservation?"
-              autoFocus
-            />
-            <label style={{ ...S.label, marginTop: 14 }}>Content</label>
-            <textarea
-              style={{ ...S.input, minHeight: 140, resize: 'vertical' }}
-              value={faqForm.content}
-              onChange={e => setFaqForm(f => ({ ...f, content: e.target.value }))}
-              placeholder="Answer shown to members…"
-            />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>
-              <input
-                type="checkbox"
-                id="faq-visible"
-                checked={faqForm.visible}
-                onChange={e => setFaqForm(f => ({ ...f, visible: e.target.checked }))}
-                style={{ width: 17, height: 17, accentColor: '#005B94', cursor: 'pointer' }}
-              />
-              <label htmlFor="faq-visible" style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: '#374151', cursor: 'pointer' }}>
-                Visible on portal
+        <DialogContent size="md" className="p-0 wma-dlg">
+          <DialogHeader>
+            <DialogTitle>{faqModal === 'add' ? 'Add question' : 'Edit question'}</DialogTitle>
+            <DialogDescription>Shown on your member portal.</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <div className="wma-fields">
+              <div className="wma-field">
+                <label htmlFor="faq-subject">Question</label>
+                <input
+                  id="faq-subject" className="ls-input" autoFocus placeholder="For example, how do I cancel a reservation?"
+                  value={faqForm.subject} onChange={e => setFaqForm(f => ({ ...f, subject: e.target.value }))}
+                  aria-invalid={faqTried && !!subjectErr}
+                />
+                {faqTried && subjectErr && <p className="wma-error">{subjectErr}</p>}
+              </div>
+              <div className="wma-field">
+                <label htmlFor="faq-content">Answer</label>
+                <textarea
+                  id="faq-content" className="ls-input" style={{ minHeight: 160 }} placeholder="The answer members see"
+                  value={faqForm.content} onChange={e => setFaqForm(f => ({ ...f, content: e.target.value }))}
+                  aria-invalid={faqTried && !!contentErr}
+                />
+                {faqTried && contentErr && <p className="wma-error">{contentErr}</p>}
+              </div>
+              <label className="ls-check" style={{ fontSize: 14 }}>
+                <input type="checkbox" checked={faqForm.visible} onChange={e => setFaqForm(f => ({ ...f, visible: e.target.checked }))} />
+                Show on portal
               </label>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-              <button style={S.btnOutline} onClick={() => setFaqModal('none')}>Cancel</button>
-              <button
-                style={{ ...S.btnPrimary, opacity: faqForm.subject.trim() && faqForm.content.trim() ? 1 : 0.5 }}
-                disabled={!faqForm.subject.trim() || !faqForm.content.trim()}
-                onClick={handleSaveFaq}
-              >
-                Save
-              </button>
-            </div>
-          </div>
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose asChild><button type="button" className="ls-btn ls-btn--secondary">Cancel</button></DialogClose>
+            <button type="button" className="ls-btn ls-btn--primary" onClick={handleSaveFaq}>{faqModal === 'add' ? 'Add question' : 'Save changes'}</button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
@@ -668,38 +500,38 @@ function PortalTab() {
 
 function EmailTab() {
   const [brandedEmail, setBrandedEmail] = useState(true);
-  const [from, setFrom] = useState('Liquidspace');
-  const [programName, setProgramName] = useState('Liquidspace for Tel Tech');
+  const [from, setFrom] = useState('LiquidSpace');
+  const [programName, setProgramName] = useState('LiquidSpace for Tel Tech');
   const [inviteMsg, setInviteMsg] = useState(
-    'Hi there,\n\nYou’ve been granted access to LiquidSpace and can now book desks and conference rooms in nearby coworking spaces.\n\nPlease note: Liquidspace is integrated with Tel Tech’s Okta platform, so it can take up to 48 hours for your access to be granted after you receive this email. If after 48 hours you get an "access denied" email when trying to log in, please contact us at coworkingspace@teltech.com.'
+    'Hi there,\n\nYou now have access to LiquidSpace and can book desks and meeting rooms in coworking spaces near you.\n\nLiquidSpace is connected to Tel Tech’s Okta, so access can take up to 48 hours after this email. If you still see “access denied” after 48 hours, contact coworkingspace@teltech.com.'
   );
   const [venueGroupId, setVenueGroupId] = useState('');
   const [customCss, setCustomCss] = useState('');
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
-      <Card title="Header Image">
+    <div className="wma-email">
+      <Card title="Header image">
         <UploadCard />
       </Card>
 
       <Card title="Email">
-        <ToggleRow label="Enable Branded Email" checked={brandedEmail} onChange={setBrandedEmail} />
-        <FieldRow label="From">
-          <input style={S.input} value={from} onChange={e => setFrom(e.target.value)} />
+        <Toggle label="Enable branded email" checked={brandedEmail} onChange={setBrandedEmail} />
+        <FieldRow label="From" htmlFor="br-from">
+          <input id="br-from" className="ls-input" value={from} onChange={e => setFrom(e.target.value)} />
         </FieldRow>
-        <FieldRow label="Program Name">
-          <input style={S.input} value={programName} onChange={e => setProgramName(e.target.value)} />
+        <FieldRow label="Programme name" htmlFor="br-prog">
+          <input id="br-prog" className="ls-input" value={programName} onChange={e => setProgramName(e.target.value)} />
         </FieldRow>
-        <FieldRow label="Custom Invite Message">
-          <textarea style={{ ...S.input, minHeight: 170, resize: 'vertical' }} value={inviteMsg} onChange={e => setInviteMsg(e.target.value)} />
+        <FieldRow label="Invite message" htmlFor="br-invite">
+          <textarea id="br-invite" className="ls-input" style={{ minHeight: 170 }} value={inviteMsg} onChange={e => setInviteMsg(e.target.value)} />
         </FieldRow>
-        <FieldRow label="Venue Group Id">
-          <input style={S.input} value={venueGroupId} onChange={e => setVenueGroupId(e.target.value)} />
+        <FieldRow label="Venue group ID" htmlFor="br-vg">
+          <input id="br-vg" className="ls-input" value={venueGroupId} onChange={e => setVenueGroupId(e.target.value)} />
         </FieldRow>
-        <FieldRow label="Custom CSS">
-          <textarea style={{ ...S.input, minHeight: 160, resize: 'vertical', fontFamily: 'ui-monospace, monospace', fontSize: 13 }} value={customCss} onChange={e => setCustomCss(e.target.value)} />
+        <FieldRow label="Custom CSS" htmlFor="br-css">
+          <textarea id="br-css" className="ls-input is-mono" style={{ minHeight: 160 }} value={customCss} onChange={e => setCustomCss(e.target.value)} spellCheck={false} />
         </FieldRow>
-        <SaveBtn onClick={() => toast.success('Email settings saved.')} />
+        <SaveBtn onClick={() => toast.success('Email settings saved')} />
       </Card>
     </div>
   );
@@ -718,34 +550,21 @@ export function WorkplaceBranding({ onAIAssistantOpen, isAIDrawerOpen }: Workpla
   const [tab, setTab] = useState<TabId>('general');
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#f8f9fa' }}>
+    <div className="wma">
       <PageHeader
         variant="light"
         breadcrumb={["Workplace Manager"]} maxWidth={1080}
         icon={<Palette className="h-6 w-6" />}
         title="Branding"
-        subtitle="Customize your members’ branded experience across web, portal, and email."
+        subtitle="Customise what members see across the web, portal and email."
         onAIAssistantOpen={onAIAssistantOpen}
         isAIDrawerOpen={isAIDrawerOpen}
         hideAIButton
       />
-      <div style={{ padding: '16px 32px 48px', maxWidth: 1080, margin: '0 auto' }}>
-        {/* Tab bar */}
-        <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid #e5e7eb', marginBottom: 24 }}>
+      <div className="wma-wrap is-narrow">
+        <div className="ls-tabs wma-tabs is-page" role="tablist" aria-label="Branding sections">
           {TABS.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              style={{
-                border: 'none', background: 'none', cursor: 'pointer',
-                fontSize: 14, fontFamily: 'Inter, sans-serif',
-                fontWeight: tab === t.id ? 600 : 400,
-                color: tab === t.id ? '#005B94' : '#6B7280',
-                borderBottom: tab === t.id ? '2px solid #005B94' : '2px solid transparent', marginBottom: -1, padding: '10px 4px', marginRight: 20,
-              }}
-            >
-              {t.label}
-            </button>
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
           ))}
         </div>
 

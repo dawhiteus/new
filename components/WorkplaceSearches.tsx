@@ -1,236 +1,195 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { PageHeader } from './PageHeader';
-import { ACTIVITY_TEAMS, dateRanges, shiftDeep, shiftText, longDate, monthLabels, reservationsByMonth } from './data/teltechActivity';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Activity, ChevronDown, MoreHorizontal, Search } from 'lucide-react';
+import { ACTIVITY_TEAMS, dateRanges, shiftDeep, longDate, monthLabels } from './data/teltechActivity';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody } from './ui/dialog';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts';
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuCheckboxItem,
+} from './ui/dropdown-menu';
+import { ChevronDown, Download, MoreHorizontal, Search } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { toast } from './ui/toast';
+import { T, axisTick, tooltipStyle, Pager } from './wm/ds';
+import '../styles/wm-activity-v5.css';
+
+// ─── Shared Activity parts (also used by Reservations and Reviews) ────────────
+
+/** v5.2 filter: "Label: Value" button that opens a menu with a tick on the current value. */
+export function ActivityFilter({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ls-filter" aria-label={`${label}: ${value}`}>
+          {label}: <b>{value}</b>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {options.map(o => (
+          <DropdownMenuCheckboxItem key={o} checked={o === value} onSelect={() => onChange(o)}>{o}</DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export type RowMenuItem = { label: string; onSelect: () => void; danger?: boolean };
+
+/** Row kebab menu. Destructive items sit last, after a separator. */
+export function RowMenu({ items, label = 'Row actions' }: { items: RowMenuItem[]; label?: string }) {
+  const safe = items.filter(i => !i.danger);
+  const danger = items.filter(i => i.danger);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="wma-iconbtn" aria-label={label}><MoreHorizontal aria-hidden="true" /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {safe.map(i => <DropdownMenuItem key={i.label} onSelect={i.onSelect}>{i.label}</DropdownMenuItem>)}
+        {danger.length > 0 && safe.length > 0 && <DropdownMenuSeparator />}
+        {danger.map(i => <DropdownMenuItem key={i.label} variant="destructive" onSelect={i.onSelect}>{i.label}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Download button with a format menu (CSV or Excel). */
+export function DownloadMenu() {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ls-btn ls-btn--secondary">
+          <Download aria-hidden="true" /> Download <ChevronDown aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {['CSV', 'Excel'].map(fmt => (
+          <DropdownMenuItem key={fmt} onSelect={() => toast.success(`Downloading ${fmt}`)}>{fmt}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function TableSearch({ value, onChange, placeholder = 'Search' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <div className="wma-search">
+      <Search aria-hidden="true" />
+      <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+    </div>
+  );
+}
+
+/** Key / value list for record modals. */
+export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <dl className="wma-kv">
+      {rows.map(([k, v]) => (
+        <React.Fragment key={k}><dt>{k}</dt><dd>{v === '' || v == null ? '—' : v}</dd></React.Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** Client-side paging for the ds Pager. */
+export function usePaging<R>(rows: R[], initial = 10) {
+  const [pageSize, setPageSize] = useState(initial);
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(page, totalPages);
+  const start = (current - 1) * pageSize;
+  const slice = rows.slice(start, start + pageSize);
+  return {
+    slice,
+    pager: { pageSize, onPageSize: (n: number) => { setPageSize(n); setPage(1); }, page: current, totalPages, onPage: setPage, start, count: slice.length, total: rows.length },
+  };
+}
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
 const L = monthLabels(13);
-const CHART_DATA = [
-  { month: L[0], searches: 2850 },
-  { month: L[1], searches: 3150 },
-  { month: L[2], searches: 5050 },
-  { month: L[3], searches: 3200 },
-  { month: L[4], searches: 3100 },
-  { month: L[5], searches: 3500 },
-  { month: L[6], searches: 3650 },
-  { month: L[7], searches: 3750 },
-  { month: L[8], searches: 3450 },
-  { month: L[9], searches: 3300 },
-  { month: L[10], searches: 2950 },
-  { month: L[11], searches: 4100 },
-  { month: L[12], searches: 1800 },
-];
+const CHART_DATA = [2850, 3150, 5050, 3200, 3100, 3500, 3650, 3750, 3450, 3300, 2950, 4100, 1800].map((searches, i) => ({ month: L[i], searches }));
 
 const SEARCHES = shiftDeep([
-  { id:'1',  date:'07/01/2026', member:'Christina Silveira', team:'Marketing',     search:'Los Angeles, CA',      type:'Hourly', capacity:'', spaceType:'Space', results:1617 },
-  { id:'2',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',  search:'Lynnfield, MA 01940',  type:'Hourly', capacity:'', spaceType:'Space', results:683  },
-  { id:'3',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',  search:'Lynnfield, MA 01940',  type:'Hourly', capacity:'', spaceType:'Space', results:674  },
-  { id:'4',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',  search:'Lynnfield, MA 01940',  type:'Hourly', capacity:'', spaceType:'Space', results:683  },
-  { id:'5',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',  search:'Lynnfield, MA 01940',  type:'Hourly', capacity:'', spaceType:'Space', results:674  },
-  { id:'6',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',  search:'Boston, MA USA',       type:'Hourly', capacity:'', spaceType:'Space', results:729  },
-  { id:'7',  date:'07/01/2026', member:'Dan Wu',             team:'Marketing',     search:'Los Angeles, CA',      type:'Hourly', capacity:'', spaceType:'Space', results:1617 },
-  { id:'8',  date:'07/01/2026', member:'Priya Singh',        team:'Marketing',     search:'Santa Monica, CA',     type:'Hourly', capacity:'', spaceType:'Space', results:342  },
-  { id:'9',  date:'07/01/2026', member:'Tyler Brooks',       team:'Tel Tech Enterprise',        search:'New York, NY',         type:'Hourly', capacity:'', spaceType:'Space', results:2104 },
-  { id:'10', date:'07/01/2026', member:'Maria Chen',         team:'Finance & Risk',         search:'Chicago, IL',          type:'Hourly', capacity:'', spaceType:'Space', results:887  },
+  { id:'1',  date:'07/01/2026', member:'Christina Silveira', team:'Marketing',           search:'Los Angeles, CA',     type:'Hourly', capacity:'', spaceType:'Space', results:1617 },
+  { id:'2',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',               search:'Lynnfield, MA 01940', type:'Hourly', capacity:'', spaceType:'Space', results:683  },
+  { id:'3',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',               search:'Lynnfield, MA 01940', type:'Hourly', capacity:'', spaceType:'Space', results:674  },
+  { id:'4',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',               search:'Lynnfield, MA 01940', type:'Hourly', capacity:'', spaceType:'Space', results:683  },
+  { id:'5',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',               search:'Lynnfield, MA 01940', type:'Hourly', capacity:'', spaceType:'Space', results:674  },
+  { id:'6',  date:'07/01/2026', member:'Britte McBride',     team:'Sales',               search:'Boston, MA USA',      type:'Hourly', capacity:'', spaceType:'Space', results:729  },
+  { id:'7',  date:'07/01/2026', member:'Dan Wu',             team:'Marketing',           search:'Los Angeles, CA',     type:'Hourly', capacity:'', spaceType:'Space', results:1617 },
+  { id:'8',  date:'07/01/2026', member:'Priya Singh',        team:'Marketing',           search:'Santa Monica, CA',    type:'Hourly', capacity:'', spaceType:'Space', results:342  },
+  { id:'9',  date:'07/01/2026', member:'Tyler Brooks',       team:'Tel Tech Enterprise', search:'New York, NY',        type:'Hourly', capacity:'', spaceType:'Space', results:2104 },
+  { id:'10', date:'07/01/2026', member:'Maria Chen',         team:'Finance & Risk',      search:'Chicago, IL',         type:'Hourly', capacity:'', spaceType:'Space', results:887  },
 ]);
 
 const TEAMS = ACTIVITY_TEAMS;
 const DATE_RANGES = dateRanges();
 
-// ─── Shared styles ────────────────────────────────────────────────────────────
+// ─── Search details modal ─────────────────────────────────────────────────────
 
-const S = {
-  input: { fontSize: 14, fontFamily: 'Inter, sans-serif', borderRadius: 8, border: '1px solid #D1D5DB', padding: '9px 12px', width: '100%', outline: 'none', color: '#374151', backgroundColor: '#fff' } as React.CSSProperties,
-  cell: { paddingTop: 13, paddingBottom: 13, fontSize: 14, fontFamily: 'Inter, sans-serif', color: '#374151' } as React.CSSProperties,
-};
+const FIRST_PAGE = [
+  'Harbor Desk Co. (Los Angeles, CA)',
+  'Harbor Desk Co. (Los Angeles, CA)',
+  'Arts District Commons, Downtown (Los Angeles, CA)',
+  'Fifth & Hill Workrooms (Los Angeles, CA)',
+  'Arts District Commons, Downtown (Los Angeles, CA)',
+  'The Exchange Rooms: monthly offices and events (Los Angeles, CA)',
+  'Fern House (Los Angeles, CA)',
+  'Quiet Quarter Coworking (Los Angeles, CA)',
+  'Larkspur Flex Space (Los Angeles, CA)',
+];
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function HeaderDropdown({ value, options, onChange, icon }: { value: string; options: string[]; onChange: (v: string) => void; icon?: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
+function SearchDetailsModal({ row, onClose }: { row: typeof SEARCHES[0] | null; onClose: () => void }) {
   return (
-    <div ref={ref} style={{ position:'relative' }}>
-      <button onClick={() => setOpen(o => !o)} style={{ display:'inline-flex', alignItems:'center', gap:6, height:36, padding:'0 14px', borderRadius:12, border:'1px solid #d1d5db', backgroundColor:'#fff', color:'#374151', fontSize:13, fontFamily:'Inter,sans-serif', fontWeight:600, cursor:'pointer' }}>
-        {icon}{value}<ChevronDown className="h-3.5 w-3.5" style={{ color:'#6b7280' }} />
-      </button>
-      {open && (
-        <div style={{ position:'absolute', right:0, top:'calc(100% + 6px)', zIndex:100, backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, boxShadow:'0 8px 24px rgba(0,0,0,0.12)', minWidth:200, overflow:'hidden' }}>
-          {options.map(o => (
-            <button key={o} onClick={() => { onChange(o); setOpen(false); }} style={{ display:'block', width:'100%', textAlign:'left', padding:'10px 14px', fontSize:13, fontFamily:'Inter,sans-serif', color:o===value?'#005B94':'#374151', fontWeight:o===value?600:400, background:'none', border:'none', cursor:'pointer' }} className="hover:bg-gray-50">
-              {o}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function RowMenu({ items }: { items: { label: string; onClick: () => void }[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  return (
-    <div ref={ref} style={{ position:'relative', display:'inline-block' }}>
-      <button onClick={() => setOpen(o => !o)} style={{ padding:'4px 6px', borderRadius:6, border:'none', backgroundColor:'transparent', cursor:'pointer', color:'#9CA3AF' }} className="hover:bg-gray-100">
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div style={{ position:'absolute', right:0, top:'100%', zIndex:50, backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, boxShadow:'0 4px 12px rgba(0,0,0,0.10)', minWidth:120, overflow:'hidden' }}>
-          {items.map(item => (
-            <button key={item.label} onClick={() => { setOpen(false); item.onClick(); }} style={{ display:'block', width:'100%', textAlign:'left', padding:'9px 14px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', background:'none', border:'none', cursor:'pointer' }} className="hover:bg-gray-50">
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DownloadSplitBtn() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  return (
-    <div ref={ref} style={{ position:'relative', display:'inline-flex', borderRadius:8, overflow:'hidden', border:'1px solid #D1D5DB' }}>
-      <button onClick={() => toast.success('Downloading CSV…')} style={{ padding:'7px 14px', fontSize:13, fontFamily:'Inter,sans-serif', border:'none', background:'#fff', color:'#374151', cursor:'pointer', fontWeight:500 }}>Download CSV</button>
-      <button onClick={() => setOpen(o => !o)} style={{ padding:'7px 10px', fontSize:13, border:'none', borderLeft:'1px solid #D1D5DB', background:'#fff', color:'#374151', cursor:'pointer' }}>
-        <ChevronDown className="h-3.5 w-3.5" />
-      </button>
-      {open && (
-        <div style={{ position:'absolute', right:0, top:'calc(100% + 4px)', zIndex:50, backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, boxShadow:'0 4px 12px rgba(0,0,0,0.10)', minWidth:100, overflow:'hidden' }}>
-          {['CSV','Excel'].map(fmt => (
-            <button key={fmt} onClick={() => { toast.success(`Downloading ${fmt}…`); setOpen(false); }} style={{ display:'block', width:'100%', textAlign:'left', padding:'9px 14px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', background:'none', border:'none', cursor:'pointer' }} className="hover:bg-gray-50">{fmt}</button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Search Details Modal ─────────────────────────────────────────────────────
-
-function SearchDetailsModal({ row, onClose }: { row: typeof SEARCHES[0]; onClose: () => void }) {
-  const results = [
-    'Alfi Trade Inc. (Los Angeles, CA)',
-    'Alfi Trade Inc. (Los Angeles, CA)',
-    'Union Cowork Los Angeles – Downtown/Arts District (Los Angeles, CA)',
-    'CENTRL Office – Downtown Los Angeles (Los Angeles, CA)',
-    'Union Cowork Los Angeles – Downtown/Arts District (Los Angeles, CA)',
-    'The Collection-Monthly Private Offices & Event Location (Los Angeles, CA)',
-    'moss (Los Angeles, CA)',
-    'Studious Coworking Space (Los Angeles, CA)',
-    'Wildfire 1881 Premium Flex Space & Coworking Solutions (Los Angeles, CA)',
-  ];
-  return (
-    <div style={{ position:'fixed', inset:0, zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', backgroundColor:'rgba(0,0,0,0.45)' }} onClick={onClose}>
-      <div style={{ width:740, maxHeight:'90vh', borderRadius:12, overflow:'hidden', display:'flex', flexDirection:'column', backgroundColor:'#fff' }} onClick={e => e.stopPropagation()}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'18px 24px', borderBottom:'1px solid #E5E7EB', flexShrink:0 }}>
-          <h2 style={{ fontSize:18, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif', margin:0 }}>Search details</h2>
-          <button onClick={onClose} style={{ background:'none', border:'none', color:'#9CA3AF', cursor:'pointer', fontSize:20, lineHeight:1 }}>✕</button>
-        </div>
-        <div style={{ flex:1, overflowY:'auto', padding:24, display:'flex', flexDirection:'column', gap:16 }}>
-          {/* Member info */}
-          <div className="ls-subcard p-5">
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
-              <tbody>
-                {[
-                  ['Date',         `${new Date(longDate(row.date)).toLocaleDateString('en-US', { weekday: 'short' })}, ${longDate(row.date)} 5:49 PM`],
-                  ['Member Email', `${row.member.toLowerCase().replace(' ','.')}.ext@teltech.com`],
-                  ['Member Name',  row.member],
-                  ['Team',         row.team],
-                ].map(([label, value]) => (
-                  <tr key={label} style={{ borderBottom:'1px solid #F3F4F6' }}>
-                    <td style={{ padding:'10px 0', fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', width:140 }}>{label}</td>
-                    <td style={{ padding:'10px 0', fontSize:14, color:'#374151', fontFamily:'Inter,sans-serif' }}>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Filter */}
-          <div className="ls-subcard p-5">
-            <p style={{ fontSize:16, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif', marginBottom:14 }}>Filter</p>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
-              <tbody>
-                <tr style={{ borderBottom:'1px solid #F3F4F6' }}>
-                  <td style={{ padding:'10px 0', fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', width:140, verticalAlign:'top' }}>Search string*</td>
-                  <td style={{ padding:'10px 0', fontSize:14, color:'#374151', fontFamily:'Inter,sans-serif' }}>
-                    {row.search}
-                    <div style={{ fontSize:12, color:'#9CA3AF', marginTop:4, fontStyle:'italic' }}>*Search string not stored for client-side geocoded requests. In this case we're guessing it using reverse geocoding</div>
-                  </td>
-                </tr>
-                {[['Type', row.type], ['Space type', row.spaceType]].map(([label, value]) => (
-                  <tr key={label} style={{ borderBottom:'1px solid #F3F4F6' }}>
-                    <td style={{ padding:'10px 0', fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', width:140 }}>{label}</td>
-                    <td style={{ padding:'10px 0', fontSize:14, color:'#374151', fontFamily:'Inter,sans-serif' }}>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div style={{ borderTop:'1px solid #E5E7EB', marginTop:12, paddingTop:12 }}>
-              {[['Distance','41667'],['Specificity','City'],['Duration','an hour']].map(([label, value]) => (
-                <div key={label} style={{ display:'grid', gridTemplateColumns:'140px 1fr', marginBottom:8 }}>
-                  <span style={{ fontSize:14, fontStyle:'italic', color:'#6B7280', fontFamily:'Inter,sans-serif' }}>{label}</span>
-                  <span style={{ fontSize:14, fontStyle:'italic', color:'#6B7280', fontFamily:'Inter,sans-serif' }}>{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Results */}
-          <div className="ls-subcard p-5">
-            <p style={{ fontSize:16, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif', marginBottom:12 }}>Results ({row.results.toLocaleString()})</p>
-            <p style={{ fontSize:13, color:'#6B7280', fontFamily:'Inter,sans-serif', marginBottom:8 }}>First page</p>
-            <ol style={{ paddingLeft:20, margin:0 }}>
-              {results.map((r, i) => (
-                <li key={i} style={{ fontSize:13, fontFamily:'Inter,sans-serif', color:'#005B94', marginBottom:4 }}>{r}</li>
-              ))}
-            </ol>
-          </div>
-
-          {/* Insights */}
-          <div className="ls-subcard p-5">
-            <p style={{ fontSize:16, fontWeight:700, fontStyle:'italic', color:'#1f2937', fontFamily:'Inter,sans-serif', marginBottom:14 }}>Insights</p>
-            {[
-              ['IP',          '172.56.127.238'],
-              ['Search from', '(34.113; −118.1888)'],
-              ['Device',      'Api'],
-              ['UA',          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'],
-              ['SourceType',  'SavedSearch'],
-            ].map(([label, value]) => (
-              <div key={label} style={{ display:'grid', gridTemplateColumns:'120px 1fr', marginBottom:10 }}>
-                <span style={{ fontSize:14, fontStyle:'italic', color:'#6B7280', fontFamily:'Inter,sans-serif' }}>{label}</span>
-                <span style={{ fontSize:14, fontStyle:'italic', color:'#6B7280', fontFamily:'Inter,sans-serif', wordBreak:'break-word' }}>{value}</span>
+    <Dialog open={!!row} onOpenChange={o => { if (!o) onClose(); }}>
+      <DialogContent size="md" className="p-0 wma-dlg">
+        {row && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Search details</DialogTitle>
+              <DialogDescription>{row.member} searched {row.search}</DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <div className="wma-stack" style={{ gap: 16 }}>
+                <section className="wma-sub">
+                  <KV rows={[
+                    ['Date', `${new Date(longDate(row.date)).toLocaleDateString('en-US', { weekday: 'short' })}, ${longDate(row.date)}, 5:49 PM`],
+                    ['Member email', `${row.member.toLowerCase().replace(' ', '.')}.ext@teltech.com`],
+                    ['Member name', row.member],
+                    ['Team', row.team],
+                  ]} />
+                </section>
+                <section className="wma-sub">
+                  <h3 className="wma-sub__title">Filter</h3>
+                  <KV rows={[
+                    ['Search string', <>{row.search}<span className="wma-note">Not stored for searches geocoded in the browser, so this is a best guess from reverse geocoding.</span></>],
+                    ['Type', row.type],
+                    ['Space type', row.spaceType],
+                    ['Distance', '41,667'],
+                    ['Specificity', 'City'],
+                    ['Duration', 'An hour'],
+                  ]} />
+                </section>
+                <section className="wma-sub">
+                  <h3 className="wma-sub__title">Results ({row.results.toLocaleString()})</h3>
+                  <p className="wma-meta" style={{ marginBottom: 8 }}>First page</p>
+                  <ol className="wma-results">{FIRST_PAGE.map((r, i) => <li key={i}>{r}</li>)}</ol>
+                </section>
+                <section className="wma-sub">
+                  <h3 className="wma-sub__title">Insights</h3>
+                  <KV rows={[
+                    ['IP', '172.56.127.238'],
+                    ['Search from', '34.113, −118.1888'],
+                    ['Device', 'API'],
+                    ['User agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36'],
+                    ['Source type', 'Saved search'],
+                  ]} />
+                </section>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+            </DialogBody>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -248,15 +207,12 @@ export function WorkplaceSearches({ onAIAssistantOpen = () => {}, isAIDrawerOpen
   const [showSystemSearches, setShowSystemSearches] = useState(false);
   const [detailRow, setDetailRow] = useState<typeof SEARCHES[0] | null>(null);
 
-  const filtered = SEARCHES.filter(r =>
-    !searchValue ||
-    r.member.toLowerCase().includes(searchValue.toLowerCase()) ||
-    r.search.toLowerCase().includes(searchValue.toLowerCase()) ||
-    r.team.toLowerCase().includes(searchValue.toLowerCase())
-  );
+  const q = searchValue.toLowerCase();
+  const filtered = SEARCHES.filter(r => !q || r.member.toLowerCase().includes(q) || r.search.toLowerCase().includes(q) || r.team.toLowerCase().includes(q));
+  const { slice, pager } = usePaging(filtered);
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor:'#f8f9fa' }}>
+    <div className="wma">
       <PageHeader
         variant="light"
         breadcrumb={["Workplace Manager", "Activity"]}
@@ -267,98 +223,71 @@ export function WorkplaceSearches({ onAIAssistantOpen = () => {}, isAIDrawerOpen
         isAIDrawerOpen={isAIDrawerOpen}
         hideAIButton
       >
-        <HeaderDropdown value={selectedTeam} options={TEAMS} onChange={setSelectedTeam} />
-        <HeaderDropdown value={selectedDate} options={DATE_RANGES} onChange={setSelectedDate} />
+        <ActivityFilter label="Team" value={selectedTeam} options={TEAMS} onChange={setSelectedTeam} />
+        <ActivityFilter label="Dates" value={selectedDate} options={DATE_RANGES} onChange={setSelectedDate} />
       </PageHeader>
 
-      <div style={{ padding: '16px 32px 48px', maxWidth: 1440, margin: '0 auto' }}>
-        {/* Chart */}
-        <div className="ls-card" style={{ padding:24, marginBottom:24 }}>
-          <div style={{ marginBottom:16 }}>
-            <div style={{ fontSize:16, fontWeight:600, color:'#1f2937' }}>Searches over time</div>
-            <div style={{ fontSize:13, color:'#6b7280', marginTop:2 }}>Monthly searches by your members</div>
+      <div className="wma-wrap">
+        <section className="wma-card is-pad">
+          <div className="wma-card__head">
+            <div>
+              <h2 className="wma-card__title">Searches over time</h2>
+              <p className="wma-card__sub">Monthly searches by your members</p>
+            </div>
           </div>
           <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={CHART_DATA} margin={{ top:8, right:8, left:0, bottom:0 }}>
-              <defs>
-                <linearGradient id="searchGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#005b94" stopOpacity={0.15} />
-                  <stop offset="95%" stopColor="#005b94" stopOpacity={0.01} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize:12, fontFamily:'Inter,sans-serif', fill:'#9CA3AF' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize:12, fontFamily:'Inter,sans-serif', fill:'#9CA3AF' }} axisLine={false} tickLine={false} domain={[0,6000]} tickFormatter={v => v.toLocaleString()} />
-              <Tooltip
-                contentStyle={{ borderRadius:8, border:'1px solid #E5E7EB', fontSize:13, fontFamily:'Inter,sans-serif' }}
-                formatter={(v: number) => [v.toLocaleString(), 'Searches']}
-              />
-              <Area type="monotone" dataKey="searches" stroke="#005b94" strokeWidth={2.5} fill="url(#searchGradient)" dot={{ r:4, fill:'#005b94', strokeWidth:0 }} activeDot={{ r:5 }} />
+            <AreaChart data={CHART_DATA} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={T.hairline} vertical={false} />
+              <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
+              <YAxis tick={axisTick} axisLine={false} tickLine={false} domain={[0, 6000]} tickFormatter={v => v.toLocaleString()} width={48} />
+              <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [v.toLocaleString(), 'Searches']} />
+              <Area type="monotone" dataKey="searches" stroke={T.ls500} strokeWidth={2} fill={T.ls500} fillOpacity={0.08} dot={{ r: 3, fill: T.ls500, strokeWidth: 0 }} activeDot={{ r: 5 }} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </section>
 
-        {/* Table */}
-        <div className="ls-card overflow-hidden">
-          <div style={{ padding:24 }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:10 }}>
-              <div style={{ display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
-                <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151' }}>
-                  Show
-                  <select style={{ border:'1px solid #D1D5DB', borderRadius:6, padding:'5px 8px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', cursor:'pointer', outline:'none' }}>
-                    <option>10</option><option>25</option><option>50</option>
-                  </select>
-                  entries
-                </div>
-                <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', cursor:'pointer' }}>
-                  <input type="checkbox" checked={showSystemSearches} onChange={e => setShowSystemSearches(e.target.checked)} style={{ width:14, height:14, cursor:'pointer' }} />
-                  Show System Searches
-                </label>
-                <div style={{ position:'relative' }}>
-                  <Search className="h-3.5 w-3.5" style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', color:'#9CA3AF', pointerEvents:'none' }} />
-                  <input value={searchValue} onChange={e => setSearchValue(e.target.value)} placeholder="Search" style={{ ...S.input, paddingLeft:28, width:200, fontSize:13 }} />
-                </div>
-              </div>
-              <DownloadSplitBtn />
+        <section className="wma-card" aria-label="Searches">
+          <div className="wma-toolbar">
+            <div className="wma-toolbar__left">
+              <TableSearch value={searchValue} onChange={v => { setSearchValue(v); pager.onPage(1); }} placeholder="Search member, place or team" />
+              <label className="ls-check" style={{ fontSize: 13 }}>
+                <input type="checkbox" checked={showSystemSearches} onChange={e => setShowSystemSearches(e.target.checked)} />
+                Show system searches
+              </label>
             </div>
-
-            <Table>
-              <TableHeader>
-                <TableRow style={{ borderColor:'#E5E7EB' }}>
-                  {['Date','Member','Team','Search','Type','Capacity','Space Type','Results',''].map((h,i) => (
-                    <TableHead key={i} style={{ fontSize:11, fontWeight:600, color:'#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', fontFamily:'Inter,sans-serif', whiteSpace:'nowrap' }}>{h}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map(r => (
-                  <TableRow key={r.id} className="hover:bg-gray-50 transition-colors" style={{ borderColor:'#F3F4F6' }}>
-                    <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.date}</TableCell>
-                    <TableCell style={{ ...S.cell, fontWeight:500 }}>{r.member}</TableCell>
-                    <TableCell style={{ ...S.cell, color:'#6B7280', maxWidth:140 }}>
-                      <span style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.team}</span>
-                    </TableCell>
-                    <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.search}</TableCell>
-                    <TableCell style={S.cell}>{r.type}</TableCell>
-                    <TableCell style={{ ...S.cell, color:'#9CA3AF' }}>{r.capacity}</TableCell>
-                    <TableCell style={S.cell}>{r.spaceType}</TableCell>
-                    <TableCell style={{ ...S.cell, fontWeight:600 }}>{r.results.toLocaleString()}</TableCell>
-                    <TableCell style={{ ...S.cell, textAlign:'right' }}>
-                      <RowMenu items={[{ label:'View Details', onClick: () => setDetailRow(r) }]} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-
-            <div style={{ marginTop:12, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-              <p style={{ fontSize:13, color:'#9CA3AF', fontFamily:'Inter,sans-serif' }}>Showing 1 to {filtered.length} of {SEARCHES.length} entries</p>
-            </div>
+            <DownloadMenu />
           </div>
-        </div>
+          <div className="wma-scroll">
+            <table className="ls-table wma-table">
+              <thead>
+                <tr>
+                  <th>Date</th><th>Member</th><th>Team</th><th>Search</th><th>Type</th><th>Capacity</th><th>Space type</th>
+                  <th className="is-num">Results</th><th className="is-act"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {slice.map(r => (
+                  <tr key={r.id}>
+                    <td>{r.date}</td>
+                    <td><button type="button" className="wma-linkcell" onClick={() => setDetailRow(r)}>{r.member}</button></td>
+                    <td className="is-trunc-sm is-muted" title={r.team}>{r.team}</td>
+                    <td className="is-trunc" title={r.search}>{r.search}</td>
+                    <td>{r.type}</td>
+                    <td className="is-muted">{r.capacity || '—'}</td>
+                    <td>{r.spaceType}</td>
+                    <td className="is-num is-strong">{r.results.toLocaleString()}</td>
+                    <td className="is-act"><RowMenu label={`Actions for ${r.member}'s search`} items={[{ label: 'View details', onSelect: () => setDetailRow(r) }]} /></td>
+                  </tr>
+                ))}
+                {slice.length === 0 && <tr><td colSpan={9} className="is-empty">No searches match “{searchValue}”.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <Pager {...pager} />
+        </section>
       </div>
 
-      {detailRow && <SearchDetailsModal row={detailRow} onClose={() => setDetailRow(null)} />}
+      <SearchDetailsModal row={detailRow} onClose={() => setDetailRow(null)} />
     </div>
   );
 }

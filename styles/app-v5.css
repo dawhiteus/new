@@ -101,3 +101,25 @@
   background: var(--ls-surface-card); box-shadow: var(--ls-shadow-modal); font-family: var(--ls-font); outline: none;
 }
 .ls-side.is-wide { width: min(720px, 100vw); }
+
+/* ---------- Compact density for portalled layers ----------
+   Modals, menus, side sheets, tooltips and toasts render in a portal on <body>, outside .ls-compact,
+   so they restate the Compact values while an app page is showing. */
+body:has(.ls-app) :is(.ls-dlg, .ls-dd, .ls-side, .ls-tip, .ls-toasts, [data-radix-popper-content-wrapper]) {
+  --ls-control-h: 36px;
+  --ls-control-h-sm: 32px;
+  --ls-control-pad: 0 14px;
+  --ls-row-h: 44px;
+  --ls-card-pad: 20px;
+  --ls-gap: 16px;
+  --ls-type-body: 400 14px/1.5 var(--ls-font);
+  --ls-type-small: 400 13px/1.5 var(--ls-font);
+  --ls-type-meta: 400 12px/1.5 var(--ls-font);
+  --ls-type-label: 600 13px/1.4 var(--ls-font);
+  --ls-type-eyebrow: 600 12px/1.5 var(--ls-font);
+  --ls-type-table: 400 13px/1.45 var(--ls-font);
+  --ls-type-th: 600 12px/1.4 var(--ls-font);
+  --ls-type-h3: 600 16px/1.35 var(--ls-font);
+  --ls-btn-size: 14px;
+  font-family: var(--ls-font);
+}

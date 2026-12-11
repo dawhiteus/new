@@ -1,14 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { PageHeader } from './PageHeader';
 import { ACTIVITY_TEAMS, dateRanges, shiftDeep, shiftText, longDate, monthLabels, reservationsByMonth } from './data/teltechActivity';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Calendar, ChevronDown, ChevronRight, MoreHorizontal, Search, Download } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody } from './ui/dialog';
+import { Calendar, ChevronDown, ChevronRight, Download } from 'lucide-react';
 import {
   ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend,
+  ResponsiveContainer, PieChart, Pie, Cell,
 } from 'recharts';
 import { toast } from './ui/toast';
+import { confirmAction } from './ui/confirm';
+import { T, axisTick, tooltipStyle, StatusBadge, Badge, Pager, FONT } from './wm/ds';
+import { ActivityFilter, RowMenu, DownloadMenu, TableSearch, KV, usePaging } from './WorkplaceSearches';
+import '../styles/wm-activity-v5.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -35,592 +38,411 @@ interface Report {
 const CHART_DATA = reservationsByMonth().map(d => ({ ...d, totalSpend: d.onDemandSpend + d.dedicatedSpend }));
 
 const ON_DEMAND: OnDemandRes[] = shiftDeep([
-  { id:'1', date:'07/31/2026', member:'Jordan Meeker',    team:'Marketing',      location:'Los Angeles, CA',  venue:'BLANKSPACES Venice',           space:'Desk',   cost:'$35',    status:'Future' },
-  { id:'2', date:'07/31/2026', member:'Bo Yuan',          team:'Marketing',      location:'El Segundo, CA',   venue:'CENTRL Office – South Bay',     space:'Office', cost:'$100',   status:'Future' },
-  { id:'3', date:'07/31/2026', member:'Jose Alvarez',     team:'Sales',   location:'San Diego, CA',    venue:'Regus | One Pacific Heights',   space:'Desk',   cost:'$25.88', status:'Future' },
-  { id:'4', date:'07/30/2026', member:'Jose Alvarez',     team:'Sales',   location:'San Diego, CA',    venue:'Regus | One Pacific Heights',   space:'Desk',   cost:'$25.88', status:'Future' },
-  { id:'5', date:'07/29/2026', member:'Jose Alvarez',     team:'Sales',   location:'San Diego, CA',    venue:'Regus | One Pacific Heights',   space:'Desk',   cost:'$25.88', status:'Future' },
-  { id:'6', date:'07/27/2026', member:'Jose Alvarez',     team:'Sales',   location:'San Diego, CA',    venue:'Regus | One Pacific Heights',   space:'Desk',   cost:'$34.50', status:'Future' },
-  { id:'7', date:'07/27/2026', member:'Lorenzo Castillo', team:'Sales',   location:'Boca Raton, FL',   venue:'Venture X | Boca Raton',        space:'Desk',   cost:'$69',    status:'Future' },
-  { id:'8', date:'07/26/2026', member:'Maria Chen',       team:'Finance & Risk',          location:'Chicago, IL',      venue:'WeWork | 1 N Dearborn',         space:'Desk',   cost:'$45',    status:'Future' },
-  { id:'9', date:'07/25/2026', member:'Tyler Brooks',     team:'Tel Tech Enterprise',         location:'New York, NY',     venue:'Industrious | Bryant Park',     space:'Office', cost:'$185',   status:'Future' },
-  { id:'10',date:'07/24/2026', member:'Priya Singh',      team:'Marketing',      location:'Culver City, CA',  venue:'BLANKSPACES | Playa Vista',     space:'Desk',   cost:'$35',    status:'Future' },
+  { id:'1', date:'07/31/2026', member:'Jordan Meeker',    team:'Marketing',           location:'Los Angeles, CA', venue:'Abbot Kinney Studio',     space:'Desk',   cost:'$35',    status:'Future' },
+  { id:'2', date:'07/31/2026', member:'Bo Yuan',          team:'Marketing',           location:'El Segundo, CA',  venue:'South Bay Workrooms',     space:'Office', cost:'$100',   status:'Future' },
+  { id:'3', date:'07/31/2026', member:'Jose Alvarez',     team:'Sales',               location:'San Diego, CA',   venue:'Harbor Point Offices',    space:'Desk',   cost:'$25.88', status:'Future' },
+  { id:'4', date:'07/30/2026', member:'Jose Alvarez',     team:'Sales',               location:'San Diego, CA',   venue:'Harbor Point Offices',    space:'Desk',   cost:'$25.88', status:'Future' },
+  { id:'5', date:'07/29/2026', member:'Jose Alvarez',     team:'Sales',               location:'San Diego, CA',   venue:'Harbor Point Offices',    space:'Desk',   cost:'$25.88', status:'Future' },
+  { id:'6', date:'07/27/2026', member:'Jose Alvarez',     team:'Sales',               location:'San Diego, CA',   venue:'Harbor Point Offices',    space:'Desk',   cost:'$34.50', status:'Future' },
+  { id:'7', date:'07/27/2026', member:'Lorenzo Castillo', team:'Sales',               location:'Boca Raton, FL',  venue:'Mizner Park Commons',     space:'Desk',   cost:'$69',    status:'Future' },
+  { id:'8', date:'07/26/2026', member:'Maria Chen',       team:'Finance & Risk',      location:'Chicago, IL',     venue:'Dearborn Exchange',       space:'Desk',   cost:'$45',    status:'Future' },
+  { id:'9', date:'07/25/2026', member:'Tyler Brooks',     team:'Tel Tech Enterprise', location:'New York, NY',    venue:'Midtown Commons',         space:'Office', cost:'$185',   status:'Future' },
+  { id:'10',date:'07/24/2026', member:'Priya Singh',      team:'Marketing',           location:'Culver City, CA', venue:'Playa Vista Studio',      space:'Desk',   cost:'$35',    status:'Future' },
 ]);
 
 const DEDICATED: DedicatedRes[] = shiftDeep([
-  { id:'1', startDate:'07/17/2026', endDate:'07/31/2026', venue:'Dayhouse Coworking Schaumburg', workspace:'Dedicated Desk | Schaumburg',  booker:'Andrez Aguayo',    totalCost:'$260',  setupFee:'$35', deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
-  { id:'2', startDate:'07/01/2026', endDate:'07/31/2026', venue:"It's Just a Feeling",           workspace:'Coworking Membership',         booker:'Timothy Saputo',   totalCost:'$325',  setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
-  { id:'3', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Kiln – Salt Lake City',         workspace:'Resident Desk',               booker:'Stanley Yeo',      totalCost:'$535',  setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
-  { id:'4', startDate:'07/01/2026', endDate:'07/31/2026', venue:"It's Just a Feeling",           workspace:'Coworking Membership',         booker:'Lauren Vigliotta', totalCost:'$325',  setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
-  { id:'5', startDate:'07/01/2026', endDate:'07/31/2026', venue:"It's Just a Feeling",           workspace:'Coworking Membership',         booker:"Laura O'Quin",     totalCost:'$325',  setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
-  { id:'6', startDate:'07/01/2026', endDate:'07/31/2026', venue:'CENTRL Office – Pearl District', workspace:'Small Office (2–4 people)',   booker:'Julia Herrington', totalCost:'$800',  setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
-  { id:'7', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Grays Crossing Golf Course',    workspace:'Coworking Desk',               booker:'Marcus Webb',      totalCost:'$475',  setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace Account', status:'Active' },
+  { id:'1', startDate:'07/17/2026', endDate:'07/31/2026', venue:'Woodfield Coworking',      workspace:'Dedicated desk, Schaumburg', booker:'Andrez Aguayo',    totalCost:'$260', setupFee:'$35', deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
+  { id:'2', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Common Thread Studio',     workspace:'Coworking membership',       booker:'Timothy Saputo',   totalCost:'$325', setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
+  { id:'3', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Wasatch Works',            workspace:'Resident desk',              booker:'Stanley Yeo',      totalCost:'$535', setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
+  { id:'4', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Common Thread Studio',     workspace:'Coworking membership',       booker:'Lauren Vigliotta', totalCost:'$325', setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
+  { id:'5', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Common Thread Studio',     workspace:'Coworking membership',       booker:"Laura O'Quin",     totalCost:'$325', setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
+  { id:'6', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Pearl District Workrooms', workspace:'Small office (2 to 4 people)', booker:'Julia Herrington', totalCost:'$800', setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
+  { id:'7', startDate:'07/01/2026', endDate:'07/31/2026', venue:'Fairway Workclub',         workspace:'Coworking desk',             booker:'Marcus Webb',      totalCost:'$475', setupFee:'$0',  deposit:'$0', incidentals:'$0', paymentMethod:'Marketplace account', status:'Active' },
 ]);
 
 const REPORTS: Report[] = shiftDeep([
-  { id:'1', created:'07/09/2026', parameters:'Hourly, StartDate: 6/1/2026, EndDate: 6/30/2026, CSV',      status:'Completed (100%)' },
-  { id:'2', created:'07/06/2026', parameters:'Hourly, StartDate: 6/1/2026, EndDate: 6/30/2026, CSV',      status:'Completed (100%)' },
-  { id:'3', created:'07/02/2026', parameters:'Monthly, StartDate: 4/1/2023, EndDate: 6/30/2026, XLSX',    status:'Completed (100%)' },
-  { id:'4', created:'07/02/2026', parameters:'Hourly, StartDate: 4/1/2023, EndDate: 6/30/2026, XLSX',     status:'Completed (100%)' },
-  { id:'5', created:'06/30/2026', parameters:'Monthly, StartDate: 4/1/2026, EndDate: 6/30/2026, CSV',     status:'Completed (100%)' },
-  { id:'6', created:'06/15/2026', parameters:'Hourly, StartDate: 5/1/2026, EndDate: 5/31/2026, CSV',      status:'Completed (100%)' },
+  { id:'1', created:'07/09/2026', parameters:'Hourly, StartDate: 6/1/2026, EndDate: 6/30/2026, CSV',   status:'Completed (100%)' },
+  { id:'2', created:'07/06/2026', parameters:'Hourly, StartDate: 6/1/2026, EndDate: 6/30/2026, CSV',   status:'Completed (100%)' },
+  { id:'3', created:'07/02/2026', parameters:'Monthly, StartDate: 4/1/2023, EndDate: 6/30/2026, XLSX', status:'Completed (100%)' },
+  { id:'4', created:'07/02/2026', parameters:'Hourly, StartDate: 4/1/2023, EndDate: 6/30/2026, XLSX',  status:'Completed (100%)' },
+  { id:'5', created:'06/30/2026', parameters:'Monthly, StartDate: 4/1/2026, EndDate: 6/30/2026, CSV',  status:'Completed (100%)' },
+  { id:'6', created:'06/15/2026', parameters:'Hourly, StartDate: 5/1/2026, EndDate: 5/31/2026, CSV',   status:'Completed (100%)' },
 ]);
 
 const TEAMS = ACTIVITY_TEAMS;
 const DATE_RANGES = dateRanges();
 
-// ─── Shared styles ────────────────────────────────────────────────────────────
+const initials = (name: string) => name.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
+const statusOf = (s: string) => <StatusBadge label={s} />;
 
-const S = {
-  input: { fontSize: 14, fontFamily: 'Inter, sans-serif', borderRadius: 8, border: '1px solid #D1D5DB', padding: '9px 12px', width: '100%', outline: 'none', color: '#374151', backgroundColor: '#fff' } as React.CSSProperties,
-  select: { fontSize: 14, fontFamily: 'Inter, sans-serif', borderRadius: 8, border: '1px solid #D1D5DB', padding: '9px 12px', width: '100%', outline: 'none', color: '#374151', backgroundColor: '#fff', cursor: 'pointer' } as React.CSSProperties,
-  label: { fontSize: 13, fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif', display: 'block', marginBottom: 6 } as React.CSSProperties,
-  cell: { paddingTop: 13, paddingBottom: 13, fontSize: 14, fontFamily: 'Inter, sans-serif', color: '#374151' } as React.CSSProperties,
-  btnPrimary: { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8, border: 'none', backgroundColor: '#005B94', color: '#fff', fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer' } as React.CSSProperties,
-  btnOutline: { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8, border: '1px solid #D1D5DB', backgroundColor: '#fff', color: '#374151', fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer' } as React.CSSProperties,
+// Restrained series colours: Ocean blues only, spend as lines over reservation bars.
+const SERIES = {
+  onDemandRes: T.ls500, dedicatedRes: T.ls200,
+  totalSpend: T.ls900, onDemandSpend: T.ls400, dedicatedSpend: T.ls300,
 };
-
-function pill(status: string) {
-  const map: Record<string, { bg: string; bd: string; color: string }> = {
-    Future:    { bg: '#e6f1f8', bd: '#cce3f1', color: '#004d7d' },
-    Active:    { bg: '#f5f3ff', bd: '#ddd6fe', color: '#6d28d9' },
-    Completed: { bg: '#f0fdf4', bd: '#bbf7d0', color: '#15803d' },
-    Cancelled: { bg: '#f8fafc', bd: '#e2e8f0', color: '#475569' },
-  };
-  const s = map[status] ?? { bg: '#f8fafc', bd: '#e2e8f0', color: '#475569' };
-  return (
-    <span style={{ display:'inline-block', padding:'1px 8px', borderRadius:9999, fontSize:11, fontWeight:600, fontFamily:'Inter,sans-serif', backgroundColor:s.bg, border:`1px solid ${s.bd}`, color:s.color }}>
-      {status}
-    </span>
-  );
-}
-
-// ─── RowMenu ─────────────────────────────────────────────────────────────────
-
-function RowMenu({ items }: { items: { label: string; danger?: boolean; onClick: () => void }[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  return (
-    <div ref={ref} style={{ position:'relative', display:'inline-block' }}>
-      <button onClick={() => setOpen(o => !o)} style={{ padding:'4px 6px', borderRadius:6, border:'none', backgroundColor:'transparent', cursor:'pointer', color:'#9CA3AF' }} className="hover:bg-gray-100">
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div style={{ position:'absolute', right:0, top:'100%', zIndex:50, backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, boxShadow:'0 4px 12px rgba(0,0,0,0.10)', minWidth:140, overflow:'hidden' }}>
-          {items.map(item => (
-            <button key={item.label} onClick={() => { setOpen(false); item.onClick(); }} style={{ display:'block', width:'100%', textAlign:'left', padding:'9px 14px', fontSize:13, fontFamily:'Inter,sans-serif', color:item.danger?'#EF4444':'#374151', background:'none', border:'none', cursor:'pointer' }} className={item.danger?'hover:bg-red-50':'hover:bg-gray-50'}>
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── HeaderDropdown ───────────────────────────────────────────────────────────
-
-function HeaderDropdown({ value, options, onChange, icon }: { value: string; options: string[]; onChange: (v: string) => void; icon?: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  return (
-    <div ref={ref} style={{ position:'relative' }}>
-      <button onClick={() => setOpen(o => !o)} style={{ display:'inline-flex', alignItems:'center', gap:6, height:36, padding:'0 14px', borderRadius:12, border:'1px solid #d1d5db', backgroundColor:'#fff', color:'#374151', fontSize:13, fontFamily:'Inter,sans-serif', fontWeight:600, cursor:'pointer' }}>
-        {icon}{value}<ChevronDown className="h-3.5 w-3.5" style={{ color:'#6b7280' }} />
-      </button>
-      {open && (
-        <div style={{ position:'absolute', right:0, top:'calc(100% + 6px)', zIndex:100, backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, boxShadow:'0 8px 24px rgba(0,0,0,0.12)', minWidth:200, overflow:'hidden' }}>
-          {options.map(o => (
-            <button key={o} onClick={() => { onChange(o); setOpen(false); }} style={{ display:'block', width:'100%', textAlign:'left', padding:'10px 14px', fontSize:13, fontFamily:'Inter,sans-serif', color: o===value?'#005B94':'#374151', fontWeight: o===value?600:400, background:'none', border:'none', cursor:'pointer' }} className="hover:bg-gray-50">
-              {o}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── DownloadSplitButton ──────────────────────────────────────────────────────
-
-function DownloadSplitBtn() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  return (
-    <div ref={ref} style={{ position:'relative', display:'inline-flex', borderRadius:8, overflow:'hidden', border:'1px solid #D1D5DB' }}>
-      <button onClick={() => toast.success('Downloading CSV…')} style={{ padding:'7px 14px', fontSize:13, fontFamily:'Inter,sans-serif', border:'none', background:'#fff', color:'#374151', cursor:'pointer', fontWeight:500 }}>
-        Download CSV
-      </button>
-      <button onClick={() => setOpen(o => !o)} style={{ padding:'7px 10px', fontSize:13, border:'none', borderLeft:'1px solid #D1D5DB', background:'#fff', color:'#374151', cursor:'pointer' }}>
-        <ChevronDown className="h-3.5 w-3.5" />
-      </button>
-      {open && (
-        <div style={{ position:'absolute', right:0, top:'calc(100% + 4px)', zIndex:50, backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, boxShadow:'0 4px 12px rgba(0,0,0,0.10)', minWidth:100, overflow:'hidden' }}>
-          {['CSV','Excel'].map(fmt => (
-            <button key={fmt} onClick={() => { toast.success(`Downloading ${fmt}…`); setOpen(false); }} style={{ display:'block', width:'100%', textAlign:'left', padding:'9px 14px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', background:'none', border:'none', cursor:'pointer' }} className="hover:bg-gray-50">
-              {fmt}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Toggle ──────────────────────────────────────────────────────────────────
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-      style={{ width:44, height:24, borderRadius:12, flexShrink:0, backgroundColor:checked?'#005B94':'#D1D5DB', border:'none', cursor:'pointer', position:'relative', transition:'background-color 0.15s', display:'inline-flex', alignItems:'center' }}>
-      <span style={{ position:'absolute', top:2, left:checked?22:2, width:20, height:20, borderRadius:10, backgroundColor:'#fff', transition:'left 0.15s', boxShadow:'0 1px 3px rgba(0,0,0,0.2)' }} />
-    </button>
-  );
-}
+const CHART_LEGEND = [
+  { label: 'On-demand reservations', color: SERIES.onDemandRes, line: false },
+  { label: 'Dedicated reservations', color: SERIES.dedicatedRes, line: false },
+  { label: 'Total spend', color: SERIES.totalSpend, line: true },
+  { label: 'On-demand spend', color: SERIES.onDemandSpend, line: true },
+  { label: 'Dedicated spend', color: SERIES.dedicatedSpend, line: true },
+];
 
 // ─── Chart tooltip ────────────────────────────────────────────────────────────
 
 function ResChartTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
-  const fmt = (v: number) => v >= 1000 ? `$${(v/1000).toFixed(0)}k` : `$${v}`;
+  const fmt = (v: number) => v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`;
   return (
-    <div style={{ backgroundColor:'#fff', border:'1px solid #E5E7EB', borderRadius:8, padding:'10px 14px', boxShadow:'0 4px 12px rgba(0,0,0,0.1)', fontSize:12, fontFamily:'Inter,sans-serif' }}>
-      <p style={{ fontWeight:700, marginBottom:6, color:'#374151' }}>{label}</p>
+    <div style={{ ...tooltipStyle, background: '#fff', padding: '10px 14px', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
+      <p style={{ fontWeight: 600, margin: '0 0 6px', color: T.heading }}>{label}</p>
       {payload.map((p: any) => (
-        <div key={p.dataKey} style={{ display:'flex', alignItems:'center', gap:6, marginBottom:2 }}>
-          <span style={{ width:8, height:8, borderRadius:4, backgroundColor:p.color, display:'inline-block' }} />
-          <span style={{ color:'#6B7280' }}>{p.name}: </span>
-          <span style={{ fontWeight:600, color:'#374151' }}>
-            {p.dataKey.includes('Spend') ? fmt(p.value) : p.value.toLocaleString()}
-          </span>
+        <div key={p.dataKey} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+          <span style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: p.color, display: 'inline-block' }} />
+          <span style={{ color: T.muted }}>{p.name}:</span>
+          <span style={{ fontWeight: 600, color: T.heading }}>{p.dataKey.includes('Spend') ? fmt(p.value) : p.value.toLocaleString()}</span>
         </div>
       ))}
     </div>
   );
 }
 
-// ─── Member Profile Modal ─────────────────────────────────────────────────────
+// ─── Small gauge ──────────────────────────────────────────────────────────────
 
-function MemberProfileModal({ name, onClose }: { name: string; onClose: () => void }) {
-  const [tab, setTab] = useState<MemberTab>('profile');
-  const [access, setAccess] = useState<AccessMode>('Limited');
-  const [proOnly, setProOnly] = useState(true);
-  const [payEnabled, setPayEnabled] = useState(true);
-  const [hourlyExpanded, setHourlyExpanded] = useState(true);
-  const [dedicatedExpanded, setDedicatedExpanded] = useState(true);
-  const [enhancedExpanded, setEnhancedExpanded] = useState(false);
-
-  const tabs: { id: MemberTab; label: string }[] = [
-    { id:'profile', label:'Profile' },
-    { id:'permissions', label:'Permissions' },
-    { id:'activity', label:'Activity' },
-    { id:'insights', label:'Insights' },
-  ];
-
-  const infoRows = [
-    ['Name', 'Jordan Meeker'], ['Title', ''], ['Email', 'jordan.meeker@teltech.com'],
-    ['Phone', '+1 301-529-3269'], ['Location', ''], ['Account ID', ''], ['Cost Center', ''], ['Notes', ''],
-  ];
-
-  const events = [
-    { date:'07/17/2025', text: <span>You favorited <a href="#" style={{color:'#005B94'}}>hot desk</a> and are now following <a href="#" style={{color:'#005B94'}}>moss</a></span> },
-    { date:'07/17/2025', text: <span>You favorited <a href="#" style={{color:'#005B94'}}>WorkCafé</a> and are now following <a href="#" style={{color:'#005B94'}}>BLANKSPACES Venice</a></span> },
-    { date:'07/17/2025', text: 'Active' },
-    { date:'07/17/2025', text: 'Accepted' },
-    { date:'07/14/2025', text: 'Proposed' },
-    { date:'07/14/2025', text: 'Created' },
-  ];
-
-  const currentRes = [
-    { date:'07/17/2026', time:'9:00 AM', status:'Future', space:'Desk for 1', venue:'BLANKSPACES Ve…', cost:'$35' },
-    { date:'07/24/2026', time:'9:00 AM', status:'Future', space:'Desk for 1', venue:'BLANKSPACES Ve…', cost:'$35' },
-    { date:'07/31/2026', time:'9:00 AM', status:'Future', space:'Desk for 1', venue:'BLANKSPACES Ve…', cost:'$35' },
-  ];
-  const pastRes = [
-    { date:'07/18/2025', time:'9:00 AM', status:'Completed', space:'Desk for 1', venue:'BLANKSPACES Ve…', cost:'$35' },
-  ];
-
+function Gauge({ pct, half = false, size = 120, children }: { pct: number; half?: boolean; size?: number; children: React.ReactNode }) {
+  const h = half ? Math.round(size * 0.55) : size;
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', backgroundColor:'rgba(0,0,0,0.45)' }} onClick={onClose}>
-      <div style={{ width:840, maxHeight:'90vh', borderRadius:12, overflow:'hidden', display:'flex', flexDirection:'column', backgroundColor:'#fff' }} onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding:'20px 24px', display:'flex', alignItems:'flex-start', justifyContent:'space-between', flexShrink:0 }}>
-          <div style={{ display:'flex', gap:16, alignItems:'center' }}>
-            <div style={{ width:52, height:52, borderRadius:8, backgroundColor:'#e6f1f8', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, color:'#004d7d', fontFamily:'Inter,sans-serif' }}>No Image</div>
-            <div>
-              <h2 style={{ fontSize:20, fontWeight:700, color: '#1f2937', fontFamily:'Inter,sans-serif', margin:0 }}>{name}</h2>
-              <span style={{ display:'inline-block', marginTop:4, padding:'3px 12px', borderRadius:20, backgroundColor:'#06B6D4', color:'#fff', fontSize:12, fontWeight:600, fontFamily:'Inter,sans-serif' }}>
-                Marketing
-              </span>
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background:'none', border:'none', color: '#6b7280', cursor:'pointer', fontSize:20, lineHeight:1 }}>✕</button>
-        </div>
-
-        {/* Tab bar */}
-        <div style={{ display:'flex', gap:2, padding:'0 24px', borderBottom:'1px solid #E5E7EB', flexShrink:0, backgroundColor:'#fff' }}>
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{ padding:'12px 14px 10px', fontSize:14, fontFamily:'Inter,sans-serif', fontWeight:tab===t.id?600:400, color:tab===t.id?'#005B94':'#6B7280', background:'none', border:'none', cursor:'pointer', borderBottom:tab===t.id?'2px solid #005B94':'2px solid transparent', marginBottom:-1 }}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Body */}
-        <div style={{ flex:1, overflowY:'auto', padding:24 }}>
-
-          {/* ── Profile ── */}
-          {tab === 'profile' && (
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }}>
-              {/* Status card */}
-              <div className="ls-subcard p-5">
-                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start' }}>
-                  <span style={{ display:'inline-block', padding:'3px 12px', borderRadius:20, backgroundColor:'#DCFCE7', color:'#16A34A', fontSize:12, fontWeight:700, fontFamily:'Inter,sans-serif' }}>Active</span>
-                  <button style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF' }}><MoreHorizontal className="h-4 w-4" /></button>
-                </div>
-                <ul style={{ listStyle:'disc', paddingLeft:18, marginTop:12, fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151', lineHeight:2 }}>
-                  <li>Created {shiftText('July 14, 2025')}</li>
-                  <li>Joined {shiftText('July 17, 2025')}</li>
-                  <li>Last Active 2 days ago</li>
-                </ul>
-              </div>
-
-              {/* Budget card */}
-              <div className="ls-subcard p-5">
-                <p style={{ fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', marginBottom:2 }}>Spend this month</p>
-                <p style={{ fontSize:13, color:'#6B7280', fontFamily:'Inter,sans-serif', marginBottom:12 }}>13% of budget</p>
-                <a href="#" style={{ fontSize:13, color:'#005B94', fontFamily:'Inter,sans-serif', display:'block', marginBottom:8 }}>Manage</a>
-                <div style={{ display:'flex', justifyContent:'center' }}>
-                  <div style={{ position:'relative', width:150, height:82 }}>
-                    <PieChart width={150} height={82}>
-                      <Pie data={[{v:13},{v:87}]} cx={75} cy={75} startAngle={180} endAngle={0} innerRadius={52} outerRadius={68} dataKey="v" strokeWidth={0} isAnimationActive={false}>
-                        <Cell fill="#22C55E" /><Cell fill="#E5E7EB" />
-                      </Pie>
-                    </PieChart>
-                    <div style={{ position:'absolute', left:0, right:0, bottom:0, textAlign:'center' }}>
-                      <div style={{ fontSize:22, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif', lineHeight:1 }}>$105</div>
-                      <div style={{ fontSize:11, color:'#6B7280', fontFamily:'Inter,sans-serif', marginTop:2 }}>of $800</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Info card */}
-              <div className="ls-subcard p-5" style={{ gridColumn:'1/-1' }}>
-                <div style={{ display:'flex', justifyContent:'flex-end', marginBottom:8 }}>
-                  <button style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF' }}><MoreHorizontal className="h-4 w-4" /></button>
-                </div>
-                <table style={{ width:'100%', borderCollapse:'collapse' }}>
-                  <tbody>
-                    {infoRows.map(([label, value]) => (
-                      <tr key={label} style={{ borderBottom:'1px solid #F3F4F6' }}>
-                        <td style={{ padding:'10px 0', fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', width:140 }}>{label}</td>
-                        <td style={{ padding:'10px 0', fontSize:14, color:'#374151', fontFamily:'Inter,sans-serif' }}>{value}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── Permissions ── */}
-          {tab === 'permissions' && (
-            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-              {/* Team */}
-              <div className="ls-subcard p-4" style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                <span style={{ fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>Marketing</span>
-                <button style={{ fontSize:13, color:'#005B94', fontFamily:'Inter,sans-serif', background:'none', border:'none', cursor:'pointer', fontWeight:600 }}>Edit</button>
-              </div>
-
-              {/* Access */}
-              <div className="ls-subcard p-5">
-                <p style={{ fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', marginBottom:12 }}>Access to Marketplace</p>
-                <div style={{ display:'inline-flex', borderRadius:8, overflow:'hidden', border:'1px solid #D1D5DB', marginBottom:16 }}>
-                  {(['Open','Limited','None'] as AccessMode[]).map((m,i) => (
-                    <button key={m} onClick={() => setAccess(m)} style={{ padding:'8px 20px', fontSize:14, fontFamily:'Inter,sans-serif', fontWeight:500, border:'none', cursor:'pointer', display:'flex', alignItems:'center', gap:6, backgroundColor:access===m?'#005B94':'#fff', color:access===m?'#fff':'#374151', borderRight:i<2?'1px solid #D1D5DB':'none' }}>
-                      {m}
-                    </button>
-                  ))}
-                </div>
-                {access==='Limited' && (
-                  <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-                    <p style={{ fontSize:13, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif' }}>Search options</p>
-                    <div style={{ display:'grid', gridTemplateColumns:'160px 1fr', gap:10, alignItems:'center' }}>
-                      <span style={{ fontSize:14, fontWeight:500, fontFamily:'Inter,sans-serif', color:'#374151' }}>Booking Type</span>
-                      <div style={{ padding:'9px 12px', borderRadius:8, border:'1px solid #D1D5DB', backgroundColor:'#F9FAFB', fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>Hourly</div>
-                    </div>
-                    <div style={{ display:'grid', gridTemplateColumns:'160px 1fr', gap:10, alignItems:'center' }}>
-                      <span style={{ fontSize:14, fontWeight:500, fontFamily:'Inter,sans-serif', color:'#374151' }}>Space Type</span>
-                      <div style={{ padding:'9px 12px', borderRadius:8, border:'1px solid #D1D5DB', backgroundColor:'#F9FAFB', fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>Meeting Space, Office, Desk</div>
-                    </div>
-                    <div style={{ display:'grid', gridTemplateColumns:'160px 1fr', gap:10, alignItems:'center' }}>
-                      <span style={{ fontSize:14, fontWeight:500, fontFamily:'Inter,sans-serif', color:'#374151' }}>LiquidSpace PRO</span>
-                      <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                        <Toggle checked={proOnly} onChange={setProOnly} />
-                        <span style={{ fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>Only LiquidSpace <strong>PRO</strong> workspaces are discoverable</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Budget */}
-              <div className="ls-subcard p-5">
-                <p style={{ fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', marginBottom:14 }}>Configure Budget</p>
-                {[
-                  { label:'Hourly/Daily Budget Limits', expanded:hourlyExpanded, toggle:setHourlyExpanded, rows:[['Member Limit (per day)','150'],['Member Limit (per month)','800']] },
-                  { label:'Dedicated Budget Limits', expanded:dedicatedExpanded, toggle:setDedicatedExpanded, rows:[['Member Limit (per month)','800']] },
-                  { label:'Enhanced Budget Limits', expanded:enhancedExpanded, toggle:setEnhancedExpanded, rows:[] },
-                ].map(sec => (
-                  <div key={sec.label} style={{ marginBottom:12 }}>
-                    <button onClick={() => sec.toggle(!sec.expanded)} style={{ display:'flex', alignItems:'center', gap:6, background:'none', border:'none', cursor:'pointer', fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151', fontWeight:500, marginBottom:8 }}>
-                      {sec.expanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}{sec.label}
-                    </button>
-                    {sec.expanded && sec.rows.map(([label, val]) => (
-                      <div key={label} style={{ display:'grid', gridTemplateColumns:'1fr auto', gap:12, alignItems:'center', marginBottom:10 }}>
-                        <span style={{ fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>{label}</span>
-                        <div style={{ display:'flex', alignItems:'center', border:'1px solid #D1D5DB', borderRadius:8, overflow:'hidden' }}>
-                          <span style={{ padding:'8px 10px', backgroundColor:'#F9FAFB', borderRight:'1px solid #D1D5DB', fontSize:14, color:'#6B7280' }}>$</span>
-                          <input defaultValue={val} style={{ width:100, padding:'8px 10px', fontSize:14, fontFamily:'Inter,sans-serif', border:'none', outline:'none', color:'#374151' }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-                <div style={{ display:'grid', gridTemplateColumns:'1fr auto', gap:12, alignItems:'center', marginTop:8, marginBottom:16 }}>
-                  <span style={{ fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>Allow member to exceed budget limits</span>
-                  <select defaultValue="inherit" style={{ padding:'8px 12px', borderRadius:8, border:'1px solid #D1D5DB', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', cursor:'pointer', backgroundColor:'#fff', outline:'none' }}>
-                    <option value="inherit">Inherit from team config (Disallow)</option>
-                    <option value="allow">Allow</option>
-                    <option value="disallow">Disallow</option>
-                  </select>
-                </div>
-                <button onClick={() => toast.success('Budget settings saved.')} style={{ ...S.btnPrimary, padding:'9px 22px', fontSize:14 }}>Save</button>
-              </div>
-
-              {/* Payment */}
-              <div className="ls-subcard p-5">
-                <p style={{ fontSize:13, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', marginBottom:12 }}>Enable Payment Type</p>
-                <Toggle checked={payEnabled} onChange={setPayEnabled} />
-                <br /><button style={{ fontSize:13, color:'#005B94', fontFamily:'Inter,sans-serif', background:'none', border:'none', cursor:'pointer', marginTop:10 }}>Add Payment Method</button>
-              </div>
-            </div>
-          )}
-
-          {/* ── Activity ── */}
-          {tab === 'activity' && (
-            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-              {[
-                { title:'Current Reservations', rows:currentRes },
-                { title:'Past Reservations', rows:pastRes },
-              ].map(section => (
-                <div key={section.title} className="ls-subcard p-5">
-                  <p style={{ fontSize:15, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif', marginBottom:14 }}>{section.title}</p>
-                  {section.rows.map((r, i) => (
-                    <div key={i} style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 0', borderBottom:'1px solid #F3F4F6', fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>
-                      <span style={{ minWidth:80 }}>{r.date}</span>
-                      <span style={{ minWidth:60, color:'#9CA3AF' }}>{r.time}</span>
-                      {pill(r.status)}
-                      <span style={{ minWidth:70 }}>{r.space}</span>
-                      <span style={{ flex:1, color:'#6B7280' }}>{r.venue}</span>
-                      <span style={{ fontWeight:600 }}>{r.cost}</span>
-                      <RowMenu items={[
-                        { label:'View Details', onClick: () => toast.info('Opening reservation details…') },
-                        { label:'View Receipt', onClick: () => toast.info('Opening receipt…') },
-                      ]} />
-                    </div>
-                  ))}
-                  <button style={{ fontSize:13, color:'#005B94', fontFamily:'Inter,sans-serif', background:'none', border:'none', cursor:'pointer', marginTop:12 }}>See More</button>
-                </div>
-              ))}
-
-              {/* Events timeline */}
-              <div className="ls-subcard p-5">
-                <p style={{ fontSize:15, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif', marginBottom:14 }}>Events</p>
-                {events.map((ev, i) => (
-                  <div key={i} style={{ display:'flex', gap:12, alignItems:'flex-start', marginBottom:12 }}>
-                    <span style={{ fontSize:12, color:'#9CA3AF', fontFamily:'Inter,sans-serif', minWidth:72, paddingTop:2 }}>{ev.date}</span>
-                    <span style={{ width:8, height:8, borderRadius:4, backgroundColor:'#005B94', flexShrink:0, marginTop:5 }} />
-                    <span style={{ fontSize:14, fontFamily:'Inter,sans-serif', color:'#374151' }}>{ev.text}</span>
-                  </div>
-                ))}
-                <button style={{ fontSize:13, color:'#005B94', fontFamily:'Inter,sans-serif', background:'none', border:'none', cursor:'pointer', marginTop:4 }}>See More</button>
-              </div>
-            </div>
-          )}
-
-          {/* ── Insights ── */}
-          {tab === 'insights' && (
-            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:16 }}>
-                {/* Reservations */}
-                <div className="ls-subcard p-5" style={{ textAlign:'center' }}>
-                  <p style={{ fontSize:13, color:'#6B7280', fontFamily:'Inter,sans-serif', marginBottom:8 }}>Reservations</p>
-                  <div style={{ fontSize:14, color:'#005B94', margin:'8px 0' }}>📅</div>
-                  <div style={{ fontSize:36, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif' }}>4</div>
-                  <p style={{ fontSize:12, color:'#6B7280', fontFamily:'Inter,sans-serif', marginTop:4 }}>4 active reservations, 5 total</p>
-                </div>
-                {/* Reviews */}
-                <div className="ls-subcard p-5" style={{ textAlign:'center', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  <p style={{ fontSize:14, color:'#9CA3AF', fontFamily:'Inter,sans-serif' }}>No Reviews</p>
-                </div>
-                {/* Total Spend */}
-                <div className="ls-subcard p-5" style={{ textAlign:'center' }}>
-                  <p style={{ fontSize:13, color:'#6B7280', fontFamily:'Inter,sans-serif', marginBottom:4 }}>Total Spend</p>
-                  <div style={{ display:'flex', justifyContent:'center', alignItems:'center', position:'relative' }}>
-                    <PieChart width={120} height={120}>
-                      <Pie data={[{v:13},{v:87}]} cx={60} cy={60} startAngle={90} endAngle={-270} innerRadius={38} outerRadius={52} dataKey="v" strokeWidth={0}>
-                        <Cell fill="#22C55E"/><Cell fill="#E5E7EB"/>
-                      </Pie>
-                    </PieChart>
-                    <div style={{ position:'absolute', textAlign:'center' }}>
-                      <div style={{ fontSize:11, color:'#6B7280', fontFamily:'Inter,sans-serif' }}>{monthLabels(1, -1)[0].split(' ')[0]}</div>
-                      <div style={{ fontSize:18, fontWeight:700, color:'#1f2937', fontFamily:'Inter,sans-serif' }}>$105</div>
-                      <div style={{ fontSize:11, color:'#6B7280', fontFamily:'Inter,sans-serif' }}>13%</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Map */}
-              <div className="ls-subcard p-5">
-                <p style={{ fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', marginBottom:12 }}>Reservations in previous 12 months</p>
-                <div style={{ borderRadius:8, overflow:'hidden', height:220 }}>
-                  <iframe
-                    title="member-activity-map"
-                    src="https://www.openstreetmap.org/export/embed.html?bbox=-118.6500%2C33.9000%2C-118.2000%2C34.1500&layer=mapnik&marker=33.9850%2C-118.4695"
-                    style={{ width:'100%', height:'100%', border:'none' }}
-                  />
-                </div>
-                <button style={{ fontSize:13, color:'#005B94', fontFamily:'Inter,sans-serif', background:'none', border:'none', cursor:'pointer', marginTop:10 }}>See More</button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="wma-gauge" style={{ width: size, height: h }}>
+      <PieChart width={size} height={h}>
+        <Pie
+          data={[{ v: pct }, { v: 100 - pct }]} cx={size / 2} cy={half ? h - 4 : size / 2}
+          startAngle={half ? 180 : 90} endAngle={half ? 0 : -270}
+          innerRadius={size * (half ? 0.35 : 0.32)} outerRadius={size * (half ? 0.45 : 0.43)}
+          dataKey="v" strokeWidth={0} isAnimationActive={false}
+        >
+          <Cell fill={T.ls500} /><Cell fill={T.hairline} />
+        </Pie>
+      </PieChart>
+      <div className="wma-gauge__mid" style={half ? { bottom: 0 } : { top: '50%', transform: 'translateY(-50%)' }}>{children}</div>
     </div>
   );
 }
 
-// ─── Reservation View Details Modal ──────────────────────────────────────────
+// ─── Member profile modal ─────────────────────────────────────────────────────
 
-function ReservationDetailsModal({ res, onClose }: { res: OnDemandRes; onClose: () => void }) {
+function MemberProfileModal({ name, onClose }: { name: string | null; onClose: () => void }) {
+  const [tab, setTab] = useState<MemberTab>('profile');
+  const [access, setAccess] = useState<AccessMode>('Limited');
+  const [proOnly, setProOnly] = useState(true);
+  const [payEnabled, setPayEnabled] = useState(true);
+  const [open, setOpen] = useState({ hourly: true, dedicated: true, enhanced: false });
+
+  const tabs: { id: MemberTab; label: string }[] = [
+    { id: 'profile', label: 'Profile' },
+    { id: 'permissions', label: 'Permissions' },
+    { id: 'activity', label: 'Activity' },
+    { id: 'insights', label: 'Insights' },
+  ];
+
+  const events: { date: string; text: React.ReactNode }[] = [
+    { date: 'Jul 17', text: <>Favourited <a href="#" onClick={e => e.preventDefault()}>hot desk</a> and now following <a href="#" onClick={e => e.preventDefault()}>Fern House</a></> },
+    { date: 'Jul 17', text: <>Favourited <a href="#" onClick={e => e.preventDefault()}>WorkCafé</a> and now following <a href="#" onClick={e => e.preventDefault()}>Abbot Kinney Studio</a></> },
+    { date: 'Jul 17', text: 'Active' },
+    { date: 'Jul 17', text: 'Accepted' },
+    { date: 'Jul 14', text: 'Proposed' },
+    { date: 'Jul 14', text: 'Created' },
+  ];
+
+  const currentRes = [
+    { date: '07/17/2026', time: '9:00 AM', status: 'Future', space: 'Desk for 1', venue: 'Abbot Kinney Studio', cost: '$35' },
+    { date: '07/24/2026', time: '9:00 AM', status: 'Future', space: 'Desk for 1', venue: 'Abbot Kinney Studio', cost: '$35' },
+    { date: '07/31/2026', time: '9:00 AM', status: 'Future', space: 'Desk for 1', venue: 'Abbot Kinney Studio', cost: '$35' },
+  ];
+  const pastRes = [
+    { date: '07/18/2025', time: '9:00 AM', status: 'Completed', space: 'Desk for 1', venue: 'Abbot Kinney Studio', cost: '$35' },
+  ];
+  const soon = () => toast.info('Opens in product.');
+
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', backgroundColor:'rgba(0,0,0,0.45)' }} onClick={onClose}>
-      <div style={{ width:860, maxHeight:'92vh', borderRadius:12, overflow:'hidden', display:'flex', flexDirection:'column', backgroundColor:'#fff' }} onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding:'16px 24px', display:'flex', alignItems:'flex-start', justifyContent:'space-between' }}>
-          <div>
-            <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-              <div style={{ width:44, height:44, borderRadius:6, backgroundColor:'#e6f1f8', display:'flex', alignItems:'center', justifyContent:'center', fontSize:10, color:'#004d7d', fontFamily:'Inter,sans-serif' }}>No Image</div>
-              <div>
-                <h2 style={{ fontSize:18, fontWeight:700, color: '#1f2937', fontFamily:'Inter,sans-serif', margin:0 }}>{res.member}</h2>
-                <p style={{ fontSize:13, color: '#6b7280', fontFamily:'Inter,sans-serif', margin:'2px 0 0' }}>{res.venue}</p>
+    <Dialog open={!!name} onOpenChange={o => { if (!o) { onClose(); setTab('profile'); } }}>
+      <DialogContent size="lg" className="p-0 wma-dlg">
+        {name && (
+          <>
+            <DialogHeader>
+              <div className="wma-rec">
+                <div className="wma-avatar" aria-hidden="true">{initials(name)}</div>
+                <div style={{ minWidth: 0 }}>
+                  <DialogTitle>{name}</DialogTitle>
+                  <DialogDescription asChild>
+                    <div className="wma-rec__meta"><Badge tone="slate">Marketing</Badge><StatusBadge label="Active" /></div>
+                  </DialogDescription>
+                </div>
               </div>
-            </div>
-            <div style={{ marginTop:8, display:'flex', alignItems:'center', gap:12 }}>
-              <span style={{ fontSize:13, color: '#6b7280', fontFamily:'Inter,sans-serif' }}>Fr, {longDate(res.date)} 9:00 am – 5:00 pm</span>
-              {pill(res.status)}
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background:'none', border:'none', color: '#6b7280', cursor:'pointer', fontSize:20, lineHeight:1 }}>✕</button>
-        </div>
+            </DialogHeader>
 
-        {/* Body */}
-        <div style={{ flex:1, overflowY:'auto', padding:24 }}>
-          {/* Photo + Map */}
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16, marginBottom:16 }}>
-            <div style={{ borderRadius:10, overflow:'hidden', height:200 }}>
-              <img
-                src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=600&h=300&q=80"
-                alt="Venue interior"
-                style={{ width:'100%', height:'100%', objectFit:'cover' }}
-              />
+            <div className="ls-tabs" role="tablist" aria-label="Member">
+              {tabs.map(t => (
+                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
+              ))}
             </div>
-            <div style={{ borderRadius:10, overflow:'hidden', height:200 }}>
-              <iframe
-                title="venue-map"
-                src="https://www.openstreetmap.org/export/embed.html?bbox=-118.4795%2C33.9750%2C-118.4595%2C33.9950&layer=mapnik&marker=33.9850%2C-118.4695"
-                style={{ width:'100%', height:'100%', border:'none' }}
-              />
-            </div>
-          </div>
 
-          {/* Info card */}
-          <div className="ls-subcard p-5" style={{ marginBottom:16, position:'relative' }}>
-            <button style={{ position:'absolute', top:14, right:14, background:'none', border:'none', cursor:'pointer', color:'#9CA3AF' }}><MoreHorizontal className="h-4 w-4" /></button>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
-              <tbody>
-                {[
-                  ['Location', `WorkCafé at ${res.venue} – Desk for 1\n606 Venice Boulevard, Los Angeles, CA 90291`],
-                  ['Date',     shiftText('Fr, Jul 31, 2026') + ' from 9:00 am to 5:00 pm'],
-                  ['Total Cost', res.cost],
-                  ['Title', res.member],
-                  ['Amenities', 'TV/Monitor, Whiteboard, WiFi, Accessibility, Bike Rack, Coffee/Tea, Filtered Water, Hosted Reception, Kitchen, On-site Restaurant, Pet Friendly'],
-                  ['Venue Host', 'FrontDesk Venice –'],
-                ].map(([label, value]) => (
-                  <tr key={label} style={{ borderBottom:'1px solid #F3F4F6' }}>
-                    <td style={{ padding:'10px 0', fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', width:130, verticalAlign:'top' }}>{label}</td>
-                    <td style={{ padding:'10px 0', fontSize:14, color:'#374151', fontFamily:'Inter,sans-serif', whiteSpace:'pre-line' }}>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+            <DialogBody>
+              {tab === 'profile' && (
+                <div className="wma-grid-2">
+                  <section className="wma-sub">
+                    <div className="wma-card__head" style={{ marginBottom: 8 }}>
+                      <h3 className="wma-sub__title" style={{ margin: 0 }}>Status</h3>
+                      <RowMenu label="Status actions" items={[{ label: 'Resend invite', onSelect: soon }, { label: 'Deactivate', danger: true, onSelect: soon }]} />
+                    </div>
+                    <KV rows={[
+                      ['Created', shiftText('July 14, 2025')],
+                      ['Joined', shiftText('July 17, 2025')],
+                      ['Last active', '2 days ago'],
+                    ]} />
+                  </section>
+                  <section className="wma-sub">
+                    <div className="wma-card__head" style={{ marginBottom: 8 }}>
+                      <div>
+                        <h3 className="wma-sub__title" style={{ margin: 0 }}>Spend this month</h3>
+                        <p className="wma-meta">13% of budget</p>
+                      </div>
+                      <button type="button" className="ls-btn ls-btn--ghost" style={{ height: 32, color: T.ls500 }} onClick={() => setTab('permissions')}>Manage</button>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'center' }}>
+                      <Gauge pct={13} half size={160}><b>$105</b><span>of $800</span></Gauge>
+                    </div>
+                  </section>
+                  <section className="wma-sub is-full">
+                    <div className="wma-card__head" style={{ marginBottom: 8 }}>
+                      <h3 className="wma-sub__title" style={{ margin: 0 }}>Details</h3>
+                      <RowMenu label="Details actions" items={[{ label: 'Edit details', onSelect: soon }]} />
+                    </div>
+                    <KV rows={[
+                      ['Name', name], ['Title', ''], ['Email', `${name.toLowerCase().replace(/\s+/g, '.')}@teltech.com`],
+                      ['Phone', '+1 301-555-0169'], ['Location', ''], ['Account ID', ''], ['Cost centre', ''], ['Notes', ''],
+                    ]} />
+                  </section>
+                </div>
+              )}
 
-          {/* Payment card */}
-          <div className="ls-subcard p-5" style={{ marginBottom:16 }}>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
-              <tbody>
-                {[
-                  ['Sales Price', res.cost], ['Sales Tax', '$0'], ['Total', res.cost],
-                  ['Amount paid', '$0'], ['Payment Method', 'Marketplace Account'],
-                ].map(([label, value]) => (
-                  <tr key={label} style={{ borderBottom:'1px solid #F3F4F6' }}>
-                    <td style={{ padding:'10px 0', fontSize:14, fontWeight:600, color:'#374151', fontFamily:'Inter,sans-serif', width:160 }}>{label}</td>
-                    <td style={{ padding:'10px 0', fontSize:14, color:'#374151', fontFamily:'Inter,sans-serif' }}>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              {tab === 'permissions' && (
+                <div className="wma-stack" style={{ gap: 16 }}>
+                  <section className="wma-sub" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                    <div>
+                      <p className="wma-meta">Team</p>
+                      <p style={{ margin: 0, fontSize: 14, color: T.heading, fontWeight: 600 }}>Marketing</p>
+                    </div>
+                    <button type="button" className="ls-btn ls-btn--secondary" onClick={soon}>Edit</button>
+                  </section>
 
-          {/* Transaction table */}
-          <div className="ls-subcard" style={{ overflow:'hidden' }}>
-            <Table>
-              <TableHeader>
-                <TableRow style={{ borderColor:'#E5E7EB' }}>
-                  {['Date','Transaction Id','Payment','Amount','Status'].map(h => (
-                    <TableHead key={h} style={{ fontSize:11, fontWeight:600, color:'#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', fontFamily:'Inter,sans-serif' }}>{h}</TableHead>
+                  <section className="wma-sub">
+                    <h3 className="wma-sub__title">Access to Marketplace</h3>
+                    <div className="ls-segmented" role="group" aria-label="Access to Marketplace" style={{ marginBottom: 16 }}>
+                      {(['Open', 'Limited', 'None'] as AccessMode[]).map(m => (
+                        <button key={m} type="button" aria-pressed={access === m} onClick={() => setAccess(m)}>{m}</button>
+                      ))}
+                    </div>
+                    {access === 'Limited' && (
+                      <div className="wma-fields">
+                        <p className="wma-eyebrow" style={{ margin: 0 }}>Search options</p>
+                        <div className="wma-row" style={{ marginBottom: 0 }}>
+                          <span className="wma-row__label">Booking type</span>
+                          <div className="wma-readout">Hourly</div>
+                        </div>
+                        <div className="wma-row" style={{ marginBottom: 0 }}>
+                          <span className="wma-row__label">Space type</span>
+                          <div className="wma-readout">Meeting space, office, desk</div>
+                        </div>
+                        <div className="wma-row" style={{ marginBottom: 0 }}>
+                          <span className="wma-row__label">LiquidSpace PRO</span>
+                          <label className="wma-toggle">
+                            <input type="checkbox" role="switch" className="ls-toggle" checked={proOnly} onChange={e => setProOnly(e.target.checked)} />
+                            Only LiquidSpace PRO workspaces are discoverable
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="wma-sub">
+                    <h3 className="wma-sub__title">Budget</h3>
+                    {([
+                      { key: 'hourly', label: 'Hourly and daily limits', rows: [['Member limit per day', '150'], ['Member limit per month', '800']] },
+                      { key: 'dedicated', label: 'Dedicated limits', rows: [['Member limit per month', '800']] },
+                      { key: 'enhanced', label: 'Enhanced limits', rows: [] },
+                    ] as const).map(sec => {
+                      const isOpen = open[sec.key];
+                      return (
+                        <div key={sec.key} style={{ marginBottom: 12 }}>
+                          <button type="button" className="wma-disclosure" aria-expanded={isOpen} onClick={() => setOpen(o => ({ ...o, [sec.key]: !o[sec.key] }))}>
+                            {isOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}{sec.label}
+                          </button>
+                          {isOpen && sec.rows.length === 0 && <p className="wma-muted" style={{ marginLeft: 22 }}>No enhanced limits set.</p>}
+                          {isOpen && sec.rows.map(([label, val]) => (
+                            <div key={label} className="wma-limit">
+                              <span>{label}</span>
+                              <span className="wma-money"><span>$</span><input defaultValue={val} inputMode="decimal" aria-label={label} /></span>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                    <div className="wma-limit" style={{ marginTop: 8 }}>
+                      <label htmlFor="wma-exceed">Allow member to exceed budget limits</label>
+                      <select id="wma-exceed" className="ls-select" defaultValue="inherit" style={{ width: 'auto' }}>
+                        <option value="inherit">Inherit from team (disallow)</option>
+                        <option value="allow">Allow</option>
+                        <option value="disallow">Disallow</option>
+                      </select>
+                    </div>
+                    <div className="wma-actions" style={{ marginTop: 12 }}>
+                      <button type="button" className="ls-btn ls-btn--primary" onClick={() => toast.success('Budget saved')}>Save budget</button>
+                    </div>
+                  </section>
+
+                  <section className="wma-sub">
+                    <h3 className="wma-sub__title">Payment</h3>
+                    <label className="wma-toggle">
+                      <input type="checkbox" role="switch" className="ls-toggle" checked={payEnabled} onChange={e => setPayEnabled(e.target.checked)} />
+                      Enable payment type
+                    </label>
+                    <div style={{ marginTop: 12 }}>
+                      <button type="button" className="ls-btn ls-btn--secondary" onClick={soon}>Add payment method</button>
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {tab === 'activity' && (
+                <div className="wma-stack" style={{ gap: 16 }}>
+                  {[
+                    { title: 'Current reservations', rows: currentRes },
+                    { title: 'Past reservations', rows: pastRes },
+                  ].map(section => (
+                    <section key={section.title} className="wma-sub">
+                      <h3 className="wma-sub__title">{section.title}</h3>
+                      <div className="wma-list">
+                        {section.rows.map((r, i) => (
+                          <div key={i} className="wma-list__row">
+                            <span>{r.date.slice(0, 5)}</span>
+                            <span className="is-hide-sm" style={{ color: T.muted }}>{r.time}</span>
+                            {statusOf(r.status)}
+                            <span className="is-trunc" title={`${r.space}, ${r.venue}`}>{r.space}, {r.venue}</span>
+                            <span className="is-num is-hide-sm">{r.cost}</span>
+                            <RowMenu label="Reservation actions" items={[
+                              { label: 'View details', onSelect: () => toast.info('Opening reservation details') },
+                              { label: 'View receipt', onSelect: () => toast.info('Opening receipt') },
+                            ]} />
+                          </div>
+                        ))}
+                      </div>
+                      <button type="button" className="ls-btn ls-btn--ghost" style={{ height: 32, marginTop: 8, color: T.ls500, padding: 0 }} onClick={soon}>See more</button>
+                    </section>
                   ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell colSpan={5} style={{ textAlign:'center', padding:24, color:'#9CA3AF', fontSize:13, fontFamily:'Inter,sans-serif' }}>No transactions yet.</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      </div>
-    </div>
+                  <section className="wma-sub">
+                    <h3 className="wma-sub__title">Events</h3>
+                    <ul className="wma-events">
+                      {events.map((ev, i) => <li key={i}><time>{ev.date}</time><i aria-hidden="true" /><span>{ev.text}</span></li>)}
+                    </ul>
+                  </section>
+                </div>
+              )}
+
+              {tab === 'insights' && (
+                <div className="wma-stack" style={{ gap: 16 }}>
+                  <div className="wma-grid-3">
+                    <section className="wma-sub wma-stat">
+                      <span className="wma-stat__label">Reservations</span>
+                      <span className="wma-stat__value">4</span>
+                      <span className="wma-meta">4 active, 5 in total</span>
+                    </section>
+                    <section className="wma-sub wma-stat">
+                      <span className="wma-stat__label">Reviews</span>
+                      <span className="wma-muted">No reviews yet</span>
+                    </section>
+                    <section className="wma-sub wma-stat">
+                      <span className="wma-stat__label">Total spend</span>
+                      <Gauge pct={13} size={112}><span>{monthLabels(1, -1)[0].split(' ')[0]}</span><b>$105</b><span>13%</span></Gauge>
+                    </section>
+                  </div>
+                  <section className="wma-sub">
+                    <h3 className="wma-sub__title">Reservations in the last 12 months</h3>
+                    <div className="wma-map">
+                      <iframe title="Map of member reservations" src="https://www.openstreetmap.org/export/embed.html?bbox=-118.6500%2C33.9000%2C-118.2000%2C34.1500&layer=mapnik&marker=33.9850%2C-118.4695" />
+                    </div>
+                  </section>
+                </div>
+              )}
+            </DialogBody>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Reservation details modal ────────────────────────────────────────────────
+
+function ReservationDetailsModal({ res, onClose }: { res: OnDemandRes | null; onClose: () => void }) {
+  return (
+    <Dialog open={!!res} onOpenChange={o => { if (!o) onClose(); }}>
+      <DialogContent size="lg" className="p-0 wma-dlg">
+        {res && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{res.venue}</DialogTitle>
+              <DialogDescription asChild>
+                <div className="wma-rec__meta" style={{ marginTop: 0 }}>
+                  <span>{res.member}</span><span aria-hidden="true">·</span>
+                  <span>{longDate(res.date)}, 9:00 AM to 5:00 PM</span>
+                  {statusOf(res.status)}
+                </div>
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <div className="wma-stack" style={{ gap: 16 }}>
+                <div className="wma-media">
+                  <div><img src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=600&h=300&q=80" alt="Venue interior" /></div>
+                  <div><iframe title="Venue map" src="https://www.openstreetmap.org/export/embed.html?bbox=-118.4795%2C33.9750%2C-118.4595%2C33.9950&layer=mapnik&marker=33.9850%2C-118.4695" /></div>
+                </div>
+                <section className="wma-sub">
+                  <div className="wma-card__head" style={{ marginBottom: 4 }}>
+                    <h3 className="wma-sub__title" style={{ margin: 0 }}>Reservation</h3>
+                    <RowMenu label="Reservation actions" items={[
+                      { label: 'View receipt', onSelect: () => toast.info('Opens in product.') },
+                      { label: 'View summary', onSelect: () => toast.info('Opens in product.') },
+                    ]} />
+                  </div>
+                  <KV rows={[
+                    ['Location', `WorkCafé at ${res.venue}, desk for 1\n606 Venice Boulevard, Los Angeles, CA 90291`],
+                    ['Date', `${shiftText('Fr, Jul 31, 2026').replace(/^Fr,\s*/, '')}, 9:00 AM to 5:00 PM`],
+                    ['Total cost', res.cost],
+                    ['Title', res.member],
+                    ['Amenities', 'TV or monitor, whiteboard, wifi, accessible, bike rack, coffee and tea, filtered water, hosted reception, kitchen, on-site restaurant, pet friendly'],
+                    ['Venue host', `Front desk, ${res.venue}`],
+                  ]} />
+                </section>
+                <section className="wma-sub">
+                  <h3 className="wma-sub__title">Payment</h3>
+                  <KV rows={[
+                    ['Sales price', res.cost], ['Sales tax', '$0'], ['Total', res.cost],
+                    ['Amount paid', '$0'], ['Payment method', 'Marketplace account'],
+                  ]} />
+                </section>
+                <section className="wma-sub" style={{ padding: 0, overflow: 'hidden' }}>
+                  <div className="wma-scroll">
+                    <table className="ls-table wma-table">
+                      <thead><tr><th>Date</th><th>Transaction ID</th><th>Payment</th><th className="is-num">Amount</th><th>Status</th></tr></thead>
+                      <tbody><tr><td colSpan={5} className="is-empty">No transactions yet.</td></tr></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </DialogBody>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -631,6 +453,9 @@ interface WorkplaceReservationsProps {
   isAIDrawerOpen?: boolean;
 }
 
+const TAB_LABEL: Record<ResTab, string> = { 'on-demand': 'On-demand', dedicated: 'Dedicated', reports: 'Reports' };
+const OD_PAGES = ['1', '2', '3', '4', '…', '36'];
+
 export function WorkplaceReservations({ onAIAssistantOpen = () => {}, isAIDrawerOpen = false }: WorkplaceReservationsProps) {
   const [activeTab, setActiveTab] = useState<ResTab>('on-demand');
   const [selectedTeam, setSelectedTeam] = useState('All Teams');
@@ -638,30 +463,44 @@ export function WorkplaceReservations({ onAIAssistantOpen = () => {}, isAIDrawer
   const [searchValue, setSearchValue] = useState('');
   const [viewDetailsRes, setViewDetailsRes] = useState<OnDemandRes | null>(null);
   const [memberName, setMemberName] = useState<string | null>(null);
+  const [onDemand, setOnDemand] = useState<OnDemandRes[]>(ON_DEMAND);
   const [reports, setReports] = useState<Report[]>(REPORTS);
+  const [odPage, setOdPage] = useState(1);
 
-  const filteredOnDemand = ON_DEMAND.filter(r =>
-    !searchValue ||
-    r.member.toLowerCase().includes(searchValue.toLowerCase()) ||
-    r.venue.toLowerCase().includes(searchValue.toLowerCase()) ||
-    r.location.toLowerCase().includes(searchValue.toLowerCase())
-  );
-  const filteredDedicated = DEDICATED.filter(r =>
-    !searchValue ||
-    r.venue.toLowerCase().includes(searchValue.toLowerCase()) ||
-    r.booker.toLowerCase().includes(searchValue.toLowerCase())
-  );
+  const q = searchValue.toLowerCase();
+  const filteredOnDemand = onDemand.filter(r => !q || r.member.toLowerCase().includes(q) || r.venue.toLowerCase().includes(q) || r.location.toLowerCase().includes(q));
+  const filteredDedicated = DEDICATED.filter(r => !q || r.venue.toLowerCase().includes(q) || r.booker.toLowerCase().includes(q));
+  const filteredReports = reports.filter(r => !q || r.parameters.toLowerCase().includes(q) || r.created.includes(q));
+  const ded = usePaging(filteredDedicated);
+  const rep = usePaging(filteredReports);
 
-  const CHART_LEGEND = [
-    { label:'Total Spend',           color:'#7c3aed' },
-    { label:'On-Demand Spend',       color:'#002238' },
-    { label:'Dedicated Spend',       color:'#338fc7' },
-    { label:'On-Demand Reservations',color:'#005b94' },
-    { label:'Dedicated Reservations',color:'#99c7e3' },
-  ];
+  const cancelReservation = async (r: OnDemandRes) => {
+    const ok = await confirmAction({
+      title: 'Cancel this reservation?',
+      body: `${r.member}'s ${r.space.toLowerCase()} at ${r.venue} on ${longDate(r.date)} will be cancelled and the venue told. The venue's cancellation policy applies.`,
+      confirmLabel: 'Cancel reservation',
+      cancelLabel: 'Keep it',
+    });
+    if (!ok) return;
+    const prev = r.status;
+    setOnDemand(list => list.map(x => x.id === r.id ? { ...x, status: 'Cancelled' } : x));
+    toast.success('Reservation cancelled', { action: { label: 'Undo', onClick: () => setOnDemand(list => list.map(x => x.id === r.id ? { ...x, status: prev } : x)) } });
+  };
+
+  const deleteReport = async (r: Report) => {
+    const ok = await confirmAction({ title: 'Delete this report?', body: `The ${r.created} export (${r.parameters}) will be removed from this list.`, confirmLabel: 'Delete report' });
+    if (!ok) return;
+    const index = reports.findIndex(x => x.id === r.id);
+    setReports(list => list.filter(x => x.id !== r.id));
+    toast.success('Report deleted', { action: { label: 'Undo', onClick: () => setReports(list => { const next = [...list]; next.splice(index, 0, r); return next; }) } });
+  };
+
+  const search = (placeholder: string) => (
+    <TableSearch value={searchValue} onChange={v => { setSearchValue(v); ded.pager.onPage(1); rep.pager.onPage(1); }} placeholder={placeholder} />
+  );
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor:'#f8f9fa' }}>
+    <div className="wma">
       <PageHeader
         variant="light"
         breadcrumb={["Workplace Manager", "Activity"]}
@@ -672,247 +511,184 @@ export function WorkplaceReservations({ onAIAssistantOpen = () => {}, isAIDrawer
         isAIDrawerOpen={isAIDrawerOpen}
         hideAIButton
       >
-        <HeaderDropdown value={selectedTeam} options={TEAMS} onChange={setSelectedTeam} />
-        <HeaderDropdown value={selectedDate} options={DATE_RANGES} onChange={setSelectedDate} />
+        <ActivityFilter label="Team" value={selectedTeam} options={TEAMS} onChange={setSelectedTeam} />
+        <ActivityFilter label="Dates" value={selectedDate} options={DATE_RANGES} onChange={setSelectedDate} />
       </PageHeader>
 
-      <div style={{ padding: '16px 32px 48px', maxWidth: 1440, margin: '0 auto' }}>
-        {/* Chart card */}
-        <div className="ls-card" style={{ padding:24, marginBottom:24 }}>
-          <div style={{ marginBottom:16 }}>
-            <div style={{ fontSize:16, fontWeight:600, color:'#1f2937' }}>Reservations and spend</div>
-            <div style={{ fontSize:13, color:'#6b7280', marginTop:2 }}>Monthly reservations by booking type, with spend</div>
+      <div className="wma-wrap">
+        <section className="wma-card is-pad">
+          <div className="wma-card__head">
+            <div>
+              <h2 className="wma-card__title">Reservations and spend</h2>
+              <p className="wma-card__sub">Monthly reservations by booking type, with spend</p>
+            </div>
           </div>
           <ResponsiveContainer width="100%" height={240}>
-            <ComposedChart data={CHART_DATA} margin={{ top:8, right:60, left:0, bottom:0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize:12, fontFamily:'Inter,sans-serif', fill:'#9CA3AF' }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="left" tick={{ fontSize:12, fontFamily:'Inter,sans-serif', fill:'#9CA3AF' }} axisLine={false} tickLine={false} domain={[0,400]} />
-              <YAxis yAxisId="right" orientation="right" tick={{ fontSize:12, fontFamily:'Inter,sans-serif', fill:'#9CA3AF' }} axisLine={false} tickLine={false} domain={[0,80000]} tickFormatter={v => `$${(v/1000).toFixed(0)}k`} />
+            <ComposedChart data={CHART_DATA} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={T.hairline} vertical={false} />
+              <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="left" tick={axisTick} axisLine={false} tickLine={false} domain={[0, 400]} width={36} />
+              <YAxis yAxisId="right" orientation="right" tick={axisTick} axisLine={false} tickLine={false} domain={[0, 80000]} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} width={44} />
               <Tooltip content={<ResChartTooltip />} />
-              <Bar yAxisId="left" dataKey="onDemandRes"  name="On-Demand Reservations" stackId="a" fill="#005b94" radius={[0,0,0,0]} />
-              <Bar yAxisId="left" dataKey="dedicatedRes" name="Dedicated Reservations" stackId="a" fill="#99c7e3" radius={[3,3,0,0]} />
-              <Line yAxisId="right" type="monotone" dataKey="totalSpend"     name="Total Spend"       stroke="#7c3aed" strokeWidth={2} dot={{ r:4, fill:'#7c3aed', strokeWidth:0 }} activeDot={{ r:5 }} />
-              <Line yAxisId="right" type="monotone" dataKey="onDemandSpend"  name="On-Demand Spend"   stroke="#002238" strokeWidth={2} dot={{ r:4, fill:'#002238', strokeWidth:0 }} activeDot={{ r:5 }} />
-              <Line yAxisId="right" type="monotone" dataKey="dedicatedSpend" name="Dedicated Spend"   stroke="#338fc7" strokeWidth={2} dot={{ r:4, fill:'#338fc7', strokeWidth:0 }} activeDot={{ r:5 }} />
+              <Bar yAxisId="left" dataKey="onDemandRes" name="On-demand reservations" stackId="a" fill={SERIES.onDemandRes} />
+              <Bar yAxisId="left" dataKey="dedicatedRes" name="Dedicated reservations" stackId="a" fill={SERIES.dedicatedRes} radius={[3, 3, 0, 0]} />
+              <Line yAxisId="right" type="monotone" dataKey="totalSpend" name="Total spend" stroke={SERIES.totalSpend} strokeWidth={2} dot={{ r: 3, fill: SERIES.totalSpend, strokeWidth: 0 }} activeDot={{ r: 5 }} />
+              <Line yAxisId="right" type="monotone" dataKey="onDemandSpend" name="On-demand spend" stroke={SERIES.onDemandSpend} strokeWidth={2} strokeDasharray="4 3" dot={false} activeDot={{ r: 4 }} />
+              <Line yAxisId="right" type="monotone" dataKey="dedicatedSpend" name="Dedicated spend" stroke={SERIES.dedicatedSpend} strokeWidth={2} strokeDasharray="4 3" dot={false} activeDot={{ r: 4 }} />
             </ComposedChart>
           </ResponsiveContainer>
-          {/* Legend */}
-          <div style={{ display:'flex', gap:20, justifyContent:'center', marginTop:12, flexWrap:'wrap' }}>
-            {CHART_LEGEND.map(l => (
-              <div key={l.label} style={{ display:'flex', alignItems:'center', gap:6 }}>
-                <span style={{ width:10, height:10, borderRadius:5, backgroundColor:l.color, display:'inline-block' }} />
-                <span style={{ fontSize:12, fontFamily:'Inter,sans-serif', color:'#6B7280' }}>{l.label}</span>
-              </div>
-            ))}
+          <div className="wma-legend" style={{ fontFamily: FONT }}>
+            {CHART_LEGEND.map(l => <span key={l.label}><i className={l.line ? 'is-line' : undefined} style={{ background: l.color }} />{l.label}</span>)}
           </div>
-        </div>
+        </section>
 
-        {/* Table card */}
-        <div className="ls-card overflow-hidden">
-          {/* Tabs */}
-          <div style={{ borderBottom:'1px solid #E5E7EB', padding:'0 20px', display:'flex', gap:2 }}>
-            {(['on-demand','dedicated','reports'] as ResTab[]).map(tab => (
-              <button key={tab} onClick={() => { setActiveTab(tab); setSearchValue(''); }} style={{ padding:'14px 16px 12px', fontSize:14, fontFamily:'Inter,sans-serif', fontWeight:activeTab===tab?600:400, color:activeTab===tab?'#005B94':'#6B7280', background:'none', border:'none', cursor:'pointer', whiteSpace:'nowrap', borderBottom:activeTab===tab?'2px solid #005B94':'2px solid transparent', marginBottom:-1, textTransform:'capitalize' }}>
-                {tab === 'on-demand' ? 'On-Demand' : tab.charAt(0).toUpperCase()+tab.slice(1)}
+        <section className="wma-card">
+          <div className="ls-tabs wma-tabs" role="tablist" aria-label="Reservation type">
+            {(['on-demand', 'dedicated', 'reports'] as ResTab[]).map(tab => (
+              <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => { setActiveTab(tab); setSearchValue(''); }}>
+                {TAB_LABEL[tab]}
               </button>
             ))}
           </div>
 
-          <div style={{ padding:24 }}>
-            {/* On-Demand */}
-            {activeTab === 'on-demand' && (
-              <>
-                <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:10 }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-                    <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151' }}>
-                      Show
-                      <select style={{ border:'1px solid #D1D5DB', borderRadius:6, padding:'5px 8px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', cursor:'pointer', outline:'none' }}>
-                        <option>10</option><option>25</option><option>50</option>
-                      </select>
-                      entries
-                    </div>
-                    <div style={{ position:'relative' }}>
-                      <Search className="h-3.5 w-3.5" style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', color:'#9CA3AF', pointerEvents:'none' }} />
-                      <input value={searchValue} onChange={e => setSearchValue(e.target.value)} placeholder="Search" style={{ ...S.input, paddingLeft:28, width:200, fontSize:13 }} />
-                    </div>
-                  </div>
-                  <DownloadSplitBtn />
-                </div>
-                <Table>
-                  <TableHeader>
-                    <TableRow style={{ borderColor:'#E5E7EB' }}>
-                      {['Date','Member','Team','Location','Venue','Space','Cost','Status',''].map((h,i) => (
-                        <TableHead key={i} style={{ fontSize:11, fontWeight:600, color:'#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', fontFamily:'Inter,sans-serif', whiteSpace:'nowrap' }}>{h}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+          {activeTab === 'on-demand' && (
+            <>
+              <div className="wma-toolbar">
+                <div className="wma-toolbar__left">{search('Search member, venue or city')}</div>
+                <DownloadMenu />
+              </div>
+              <div className="wma-scroll">
+                <table className="ls-table wma-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th><th>Member</th><th>Team</th><th>Location</th><th>Venue</th><th>Space</th>
+                      <th className="is-num">Cost</th><th>Status</th><th className="is-act"><span className="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {filteredOnDemand.map(r => (
-                      <TableRow key={r.id} className="hover:bg-gray-50 transition-colors" style={{ borderColor:'#F3F4F6' }}>
-                        <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.date}</TableCell>
-                        <TableCell style={S.cell}>
-                          <button onClick={() => setMemberName(r.member)} style={{ background:'none', border:'none', cursor:'pointer', color:'#005B94', fontSize:14, fontFamily:'Inter,sans-serif', fontWeight:500, padding:0, textAlign:'left' }}>
-                            {r.member}
-                          </button>
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, color:'#6B7280', maxWidth:140 }}>
-                          <span style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.team}</span>
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, color:'#6B7280', whiteSpace:'nowrap' }}>{r.location}</TableCell>
-                        <TableCell style={{ ...S.cell, maxWidth:160 }}>
-                          <span style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.venue}</span>
-                        </TableCell>
-                        <TableCell style={S.cell}>{r.space}</TableCell>
-                        <TableCell style={{ ...S.cell, fontWeight:600 }}>{r.cost}</TableCell>
-                        <TableCell style={S.cell}>{pill(r.status)}</TableCell>
-                        <TableCell style={{ ...S.cell, textAlign:'right' }}>
-                          <RowMenu items={[
-                            { label:'View Details',  onClick: () => setViewDetailsRes(r) },
-                            { label:'View Receipt',  onClick: () => toast.info('Opens in product.') },
-                            { label:'View Summary',  onClick: () => toast.info('Opens in product.') },
-                            { label:'Cancel',        danger:true, onClick: () => toast.info('Cancel reservation?') },
+                      <tr key={r.id}>
+                        <td>{r.date}</td>
+                        <td><button type="button" className="wma-linkcell" onClick={() => setMemberName(r.member)}>{r.member}</button></td>
+                        <td className="is-trunc-sm is-muted" title={r.team}>{r.team}</td>
+                        <td className="is-muted">{r.location}</td>
+                        <td className="is-trunc" title={r.venue}>{r.venue}</td>
+                        <td>{r.space}</td>
+                        <td className="is-num is-strong">{r.cost}</td>
+                        <td>{statusOf(r.status)}</td>
+                        <td className="is-act">
+                          <RowMenu label={`Actions for ${r.member}'s reservation`} items={[
+                            { label: 'View details', onSelect: () => setViewDetailsRes(r) },
+                            { label: 'View receipt', onSelect: () => toast.info('Opens in product.') },
+                            { label: 'View summary', onSelect: () => toast.info('Opens in product.') },
+                            ...(r.status === 'Cancelled' ? [] : [{ label: 'Cancel reservation', danger: true, onSelect: () => cancelReservation(r) }]),
                           ]} />
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
-                {/* Summary footer */}
-                <div style={{ borderTop:'2px solid #E5E7EB', marginTop:8, paddingTop:12, display:'flex', gap:24, flexWrap:'wrap', fontSize:13, fontFamily:'Inter,sans-serif', fontWeight:600, color:'#374151' }}>
-                  <span>351 Reservations</span><span>162 Bookers</span><span>8 Teams</span><span>80 Cities</span><span>139 Venues</span><span>$29,589.25 Spend</span>
-                </div>
-                <div style={{ marginTop:12, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                  <p style={{ fontSize:13, color:'#9CA3AF', fontFamily:'Inter,sans-serif' }}>Showing 1 to 10 of 351 entries</p>
-                  <div style={{ display:'flex', gap:4 }}>
-                    {['Previous','1','2','3','4','…','36','Next'].map((p,i) => (
-                      <button key={i} style={{ padding:'5px 10px', borderRadius:6, border:'1px solid #E5E7EB', backgroundColor:p==='1'?'#005B94':'#fff', color:p==='1'?'#fff':'#374151', fontSize:13, fontFamily:'Inter,sans-serif', cursor:'pointer' }}>
-                        {p}
-                      </button>
+                    {filteredOnDemand.length === 0 && <tr><td colSpan={9} className="is-empty">No reservations match “{searchValue}”.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="wma-totals" aria-label="Totals for the period">
+                <div>351<span>reservations</span></div><div>162<span>bookers</span></div><div>8<span>teams</span></div>
+                <div>80<span>cities</span></div><div>139<span>venues</span></div><div>$29,589.25<span>spend</span></div>
+              </div>
+              <div className="wma-tablefoot">
+                <span>{(odPage - 1) * 10 + 1}–{Math.min(odPage * 10, 351)} of 351</span>
+                <nav className="wma-pager" aria-label="Pages">
+                  <button type="button" disabled={odPage === 1} onClick={() => setOdPage(p => Math.max(1, p - 1))}>Previous</button>
+                  {OD_PAGES.map(p => p === '…'
+                    ? <button key={p} type="button" disabled>…</button>
+                    : <button key={p} type="button" aria-current={odPage === Number(p) ? 'page' : undefined} onClick={() => setOdPage(Number(p))}>{p}</button>)}
+                  <button type="button" disabled={odPage === 36} onClick={() => setOdPage(p => Math.min(36, p + 1))}>Next</button>
+                </nav>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'dedicated' && (
+            <>
+              <div className="wma-toolbar">
+                <div className="wma-toolbar__left">{search('Search venue or booker')}</div>
+                <DownloadMenu />
+              </div>
+              <div className="wma-scroll">
+                <table className="ls-table wma-table">
+                  <thead>
+                    <tr>
+                      <th>Start date</th><th>End date</th><th>Venue</th><th>Workspace</th><th>Booker</th>
+                      <th className="is-num">Total cost</th><th className="is-num">Setup fee</th><th className="is-num">Deposit</th><th className="is-num">Incidentals</th>
+                      <th>Payment method</th><th>Status</th><th className="is-act"><span className="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ded.slice.map(r => (
+                      <tr key={r.id}>
+                        <td>{r.startDate}</td>
+                        <td>{r.endDate}</td>
+                        <td className="is-trunc-sm" title={r.venue}>{r.venue}</td>
+                        <td className="is-trunc-sm" title={r.workspace}>{r.workspace}</td>
+                        <td>{r.booker}</td>
+                        <td className="is-num is-strong">{r.totalCost}</td>
+                        <td className="is-num">{r.setupFee}</td>
+                        <td className="is-num">{r.deposit}</td>
+                        <td className="is-num">{r.incidentals}</td>
+                        <td className="is-muted">{r.paymentMethod}</td>
+                        <td>{statusOf(r.status)}</td>
+                        <td className="is-act">
+                          <RowMenu label={`Actions for ${r.booker}'s membership`} items={[
+                            { label: 'View details', onSelect: () => toast.info('Opens in product.') },
+                            { label: 'View receipt', onSelect: () => toast.info('Opens in product.') },
+                            { label: 'View summary', onSelect: () => toast.info('Opens in product.') },
+                          ]} />
+                        </td>
+                      </tr>
                     ))}
-                  </div>
-                </div>
-              </>
-            )}
+                    {ded.slice.length === 0 && <tr><td colSpan={12} className="is-empty">No dedicated reservations match “{searchValue}”.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <Pager {...ded.pager} />
+            </>
+          )}
 
-            {/* Dedicated */}
-            {activeTab === 'dedicated' && (
-              <>
-                <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:10 }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-                    <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151' }}>
-                      Show
-                      <select style={{ border:'1px solid #D1D5DB', borderRadius:6, padding:'5px 8px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', cursor:'pointer', outline:'none' }}>
-                        <option>10</option><option>25</option><option>50</option>
-                      </select>
-                      entries
-                    </div>
-                    <div style={{ position:'relative' }}>
-                      <Search className="h-3.5 w-3.5" style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', color:'#9CA3AF', pointerEvents:'none' }} />
-                      <input value={searchValue} onChange={e => setSearchValue(e.target.value)} placeholder="Search" style={{ ...S.input, paddingLeft:28, width:200, fontSize:13 }} />
-                    </div>
-                  </div>
-                  <DownloadSplitBtn />
-                </div>
-                <div style={{ overflowX:'auto' }}>
-                  <Table>
-                    <TableHeader>
-                      <TableRow style={{ borderColor:'#E5E7EB' }}>
-                        {['Start Date','End Date','Venue','Workspace','Booker','Total Cost','Setup Fee','Deposit','Incidentals','Payment Method','Status',''].map((h,i) => (
-                          <TableHead key={i} style={{ fontSize:11, fontWeight:600, color:'#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', fontFamily:'Inter,sans-serif', whiteSpace:'nowrap' }}>{h}</TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredDedicated.map(r => (
-                        <TableRow key={r.id} className="hover:bg-gray-50 transition-colors" style={{ borderColor:'#F3F4F6' }}>
-                          <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.startDate}</TableCell>
-                          <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.endDate}</TableCell>
-                          <TableCell style={{ ...S.cell, maxWidth:140 }}>
-                            <span style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.venue}</span>
-                          </TableCell>
-                          <TableCell style={{ ...S.cell, maxWidth:140 }}>
-                            <span style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{r.workspace}</span>
-                          </TableCell>
-                          <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.booker}</TableCell>
-                          <TableCell style={{ ...S.cell, fontWeight:600 }}>{r.totalCost}</TableCell>
-                          <TableCell style={S.cell}>{r.setupFee}</TableCell>
-                          <TableCell style={S.cell}>{r.deposit}</TableCell>
-                          <TableCell style={S.cell}>{r.incidentals}</TableCell>
-                          <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.paymentMethod}</TableCell>
-                          <TableCell style={S.cell}>{pill(r.status)}</TableCell>
-                          <TableCell style={{ ...S.cell, textAlign:'right' }}>
-                            <RowMenu items={[
-                              { label:'View Details',  onClick: () => toast.info('Opens in product.') },
-                              { label:'View Receipt',  onClick: () => toast.info('Opens in product.') },
-                              { label:'View Summary',  onClick: () => toast.info('Opens in product.') },
-                            ]} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                <div style={{ marginTop:12, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                  <p style={{ fontSize:13, color:'#9CA3AF', fontFamily:'Inter,sans-serif' }}>Showing 1 to 7 of 7 entries</p>
-                </div>
-              </>
-            )}
-
-            {/* Reports */}
-            {activeTab === 'reports' && (
-              <>
-                <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, flexWrap:'wrap', gap:10 }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-                    <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151' }}>
-                      Show
-                      <select style={{ border:'1px solid #D1D5DB', borderRadius:6, padding:'5px 8px', fontSize:13, fontFamily:'Inter,sans-serif', color:'#374151', cursor:'pointer', outline:'none' }}>
-                        <option>10</option><option>25</option><option>50</option>
-                      </select>
-                      entries
-                    </div>
-                  </div>
-                  <div style={{ position:'relative' }}>
-                    <Search className="h-3.5 w-3.5" style={{ position:'absolute', left:8, top:'50%', transform:'translateY(-50%)', color:'#9CA3AF', pointerEvents:'none' }} />
-                    <input value={searchValue} onChange={e => setSearchValue(e.target.value)} placeholder="Search" style={{ ...S.input, paddingLeft:28, width:200, fontSize:13 }} />
-                  </div>
-                </div>
-                <Table>
-                  <TableHeader>
-                    <TableRow style={{ borderColor:'#E5E7EB' }}>
-                      {['Created','Parameters','Status',''].map((h,i) => (
-                        <TableHead key={i} style={{ fontSize:11, fontWeight:600, color:'#6B7280', textTransform:'uppercase', letterSpacing:'0.06em', fontFamily:'Inter,sans-serif' }}>{h}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {reports.map(r => (
-                      <TableRow key={r.id} className="hover:bg-gray-50 transition-colors" style={{ borderColor:'#F3F4F6' }}>
-                        <TableCell style={{ ...S.cell, whiteSpace:'nowrap' }}>{r.created}</TableCell>
-                        <TableCell style={{ ...S.cell, color:'#6B7280' }}>{r.parameters}</TableCell>
-                        <TableCell style={S.cell}>{r.status}</TableCell>
-                        <TableCell style={{ ...S.cell, textAlign:'right' }}>
-                          <div style={{ display:'inline-flex', gap:8 }}>
-                            <button onClick={() => setReports(prev => prev.filter(x => x.id !== r.id))} style={{ ...S.btnOutline, padding:'5px 12px', fontSize:12, color:'#EF4444', borderColor:'#FCA5A5' }}>Delete</button>
-                            <button onClick={() => toast.success('Downloading report…')} style={{ ...S.btnPrimary, padding:'5px 12px', fontSize:12 }}>Download</button>
+          {activeTab === 'reports' && (
+            <>
+              <div className="wma-toolbar">
+                <div className="wma-toolbar__left">{search('Search reports')}</div>
+              </div>
+              <div className="wma-scroll">
+                <table className="ls-table wma-table">
+                  <thead><tr><th>Created</th><th>Parameters</th><th>Status</th><th className="is-num"><span className="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    {rep.slice.map(r => (
+                      <tr key={r.id}>
+                        <td>{r.created}</td>
+                        <td className="is-trunc-lg is-muted" title={r.parameters}>{r.parameters}</td>
+                        <td>{r.status.startsWith('Completed') ? <StatusBadge label="Completed" /> : r.status}</td>
+                        <td className="is-num">
+                          <div style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                            <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => toast.success('Downloading report')}>
+                              <Download aria-hidden="true" /> Download
+                            </button>
+                            <RowMenu label={`Actions for the ${r.created} report`} items={[{ label: 'Delete report', danger: true, onSelect: () => deleteReport(r) }]} />
                           </div>
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
-                <div style={{ marginTop:12 }}>
-                  <p style={{ fontSize:13, color:'#9CA3AF', fontFamily:'Inter,sans-serif' }}>Showing 1 to {reports.length} of {reports.length} entries</p>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+                    {rep.slice.length === 0 && <tr><td colSpan={4} className="is-empty">{reports.length === 0 ? 'No reports yet.' : `No reports match “${searchValue}”.`}</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <Pager {...rep.pager} />
+            </>
+          )}
+        </section>
       </div>
 
-      {/* Modals */}
-      {viewDetailsRes && <ReservationDetailsModal res={viewDetailsRes} onClose={() => setViewDetailsRes(null)} />}
-      {memberName && <MemberProfileModal name={memberName} onClose={() => setMemberName(null)} />}
+      <ReservationDetailsModal res={viewDetailsRes} onClose={() => setViewDetailsRes(null)} />
+      <MemberProfileModal name={memberName} onClose={() => setMemberName(null)} />
     </div>
   );
 }
