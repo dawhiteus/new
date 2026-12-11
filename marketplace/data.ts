@@ -61,11 +61,8 @@ export const TYPE_PLURAL: Record<SpaceType, string> = {
   desk: 'Desks', meeting: 'Meeting rooms', office: 'Offices', event: 'Event spaces',
 };
 
-export const AMENITIES = [
-  'WiFi', 'Coffee and tea', 'Phone booths', 'Whiteboard', 'Screen', 'Video calls',
-  'Kitchen', 'Reception', 'Step-free access', 'Bike storage', 'Showers', 'Parking',
-  'Printing', 'Pet friendly', '24/7 access', 'Lockers',
-];
+/** A space's own amenities from its Pulse listing; when it lists none, the venue's (all its spaces together). */
+export const amenitiesOf = (sp: Space) => (sp.amenities.length ? sp.amenities : venueOf(sp).amenities);
 
 export const CITIES = PULSE_CITIES;
 export const HOODS_BY_CITY = PULSE_HOODS;

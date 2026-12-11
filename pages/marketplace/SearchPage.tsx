@@ -10,7 +10,7 @@ import { SearchBar } from '../../marketplace/SearchBar';
 import { SaveSearch } from '../../marketplace/SavedSearches';
 import { Dialog, Menu } from '../../marketplace/ui';
 import { PriceRange } from '../../marketplace/PriceRange';
-import { CITIES, isPreferred, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
+import { amenitiesOf, CITIES, isPreferred, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
 import { EMPTY_FILTERS, useStore, type Filters, type Search } from '../../marketplace/store';
 
 const OFFICE = { x: 585, y: 315 };
@@ -54,7 +54,7 @@ export function applyFilters(spaces: Space[], s: Search, f: Filters, left: numbe
       if (f.priceMax && p > f.priceMax) return false;
     }
     if (f.minCapacity && sp.capacity < f.minCapacity) return false;
-    if (f.amenities.length && !f.amenities.every(a => v.amenities.includes(a))) return false;
+    if (f.amenities.length && !f.amenities.every(a => amenitiesOf(sp).includes(a))) return false;
     if (f.hoods.length && !f.hoods.includes(v.hood)) return false;
     return true;
   });
@@ -86,7 +86,7 @@ function FiltersSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const kindPool = without({ kinds: [] });
   const kindCounts = new Map<string, number>(); kindPool.forEach(sp => { const k = venueOf(sp).kind; kindCounts.set(k, (kindCounts.get(k) ?? 0) + 1); });
   const amenPool = without({ amenities: [] });
-  const amenCounts = new Map<string, number>(); amenPool.forEach(sp => venueOf(sp).amenities.forEach(a => amenCounts.set(a, (amenCounts.get(a) ?? 0) + 1)));
+  const amenCounts = new Map<string, number>(); amenPool.forEach(sp => amenitiesOf(sp).forEach(a => amenCounts.set(a, (amenCounts.get(a) ?? 0) + 1)));
   const amenities = Array.from(new Set([...Array.from(amenCounts.keys()), ...draft.amenities])).sort((x, y) => (amenCounts.get(y) ?? 0) - (amenCounts.get(x) ?? 0));
   const toggle = (k: 'amenities' | 'hoods' | 'kinds', v: string) =>
     setDraft(d => ({ ...d, [k]: d[k].includes(v) ? d[k].filter(x => x !== v) : [...d[k], v] }));

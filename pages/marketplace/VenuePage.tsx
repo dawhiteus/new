@@ -97,10 +97,10 @@ export default function VenuePage() {
             {long && <button type="button" className="mk-linkbtn" aria-expanded={more} onClick={() => setMore(m => !m)}>{more ? 'Show less' : 'Read more'}</button>}
           </section>
 
-          <section className="mk-section">
+          {venue.amenities.length > 0 && <section className="mk-section">
             <h3 className="mk-h3">What is included</h3>
             <ul className="mk-amenities">{venue.amenities.map(a => <li key={a}>{a}</li>)}</ul>
-          </section>
+          </section>}
 
           <section className="mk-section">
             <h3 className="mk-h3">Space types</h3>

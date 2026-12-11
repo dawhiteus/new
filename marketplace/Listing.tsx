@@ -8,7 +8,7 @@ import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import { PhotoGrid } from './Gallery';
 import {
-  dayList, galleryOf, isPreferred, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
+  amenitiesOf, dayList, galleryOf, isPreferred, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
@@ -268,12 +268,15 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         <p className="mk-prose">{space.description} {venue.about}</p>
       </section>
 
+      {amenitiesOf(space).length > 0 && (
       <section className="mk-section">
         <h3 className="mk-h3">What is included</h3>
+        {!space.amenities.length && <p className="ls-meta" style={{ margin: '0 0 8px' }}>This space lists no amenities of its own. Across {venue.name}:</p>}
         <ul className="mk-amenities">
-          {venue.amenities.map(a => <li key={a}>{a}</li>)}
+          {amenitiesOf(space).map(a => <li key={a}>{a}</li>)}
         </ul>
       </section>
+      )}
 
       {others.length > 0 && (
         <section className="mk-section">
