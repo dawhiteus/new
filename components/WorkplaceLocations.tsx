@@ -1,9 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { PageHeader } from './PageHeader';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { MapPin, Search, MoreHorizontal, Plus, Check } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter } from './ui/dialog';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from './ui/dropdown-menu';
+import { MapPin, Search, MoreHorizontal, Plus } from 'lucide-react';
 import { toast } from './ui/toast';
+import { confirmAction } from './ui/confirm';
+import { T, Badge } from './wm/ds';
+import '../styles/wm-core-v5.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -38,8 +41,8 @@ interface Brand {
 
 // HQ leases and the licensed dedicated spaces from the License Tracker (San Francisco is set up as a new managed space).
 const MOCK_LOCATIONS: Location[] = [
-  { id: '1', type: 'HQ', venue: 'Tel Tech – New York HQ', description: 'One World Trade Center', city: 'New York', state: 'NY', geofence: true, radius: '25', message: 'Looks like you are searching for space where we have a Tel Tech Office! We\'d love to have you work from our office.', customCTA: true, ctaText: 'Book at Tel Tech', ctaUrl: 'https://tel.tech/bookadesk' },
-  { id: '2', type: 'HQ', venue: 'Tel Tech – Austin HQ', description: 'Congress Tower', city: 'Austin', state: 'TX', geofence: true, radius: '25', message: 'Looks like you are searching for space where we have a Tel Tech Office! We\'d love to have you work from our office.', customCTA: true, ctaText: 'Book at Tel Tech', ctaUrl: 'https://tel.tech/bookadesk' },
+  { id: '1', type: 'HQ', venue: 'Tel Tech – New York HQ', description: 'One World Trade Center', city: 'New York', state: 'NY', geofence: true, radius: '25', message: 'Looks like you are searching for space where we have a Tel Tech office. Book a desk with us before booking elsewhere.', customCTA: true, ctaText: 'Book at Tel Tech', ctaUrl: 'https://tel.tech/bookadesk' },
+  { id: '2', type: 'HQ', venue: 'Tel Tech – Austin HQ', description: 'Congress Tower', city: 'Austin', state: 'TX', geofence: true, radius: '25', message: 'Looks like you are searching for space where we have a Tel Tech office. Book a desk with us before booking elsewhere.', customCTA: true, ctaText: 'Book at Tel Tech', ctaUrl: 'https://tel.tech/bookadesk' },
   { id: '3', type: 'HQ', venue: 'Tel Tech – Sydney Office', description: 'Bligh Street', city: 'Sydney', state: 'NSW', geofence: true, radius: '25', message: '', customCTA: false, ctaText: '', ctaUrl: '' },
   { id: '4', type: 'Preferred', venue: 'IWG – London', description: 'Tel Tech dedicated space · license TT-2025-004', city: 'London', state: 'UK', geofence: true, radius: '10', message: 'Tel Tech has dedicated space here. Book it before booking elsewhere.', customCTA: false, ctaText: '', ctaUrl: '' },
   { id: '5', type: 'Preferred', venue: 'Industrious – Seattle', description: 'Tel Tech dedicated space · license TT-2023-005', city: 'Seattle', state: 'WA', geofence: true, radius: '10', message: 'Tel Tech has dedicated space here. Book it before booking elsewhere.', customCTA: false, ctaText: '', ctaUrl: '' },
@@ -72,88 +75,84 @@ const MOCK_BRANDS: Brand[] = [
   { id: '15', name: 'Endeavor',                       locationCount: 3,  enabled: true },
 ];
 
-// ─── Shared styles ────────────────────────────────────────────────────────────
-
-const S = {
-  input: {
-    fontSize: 14, fontFamily: 'Inter, sans-serif', borderRadius: 8,
-    border: '1px solid #D1D5DB', padding: '9px 12px', width: '100%',
-    outline: 'none', color: '#374151', backgroundColor: '#fff',
-  } as React.CSSProperties,
-  label: {
-    fontSize: 13, fontWeight: 600, color: '#374151',
-    fontFamily: 'Inter, sans-serif', display: 'block', marginBottom: 6,
-  } as React.CSSProperties,
-  cell: {
-    paddingTop: 13, paddingBottom: 13, fontSize: 14,
-    fontFamily: 'Inter, sans-serif', color: '#374151',
-  } as React.CSSProperties,
-  btnPrimary: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px',
-    borderRadius: 8, border: 'none', backgroundColor: '#005B94', color: '#fff',
-    fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer',
-  } as React.CSSProperties,
-  btnOutline: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px',
-    borderRadius: 8, border: '1px solid #D1D5DB', backgroundColor: '#fff',
-    color: '#374151', fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif',
-    cursor: 'pointer',
-  } as React.CSSProperties,
-};
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-      style={{ width: 44, height: 24, borderRadius: 12, flexShrink: 0, backgroundColor: checked ? '#005B94' : '#D1D5DB', border: 'none', cursor: 'pointer', position: 'relative', transition: 'background-color 0.15s', display: 'inline-flex', alignItems: 'center' }}
-    >
-      <span style={{ position: 'absolute', top: 2, left: checked ? 22 : 2, width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', transition: 'left 0.15s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)' }} />
-    </button>
-  );
-}
+// ─── Shared parts (v5.2) ──────────────────────────────────────────────────────
 
 function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-      <Toggle checked={checked} onChange={onChange} />
-      <span style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: '#374151' }}>{label}</span>
+    <label className="wmc-switch" style={{ marginBottom: 0 }}>
+      <input type="checkbox" role="switch" className="ls-toggle" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+/** Row actions: v5.2 menu panel. Destructive items sit last, after a separator. */
+function RowMenu({ name, items }: { name: string; items: { label: string; danger?: boolean; onClick: () => void }[] }) {
+  const safe = items.filter(i => !i.danger);
+  const danger = items.filter(i => i.danger);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="wmc-kebab" aria-label={`Actions for ${name}`}><MoreHorizontal aria-hidden /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {safe.map(item => <DropdownMenuItem key={item.label} onSelect={item.onClick}>{item.label}</DropdownMenuItem>)}
+        {danger.length > 0 && safe.length > 0 && <DropdownMenuSeparator />}
+        {danger.map(item => <DropdownMenuItem key={item.label} variant="destructive" onSelect={item.onClick}>{item.label}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function FormRow({ label, htmlFor, required, error, children }: { label: string; htmlFor?: string; required?: boolean; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="wmc-formrow" style={{ alignItems: 'start' }}>
+      <label className="wmc-label" htmlFor={htmlFor} style={{ margin: 0, paddingTop: 9 }}>{label}{required && <span className="wmc-req" aria-hidden> *</span>}</label>
+      <div>
+        {children}
+        {error && <p className="wmc-error" role="alert">{error}</p>}
+      </div>
     </div>
   );
 }
 
-function RowMenu({ items }: { items: { label: string; danger?: boolean; onClick: () => void }[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    if (open) document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
+type LocForm = { name: string; venue: string; geofence: boolean; radius: string; message: string; customCTA: boolean; ctaText: string; ctaUrl: string };
+
+/** Fields shared by the Add HQ and Edit location modals. */
+function LocationFields({ idPrefix, form, setForm, errors, clearError }: {
+  idPrefix: string; form: LocForm; setForm: React.Dispatch<React.SetStateAction<LocForm>>;
+  errors: { name?: string; venue?: string }; clearError: (k: 'name' | 'venue') => void;
+}) {
   return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button onClick={() => setOpen(o => !o)} style={{ padding: '4px 6px', borderRadius: 6, border: 'none', backgroundColor: 'transparent', cursor: 'pointer', color: '#9CA3AF' }} className="hover:bg-gray-100">
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div style={{ position: 'absolute', right: 0, top: '100%', zIndex: 50, backgroundColor: '#fff', border: '1px solid #E5E7EB', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.10)', minWidth: 120, overflow: 'hidden' }}>
-          {items.map(item => (
-            <button key={item.label} onClick={() => { setOpen(false); item.onClick(); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 14px', fontSize: 13, fontFamily: 'Inter, sans-serif', color: item.danger ? '#EF4444' : '#374151', background: 'none', border: 'none', cursor: 'pointer' }} className={item.danger ? 'hover:bg-red-50' : 'hover:bg-gray-50'}>
-              {item.label}
-            </button>
-          ))}
-        </div>
+    <div style={{ display: 'grid', gap: 14 }}>
+      <FormRow label="Name" htmlFor={`${idPrefix}-name`} required error={errors.name}>
+        <input id={`${idPrefix}-name`} className="ls-input" aria-invalid={!!errors.name} value={form.name} onChange={e => { setForm(f => ({ ...f, name: e.target.value })); clearError('name'); }} />
+      </FormRow>
+      <FormRow label="Venue" htmlFor={`${idPrefix}-venue`} required error={errors.venue}>
+        <input id={`${idPrefix}-venue`} className="ls-input" aria-invalid={!!errors.venue} value={form.venue} onChange={e => { setForm(f => ({ ...f, venue: e.target.value })); clearError('venue'); }} />
+      </FormRow>
+      <ToggleRow label="Geofence" checked={form.geofence} onChange={v => setForm(f => ({ ...f, geofence: v }))} />
+      {form.geofence && (
+        <>
+          <FormRow label="Radius (miles)" htmlFor={`${idPrefix}-radius`}>
+            <input id={`${idPrefix}-radius`} className="ls-input" type="number" inputMode="decimal" value={form.radius} onChange={e => setForm(f => ({ ...f, radius: e.target.value }))} placeholder="50" style={{ maxWidth: 140 }} />
+          </FormRow>
+          <FormRow label="Message" htmlFor={`${idPrefix}-msg`}>
+            <textarea id={`${idPrefix}-msg`} className="ls-input" style={{ minHeight: 72 }} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} placeholder="Shown to members who search near this location" />
+          </FormRow>
+        </>
       )}
-    </div>
-  );
-}
-
-function FormRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 16, alignItems: 'center' }}>
-      <span style={{ fontSize: 14, fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>{label}</span>
-      <div>{children}</div>
+      <ToggleRow label="Custom call to action" checked={form.customCTA} onChange={v => setForm(f => ({ ...f, customCTA: v }))} />
+      {form.customCTA && (
+        <>
+          <FormRow label="Button text" htmlFor={`${idPrefix}-ctatext`}>
+            <input id={`${idPrefix}-ctatext`} className="ls-input" value={form.ctaText} onChange={e => setForm(f => ({ ...f, ctaText: e.target.value }))} />
+          </FormRow>
+          <FormRow label="Button link" htmlFor={`${idPrefix}-ctaurl`}>
+            <input id={`${idPrefix}-ctaurl`} className="ls-input" type="url" value={form.ctaUrl} onChange={e => setForm(f => ({ ...f, ctaUrl: e.target.value }))} placeholder="https://" />
+          </FormRow>
+        </>
+      )}
     </div>
   );
 }
@@ -180,22 +179,28 @@ export function WorkplaceLocations({ onAIAssistantOpen = () => {}, isAIDrawerOpe
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
 
   // Add HQ form
-  const [addHQForm, setAddHQForm] = useState({ name: '', venue: '', geofence: false, radius: '', message: '', customCTA: false, ctaText: '', ctaUrl: '' });
+  const [formErrors, setFormErrors] = useState<{ name?: string; venue?: string }>({});
+  const [prefError, setPrefError] = useState('');
+  const [addHQForm, setAddHQForm] = useState<LocForm>({ name: '', venue: '', geofence: false, radius: '', message: '', customCTA: false, ctaText: '', ctaUrl: '' });
 
   // Add Preferred form
   const [addPrefForm, setAddPrefForm] = useState({ name: '', venueGroup: '' });
 
   // Edit form (seeded from editingLocation)
-  const [editForm, setEditForm] = useState({ name: '', venue: '', geofence: false, radius: '', message: '', customCTA: false, ctaText: '', ctaUrl: '' });
+  const [editForm, setEditForm] = useState<LocForm>({ name: '', venue: '', geofence: false, radius: '', message: '', customCTA: false, ctaText: '', ctaUrl: '' });
 
   const openEdit = (loc: Location) => {
     setEditingLocation(loc);
+    setFormErrors({});
     setEditForm({ name: loc.venue, venue: loc.venue, geofence: loc.geofence, radius: loc.radius, message: loc.message, customCTA: loc.customCTA, ctaText: loc.ctaText, ctaUrl: loc.ctaUrl });
     setModal('edit-location');
   };
 
   const handleSaveEdit = () => {
     if (!editingLocation) return;
+    const errs = { name: editForm.name.trim() ? undefined : 'Enter a name.', venue: editForm.venue.trim() ? undefined : 'Enter the venue.' };
+    setFormErrors(errs);
+    if (errs.name || errs.venue) return;
     setLocations(prev => prev.map(l => l.id === editingLocation.id ? {
       ...l,
       venue: editForm.venue, description: editForm.venue,
@@ -205,11 +210,13 @@ export function WorkplaceLocations({ onAIAssistantOpen = () => {}, isAIDrawerOpe
       ctaUrl: editForm.customCTA ? editForm.ctaUrl : '',
     } : l));
     setModal('none');
-    toast.success('Location updated.');
+    toast.success('Location updated');
   };
 
   const handleAddHQ = () => {
-    if (!addHQForm.name || !addHQForm.venue) return;
+    const errs = { name: addHQForm.name.trim() ? undefined : 'Enter a name.', venue: addHQForm.venue.trim() ? undefined : 'Enter the venue.' };
+    setFormErrors(errs);
+    if (errs.name || errs.venue) return;
     const loc: Location = {
       id: String(Date.now()), type: 'HQ',
       venue: addHQForm.venue, description: addHQForm.venue,
@@ -222,11 +229,11 @@ export function WorkplaceLocations({ onAIAssistantOpen = () => {}, isAIDrawerOpe
     setLocations(prev => [...prev, loc]);
     setAddHQForm({ name: '', venue: '', geofence: false, radius: '', message: '', customCTA: false, ctaText: '', ctaUrl: '' });
     setModal('none');
-    toast.success('HQ location added.');
+    toast.success('HQ added');
   };
 
   const handleAddPreferred = () => {
-    if (!addPrefForm.name) return;
+    if (!addPrefForm.name.trim()) { setPrefError('Enter a name.'); return; }
     const loc: Location = {
       id: String(Date.now()), type: 'Preferred',
       venue: addPrefForm.name, description: addPrefForm.name,
@@ -236,12 +243,25 @@ export function WorkplaceLocations({ onAIAssistantOpen = () => {}, isAIDrawerOpe
     setLocations(prev => [...prev, loc]);
     setAddPrefForm({ name: '', venueGroup: '' });
     setModal('none');
-    toast.success('Preferred location added.');
+    toast.success('Preferred location added');
   };
 
-  const handleRemoveLocation = (id: string) => {
+  const handleRemoveLocation = async (id: string) => {
+    const index = locations.findIndex(l => l.id === id);
+    const loc = locations[index];
+    if (!loc) return;
+    if (!(await confirmAction({
+      title: `Remove ${loc.venue}?`,
+      body: loc.type === 'HQ' ? 'Members will no longer be pointed to this office, and its geofence stops.' : 'It will no longer be promoted to your members.',
+      confirmLabel: 'Remove',
+    }))) return;
     setLocations(prev => prev.filter(l => l.id !== id));
-    toast.info('Location removed.');
+    toast.success(`${loc.venue} removed`, {
+      action: { label: 'Undo', onClick: () => setLocations(prev => {
+        if (prev.some(l => l.id === id)) return prev;
+        const n = [...prev]; n.splice(Math.min(index, n.length), 0, loc); return n;
+      }) },
+    });
   };
 
   const toggleGeofenceInTable = (id: string) => {
@@ -267,371 +287,231 @@ export function WorkplaceLocations({ onAIAssistantOpen = () => {}, isAIDrawerOpe
   );
 
   const TABS = [
-    { id: 'hq-preferred' as TabId, label: 'HQ & Preferred Locations' },
+    { id: 'hq-preferred' as TabId, label: 'HQ and preferred locations' },
     { id: 'brands' as TabId, label: 'Brands' },
   ];
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#f8f9fa' }}>
+    <div className="min-h-screen" style={{ backgroundColor: T.page }}>
       <PageHeader
         variant="light"
         breadcrumb={["Workplace Manager"]}
         icon={<MapPin className="h-6 w-6" />}
         title="Locations"
-        subtitle="Manage the locations your members can access. Curate brands, set preferred locations, and add HQ and Hub locations."
+        subtitle="Manage the locations your members can access: curate brands, set preferred locations, and add HQ and hub locations."
         onAIAssistantOpen={onAIAssistantOpen}
         isAIDrawerOpen={isAIDrawerOpen}
         hideAIButton
       />
 
-      <div style={{ padding: '16px 32px 48px', maxWidth: 1440, margin: '0 auto' }}>
-        <div className="ls-card overflow-hidden">
+      <div className="wmc-body" style={{ paddingTop: 16 }}>
+        <div className="ls-card" style={{ padding: 0, overflow: 'hidden' }}>
 
-          {/* Tab bar */}
-          <div style={{ borderBottom: '1px solid #E5E7EB', padding: '0 20px', display: 'flex', gap: 2 }}>
-            {TABS.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                style={{
-                  padding: '14px 16px 12px', fontSize: 14, fontFamily: 'Inter, sans-serif',
-                  fontWeight: activeTab === tab.id ? 600 : 400,
-                  color: activeTab === tab.id ? '#005B94' : '#6B7280',
-                  background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
-                  borderBottom: activeTab === tab.id ? '2px solid #005B94' : '2px solid transparent',
-                  marginBottom: -1,
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div style={{ padding: '4px 24px 0' }}>
+            <div className="ls-tabs" role="tablist" aria-label="Locations" style={{ overflowX: 'auto' }}>
+              {TABS.map(tab => (
+                <button key={tab.id} type="button" role="tab" id={`loc-tab-${tab.id}`} aria-selected={activeTab === tab.id} aria-controls="loc-panel" onClick={() => setActiveTab(tab.id)} style={{ whiteSpace: 'nowrap' }}>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div style={{ padding: 24 }}>
+          <div id="loc-panel" role="tabpanel" aria-labelledby={`loc-tab-${activeTab}`} style={{ padding: 24 }}>
 
-            {/* ── HQ & Preferred Locations ─────────────────────────────── */}
+            {/* ── HQ and preferred locations ─────────────────────────────── */}
             {activeTab === 'hq-preferred' && (
               <div>
-                {/* Toolbar */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ position: 'relative', flex: 1, maxWidth: 280 }}>
-                    <Search className="h-4 w-4" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', pointerEvents: 'none' }} />
-                    <input value={locationSearch} onChange={e => setLocationSearch(e.target.value)} placeholder="Search locations..." style={{ ...S.input, paddingLeft: 32, fontSize: 13 }} />
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button onClick={() => setModal('add-preferred')} style={S.btnOutline}>
-                      <Plus className="h-3.5 w-3.5" /> Add Preferred Location
-                    </button>
-                    <button onClick={() => setModal('add-hq')} style={S.btnPrimary}>
-                      <Plus className="h-3.5 w-3.5" /> Add HQ
-                    </button>
+                  <label className="wmc-search" style={{ flex: '1 1 220px', maxWidth: 280 }}>
+                    <Search aria-hidden />
+                    <input className="ls-input" value={locationSearch} onChange={e => setLocationSearch(e.target.value)} placeholder="Search locations" aria-label="Search locations" />
+                  </label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" className="ls-btn ls-btn--secondary" onClick={() => { setPrefError(''); setModal('add-preferred'); }}><Plus aria-hidden /> Add preferred location</button>
+                    <button type="button" className="ls-btn ls-btn--primary" onClick={() => { setFormErrors({}); setModal('add-hq'); }}><Plus aria-hidden /> Add HQ</button>
                   </div>
                 </div>
 
-                {/* Table */}
-                <Table>
-                  <TableHeader>
-                    <TableRow style={{ borderColor: '#E5E7EB' }}>
-                      {['Type', 'Venue', 'Description', 'City', 'State', 'Geofence', 'Radius (mi)', ''].map((h, i) => (
-                        <TableHead key={i} style={{ fontSize: 11, fontWeight: 700, color: '#6B7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-                          {h}
-                        </TableHead>
+                <div className="ls-table-wrap" style={{ borderRadius: 10 }}>
+                  <table className="ls-table" style={{ minWidth: 820 }}>
+                    <thead>
+                      <tr>
+                        <th>Type</th><th>Venue</th><th>Description</th><th>City</th><th>State</th><th>Geofence</th><th className="is-num">Radius (mi)</th><th style={{ width: 48 }}><span className="sr-only">Actions</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredLocations.length === 0 ? (
+                        <tr><td colSpan={8} style={{ height: 'auto', padding: 0 }}>
+                          <div className="ls-empty" style={{ padding: '36px 24px' }}>
+                            <strong style={{ color: T.heading }}>No locations found</strong>
+                            <span>{locationSearch ? `Nothing matches “${locationSearch}”.` : 'Add an HQ or a preferred location to get started.'}</span>
+                          </div>
+                        </td></tr>
+                      ) : filteredLocations.map(loc => (
+                        <tr key={loc.id}>
+                          <td><Badge tone={loc.type === 'HQ' ? 'blue' : 'slate'}>{loc.type}</Badge></td>
+                          <td className="is-truncate" title={loc.venue} style={{ maxWidth: 220 }}><strong>{loc.venue}</strong></td>
+                          <td className="is-truncate" title={loc.description} style={{ maxWidth: 240, color: T.secondary }}>{loc.description}</td>
+                          <td style={{ color: T.secondary }}>{loc.city || '—'}</td>
+                          <td style={{ color: T.secondary }}>{loc.state || '—'}</td>
+                          <td>
+                            <label className="ls-check" title={loc.geofence ? 'Geofence on' : 'Geofence off'}>
+                              <input type="checkbox" checked={loc.geofence} onChange={() => toggleGeofenceInTable(loc.id)} aria-label={`Geofence for ${loc.venue}`} />
+                            </label>
+                          </td>
+                          <td className="is-num" style={{ color: T.secondary }}>{loc.geofence && loc.radius ? loc.radius : '—'}</td>
+                          <td style={{ textAlign: 'right' }}>
+                            <RowMenu name={loc.venue} items={[
+                              { label: 'Edit', onClick: () => openEdit(loc) },
+                              { label: 'Remove', danger: true, onClick: () => handleRemoveLocation(loc.id) },
+                            ]} />
+                          </td>
+                        </tr>
                       ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredLocations.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} style={{ textAlign: 'center', padding: 40, fontSize: 14, color: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}>
-                          No locations found.
-                        </TableCell>
-                      </TableRow>
-                    ) : filteredLocations.map(loc => (
-                      <TableRow key={loc.id} className="hover:bg-gray-50 transition-colors" style={{ borderColor: '#F3F4F6' }}>
-                        <TableCell style={S.cell}>
-                          <span style={{
-                            display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 600, fontFamily: 'Inter, sans-serif',
-                            backgroundColor: loc.type === 'HQ' ? '#EFF6FF' : '#F0FDF4',
-                            color: loc.type === 'HQ' ? '#1D4ED8' : '#15803D',
-                          }}>
-                            {loc.type}
-                          </span>
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, fontWeight: 500, maxWidth: 180 }}>
-                          <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loc.venue}</span>
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, color: '#6B7280', maxWidth: 180 }}>
-                          <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loc.description}</span>
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, color: '#6B7280', whiteSpace: 'nowrap' }}>{loc.city}</TableCell>
-                        <TableCell style={{ ...S.cell, color: '#6B7280' }}>{loc.state}</TableCell>
-                        <TableCell style={S.cell}>
-                          <button
-                            onClick={() => toggleGeofenceInTable(loc.id)}
-                            style={{
-                              width: 18, height: 18, borderRadius: 4, border: '2px solid',
-                              borderColor: loc.geofence ? '#005B94' : '#D1D5DB',
-                              backgroundColor: loc.geofence ? '#005B94' : '#fff',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              cursor: 'pointer', padding: 0, flexShrink: 0,
-                            }}
-                          >
-                            {loc.geofence && <Check className="h-3 w-3" style={{ color: '#fff', strokeWidth: 3 }} />}
-                          </button>
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, color: '#6B7280' }}>
-                          {loc.geofence && loc.radius ? loc.radius : ''}
-                        </TableCell>
-                        <TableCell style={{ ...S.cell, textAlign: 'right' }}>
-                          <RowMenu items={[
-                            { label: 'Edit', onClick: () => openEdit(loc) },
-                            { label: 'Remove', danger: true, onClick: () => handleRemoveLocation(loc.id) },
-                          ]} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-
-                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <p style={{ fontSize: 13, color: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}>
-                    Showing {filteredLocations.length} of {locations.length} entries
-                  </p>
+                    </tbody>
+                  </table>
                 </div>
+
+                <p className="ls-meta" style={{ marginTop: 12 }}>Showing {filteredLocations.length} of {locations.length} locations</p>
               </div>
             )}
 
             {/* ── Brands ───────────────────────────────────────────────── */}
             {activeTab === 'brands' && (
-              <div>
-                <div className="ls-subcard p-5">
-                  <p style={{ fontSize: 13, color: '#6B7280', fontFamily: 'Inter, sans-serif', marginBottom: 14 }}>
-                    Manage the coworking brands that are discoverable by your team members.
-                  </p>
+              <section className="wmc-subcard">
+                <h3 className="wmc-h3">Brand access</h3>
+                <p className="wmc-sub" style={{ margin: '6px 0 16px' }}>Choose which coworking brands your team members can find.</p>
 
-                  {/* Segmented control */}
-                  <div style={{ display: 'inline-flex', borderRadius: 8, overflow: 'hidden', border: '1px solid #D1D5DB' }}>
-                    {(['Open', 'Limited', 'None'] as BrandMode[]).map((mode, i) => (
-                      <button
-                        key={mode}
-                        onClick={() => setBrandMode(mode)}
-                        style={{
-                          padding: '8px 20px', fontSize: 14, fontFamily: 'Inter, sans-serif', fontWeight: 500,
-                          border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-                          backgroundColor: brandMode === mode ? '#005B94' : '#fff',
-                          color: brandMode === mode ? '#fff' : '#374151',
-                          borderRight: i < 2 ? '1px solid #D1D5DB' : 'none',
-                        }}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Limited: brand checklist */}
-                  {brandMode === 'Limited' && (
-                    <div style={{ marginTop: 20 }}>
-                      <div style={{ position: 'relative', marginBottom: 12, maxWidth: 280 }}>
-                        <Search className="h-4 w-4" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', pointerEvents: 'none' }} />
-                        <input value={brandSearch} onChange={e => setBrandSearch(e.target.value)} placeholder="Search brands..." style={{ ...S.input, paddingLeft: 32, fontSize: 13 }} />
-                      </div>
-
-                      <Table>
-                        <TableHeader>
-                          <TableRow style={{ borderColor: '#E5E7EB' }}>
-                            <TableHead style={{ width: 48 }}>
-                              <button
-                                onClick={toggleAllBrands}
-                                style={{
-                                  width: 18, height: 18, borderRadius: 4, border: '2px solid',
-                                  borderColor: allBrandsChecked || someBrandsChecked ? '#005B94' : '#D1D5DB',
-                                  backgroundColor: allBrandsChecked ? '#005B94' : '#fff',
-                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                  cursor: 'pointer', padding: 0,
-                                }}
-                              >
-                                {allBrandsChecked && <Check className="h-3 w-3" style={{ color: '#fff', strokeWidth: 3 }} />}
-                                {someBrandsChecked && <span style={{ width: 8, height: 2, backgroundColor: '#005B94', display: 'block' }} />}
-                              </button>
-                            </TableHead>
-                            <TableHead style={{ fontSize: 11, fontWeight: 700, color: '#6B7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Name</TableHead>
-                            <TableHead style={{ fontSize: 11, fontWeight: 700, color: '#6B7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}># Locations</TableHead>
-                            <TableHead />
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {filteredBrands.map(brand => (
-                            <TableRow key={brand.id} className="hover:bg-gray-50 transition-colors" style={{ borderColor: '#F3F4F6' }}>
-                              <TableCell style={S.cell}>
-                                <button
-                                  onClick={() => setBrands(prev => prev.map(b => b.id === brand.id ? { ...b, enabled: !b.enabled } : b))}
-                                  style={{
-                                    width: 18, height: 18, borderRadius: 4, border: '2px solid',
-                                    borderColor: brand.enabled ? '#005B94' : '#D1D5DB',
-                                    backgroundColor: brand.enabled ? '#005B94' : '#fff',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    cursor: 'pointer', padding: 0,
-                                  }}
-                                >
-                                  {brand.enabled && <Check className="h-3 w-3" style={{ color: '#fff', strokeWidth: 3 }} />}
-                                </button>
-                              </TableCell>
-                              <TableCell style={{ ...S.cell, fontWeight: 500 }}>{brand.name}</TableCell>
-                              <TableCell style={{ ...S.cell, color: '#6B7280' }}>
-                                {brand.locationCount === 1 ? '1 location' : `${brand.locationCount} locations`}
-                              </TableCell>
-                              <TableCell style={{ ...S.cell, textAlign: 'right' }}>
-                                <RowMenu items={[{ label: 'Preview', onClick: () => toast.info(`Previewing ${brand.name}`) }]} />
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-
-                      <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <p style={{ fontSize: 13, color: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}>
-                          Showing {filteredBrands.length} of {brands.length} entries
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
-                    <button onClick={() => toast.success('Brand settings saved.')} style={{ ...S.btnPrimary, padding: '9px 22px', fontSize: 14, fontWeight: 600 }}>
-                      Save
-                    </button>
-                  </div>
+                <div className="ls-segmented" role="group" aria-label="Brand access">
+                  {(['Open', 'Limited', 'None'] as BrandMode[]).map(mode => (
+                    <button key={mode} type="button" aria-pressed={brandMode === mode} onClick={() => setBrandMode(mode)}>{mode}</button>
+                  ))}
                 </div>
-              </div>
+
+                {brandMode === 'Limited' && (
+                  <div style={{ marginTop: 20 }}>
+                    <label className="wmc-search" style={{ display: 'block', marginBottom: 12, maxWidth: 280 }}>
+                      <Search aria-hidden />
+                      <input className="ls-input" value={brandSearch} onChange={e => setBrandSearch(e.target.value)} placeholder="Search brands" aria-label="Search brands" />
+                    </label>
+
+                    <div className="ls-table-wrap" style={{ borderRadius: 10 }}>
+                      <table className="ls-table" style={{ minWidth: 480 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ width: 48 }}>
+                              <label className="ls-check">
+                                <input
+                                  type="checkbox"
+                                  aria-label="Select all brands"
+                                  checked={allBrandsChecked}
+                                  ref={el => { if (el) el.indeterminate = someBrandsChecked; }}
+                                  onChange={toggleAllBrands}
+                                />
+                              </label>
+                            </th>
+                            <th>Name</th>
+                            <th className="is-num">Locations</th>
+                            <th style={{ width: 48 }}><span className="sr-only">Actions</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredBrands.length === 0 ? (
+                            <tr><td colSpan={4} style={{ height: 'auto', padding: 0 }}><div className="ls-empty" style={{ padding: 24 }}>No brands match “{brandSearch}”.</div></td></tr>
+                          ) : filteredBrands.map(brand => (
+                            <tr key={brand.id}>
+                              <td>
+                                <label className="ls-check">
+                                  <input type="checkbox" aria-label={brand.name} checked={brand.enabled} onChange={() => setBrands(prev => prev.map(b => b.id === brand.id ? { ...b, enabled: !b.enabled } : b))} />
+                                </label>
+                              </td>
+                              <td className="is-truncate" title={brand.name}><strong>{brand.name}</strong></td>
+                              <td className="is-num" style={{ color: T.secondary }}>{brand.locationCount}</td>
+                              <td style={{ textAlign: 'right' }}>
+                                <RowMenu name={brand.name} items={[{ label: 'Preview', onClick: () => toast.info(`Previewing ${brand.name}`) }]} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <p className="ls-meta" style={{ marginTop: 12 }}>Showing {filteredBrands.length} of {brands.length} brands · {brands.filter(b => b.enabled).length} selected</p>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
+                  <button type="button" className="ls-btn ls-btn--primary" onClick={() => toast.success('Brand settings saved')}>Save</button>
+                </div>
+              </section>
             )}
 
           </div>
         </div>
       </div>
 
-      {/* ── Edit Location modal ──────────────────────────────────────────── */}
+      {/* ── Edit location modal ──────────────────────────────────────────── */}
       <Dialog open={modal === 'edit-location'} onOpenChange={open => { if (!open) setModal('none'); }}>
-        <DialogContent className="max-w-lg p-0 overflow-hidden" style={{ borderRadius: 12 }}>
-          <div style={{ backgroundColor: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 20px' }}>
-            <DialogHeader>
-              <DialogTitle style={{ fontSize: 18, fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>
-                Edit {editingLocation?.type === 'HQ' ? 'HQ' : 'Preferred Location'}
-              </DialogTitle>
-              <DialogDescription className="sr-only">Edit location details</DialogDescription>
-            </DialogHeader>
-          </div>
-          <div style={{ padding: 24 }} className="space-y-4">
-            <FormRow label="Name">
-              <input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} style={S.input} />
-            </FormRow>
-            <FormRow label="Venue">
-              <input value={editForm.venue} onChange={e => setEditForm(f => ({ ...f, venue: e.target.value }))} style={S.input} />
-            </FormRow>
-            <div>
-              <ToggleRow label="Geofence" checked={editForm.geofence} onChange={v => setEditForm(f => ({ ...f, geofence: v }))} />
-            </div>
-            {editForm.geofence && (
-              <FormRow label="Radius (miles)">
-                <input type="number" value={editForm.radius} onChange={e => setEditForm(f => ({ ...f, radius: e.target.value }))} style={S.input} />
-              </FormRow>
-            )}
-            {editForm.geofence && (
-              <FormRow label="Message">
-                <input value={editForm.message} onChange={e => setEditForm(f => ({ ...f, message: e.target.value }))} style={S.input} />
-              </FormRow>
-            )}
-            <div>
-              <ToggleRow label="Custom CTA" checked={editForm.customCTA} onChange={v => setEditForm(f => ({ ...f, customCTA: v }))} />
-            </div>
-            {editForm.customCTA && (
-              <>
-                <FormRow label="CTA Text">
-                  <input value={editForm.ctaText} onChange={e => setEditForm(f => ({ ...f, ctaText: e.target.value }))} style={S.input} />
-                </FormRow>
-                <FormRow label="CTA URL">
-                  <input value={editForm.ctaUrl} onChange={e => setEditForm(f => ({ ...f, ctaUrl: e.target.value }))} style={S.input} />
-                </FormRow>
-              </>
-            )}
-            <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-              <button onClick={handleSaveEdit} style={{ ...S.btnPrimary, padding: '10px 22px', fontSize: 14, fontWeight: 600 }}>Save</button>
-              <button onClick={() => setModal('none')} style={{ ...S.btnOutline, padding: '10px 20px', fontSize: 14 }}>Cancel</button>
-            </div>
-          </div>
+        <DialogContent size="md" className="p-0">
+          <DialogHeader>
+            <DialogTitle>Edit {editingLocation?.type === 'HQ' ? 'HQ' : 'preferred location'}</DialogTitle>
+            <DialogDescription>{editingLocation?.venue}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={e => { e.preventDefault(); handleSaveEdit(); }} style={{ display: 'contents' }}>
+            <DialogBody>
+              <LocationFields idPrefix="loc-edit" form={editForm} setForm={setEditForm} errors={formErrors} clearError={k => setFormErrors(er => ({ ...er, [k]: undefined }))} />
+            </DialogBody>
+            <DialogFooter>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setModal('none')}>Cancel</button>
+              <button type="submit" className="ls-btn ls-btn--primary">Save changes</button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
-      {/* ── Add Preferred Location modal ─────────────────────────────────── */}
+      {/* ── Add preferred location modal ─────────────────────────────────── */}
       <Dialog open={modal === 'add-preferred'} onOpenChange={open => { if (!open) setModal('none'); }}>
-        <DialogContent className="max-w-md p-0 overflow-hidden" style={{ borderRadius: 12 }}>
-          <div style={{ backgroundColor: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 20px' }}>
-            <DialogHeader>
-              <DialogTitle style={{ fontSize: 18, fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>Add Preferred Location</DialogTitle>
-              <DialogDescription className="sr-only">Add a preferred location</DialogDescription>
-            </DialogHeader>
-          </div>
-          <div style={{ padding: 24 }} className="space-y-4">
-            <FormRow label="Name">
-              <input value={addPrefForm.name} onChange={e => setAddPrefForm(f => ({ ...f, name: e.target.value }))} style={S.input} />
-            </FormRow>
-            <FormRow label="Venue Group">
-              <input value={addPrefForm.venueGroup} onChange={e => setAddPrefForm(f => ({ ...f, venueGroup: e.target.value }))} style={S.input} />
-            </FormRow>
-            <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-              <button onClick={handleAddPreferred} disabled={!addPrefForm.name} style={{ ...S.btnPrimary, padding: '10px 22px', fontSize: 14, fontWeight: 600, opacity: !addPrefForm.name ? 0.5 : 1 }}>Save</button>
-              <button onClick={() => setModal('none')} style={{ ...S.btnOutline, padding: '10px 20px', fontSize: 14 }}>Cancel</button>
-            </div>
-          </div>
+        <DialogContent size="sm" className="p-0">
+          <DialogHeader>
+            <DialogTitle>Add preferred location</DialogTitle>
+            <DialogDescription>Preferred locations are shown to members before other results.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={e => { e.preventDefault(); handleAddPreferred(); }} style={{ display: 'contents' }}>
+            <DialogBody>
+              <div style={{ display: 'grid', gap: 14 }}>
+                <FormRow label="Name" htmlFor="loc-pref-name" required error={prefError}>
+                  <input id="loc-pref-name" className="ls-input" autoFocus aria-invalid={!!prefError} value={addPrefForm.name} onChange={e => { setAddPrefForm(f => ({ ...f, name: e.target.value })); setPrefError(''); }} />
+                </FormRow>
+                <FormRow label="Venue group" htmlFor="loc-pref-group">
+                  <input id="loc-pref-group" className="ls-input" value={addPrefForm.venueGroup} onChange={e => setAddPrefForm(f => ({ ...f, venueGroup: e.target.value }))} />
+                </FormRow>
+              </div>
+            </DialogBody>
+            <DialogFooter>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setModal('none')}>Cancel</button>
+              <button type="submit" className="ls-btn ls-btn--primary">Add location</button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* ── Add HQ modal ──────────────────────────────────────────────────── */}
       <Dialog open={modal === 'add-hq'} onOpenChange={open => { if (!open) setModal('none'); }}>
-        <DialogContent className="max-w-md p-0 overflow-hidden" style={{ borderRadius: 12 }}>
-          <div style={{ backgroundColor: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 20px' }}>
-            <DialogHeader>
-              <DialogTitle style={{ fontSize: 18, fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>Add HQ</DialogTitle>
-              <DialogDescription className="sr-only">Add an HQ location</DialogDescription>
-            </DialogHeader>
-          </div>
-          <div style={{ padding: 24 }} className="space-y-4">
-            <FormRow label="Name">
-              <input value={addHQForm.name} onChange={e => setAddHQForm(f => ({ ...f, name: e.target.value }))} style={S.input} />
-            </FormRow>
-            <FormRow label="Venue">
-              <input value={addHQForm.venue} onChange={e => setAddHQForm(f => ({ ...f, venue: e.target.value }))} style={S.input} />
-            </FormRow>
-            <div>
-              <ToggleRow label="Geofence" checked={addHQForm.geofence} onChange={v => setAddHQForm(f => ({ ...f, geofence: v }))} />
-            </div>
-            {addHQForm.geofence && (
-              <>
-                <FormRow label="Radius (miles)">
-                  <input type="number" value={addHQForm.radius} onChange={e => setAddHQForm(f => ({ ...f, radius: e.target.value }))} placeholder="50" style={S.input} />
-                </FormRow>
-                <FormRow label="Message">
-                  <input value={addHQForm.message} onChange={e => setAddHQForm(f => ({ ...f, message: e.target.value }))} style={S.input} />
-                </FormRow>
-              </>
-            )}
-            <div>
-              <ToggleRow label="Custom CTA" checked={addHQForm.customCTA} onChange={v => setAddHQForm(f => ({ ...f, customCTA: v }))} />
-            </div>
-            {addHQForm.customCTA && (
-              <>
-                <FormRow label="CTA Text">
-                  <input value={addHQForm.ctaText} onChange={e => setAddHQForm(f => ({ ...f, ctaText: e.target.value }))} style={S.input} />
-                </FormRow>
-                <FormRow label="CTA URL">
-                  <input value={addHQForm.ctaUrl} onChange={e => setAddHQForm(f => ({ ...f, ctaUrl: e.target.value }))} style={S.input} />
-                </FormRow>
-              </>
-            )}
-            <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-              <button onClick={handleAddHQ} disabled={!addHQForm.name || !addHQForm.venue} style={{ ...S.btnPrimary, padding: '10px 22px', fontSize: 14, fontWeight: 600, opacity: !addHQForm.name || !addHQForm.venue ? 0.5 : 1 }}>Save</button>
-              <button onClick={() => setModal('none')} style={{ ...S.btnOutline, padding: '10px 20px', fontSize: 14 }}>Cancel</button>
-            </div>
-          </div>
+        <DialogContent size="md" className="p-0">
+          <DialogHeader>
+            <DialogTitle>Add HQ</DialogTitle>
+            <DialogDescription>An office of your own that members can book before flex space.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={e => { e.preventDefault(); handleAddHQ(); }} style={{ display: 'contents' }}>
+            <DialogBody>
+              <LocationFields idPrefix="loc-hq" form={addHQForm} setForm={setAddHQForm} errors={formErrors} clearError={k => setFormErrors(er => ({ ...er, [k]: undefined }))} />
+            </DialogBody>
+            <DialogFooter>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setModal('none')}>Cancel</button>
+              <button type="submit" className="ls-btn ls-btn--primary">Add HQ</button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

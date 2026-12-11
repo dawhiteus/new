@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Sparkles, Send, ChevronDown } from 'lucide-react';
+import { X, Sparkles, Send } from 'lucide-react';
+import '../styles/wm-core-v5.css';
 
 interface Message {
   role: 'assistant' | 'user';
@@ -37,6 +38,14 @@ interface DataAssistantProps {
   defaultOpen?: boolean;
 }
 
+const PROMPTS = [
+  'Which market has the highest spend?',
+  'Which team has the lowest adoption?',
+  'What is the peak booking day?',
+];
+
+/** Floating "Ask about this data" panel (v5.2): Deep Sea launcher, non-modal panel, Escape closes and
+ *  returns focus to the launcher. The header drags the panel on desktop. */
 export function DataAssistant({ defaultOpen = false }: DataAssistantProps) {
   const [expanded, setExpanded] = useState(defaultOpen);
   const [messages, setMessages] = useState<Message[]>([{ role: 'assistant', text: SUMMARY }]);
@@ -47,16 +56,36 @@ export function DataAssistant({ defaultOpen = false }: DataAssistantProps) {
   const dragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
   const cardRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages, loading]);
 
+  // Focus the question field on open; give focus back to the launcher on close.
+  useEffect(() => {
+    if (expanded) inputRef.current?.focus();
+    else if (returnFocus.current) { launcherRef.current?.focus(); returnFocus.current = false; }
+  }, [expanded]);
+
+  const close = useCallback(() => { returnFocus.current = true; setExpanded(false); setPos(null); }, []);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [expanded, close]);
+
   const onHeaderMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
+    if ((e.target as HTMLElement).closest('button')) return;
     const rect = cardRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    if (!rect || window.innerWidth <= 600) return;
+    e.preventDefault();
     dragging.current = true;
     dragOffset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }, []);
@@ -72,8 +101,8 @@ export function DataAssistant({ defaultOpen = false }: DataAssistantProps) {
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, []);
 
-  const send = () => {
-    const text = input.trim();
+  const send = (preset?: string) => {
+    const text = (preset ?? input).trim();
     if (!text || loading) return;
     setMessages(m => [...m, { role: 'user', text }]);
     setInput('');
@@ -84,198 +113,45 @@ export function DataAssistant({ defaultOpen = false }: DataAssistantProps) {
     }, 650);
   };
 
-  // ── Collapsed pill ────────────────────────────────────────────────────────────
   if (!expanded) {
     return (
-      <button
-        onClick={() => setExpanded(true)}
-        style={{
-          position: 'fixed', bottom: 28, right: 28, zIndex: 1000,
-          display: 'inline-flex', alignItems: 'center', gap: 7,
-          padding: '10px 18px', borderRadius: 9999,
-          backgroundColor: '#005B94', color: '#fff',
-          border: 'none', cursor: 'pointer',
-          fontSize: 13, fontWeight: 600, fontFamily: 'Inter, sans-serif',
-          boxShadow: '0 4px 20px rgba(0,91,148,0.35)',
-          transition: 'transform 150ms, box-shadow 150ms',
-        }}
-        onMouseEnter={e => {
-          e.currentTarget.style.transform = 'translateY(-2px)';
-          e.currentTarget.style.boxShadow = '0 6px 24px rgba(0,91,148,0.45)';
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.transform = 'none';
-          e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,91,148,0.35)';
-        }}
-      >
-        <Sparkles size={13} />
+      <button ref={launcherRef} type="button" className="wmc-da-launch" aria-haspopup="dialog" onClick={() => setExpanded(true)}>
+        <Sparkles aria-hidden />
         Ask about this data
       </button>
     );
   }
 
-  // ── Expanded card ─────────────────────────────────────────────────────────────
-  const positionStyle: React.CSSProperties = pos
-    ? { position: 'fixed', left: pos.x, top: pos.y }
-    : { position: 'fixed', right: 28, bottom: 28 };
+  const posStyle: React.CSSProperties | undefined = pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined;
 
   return (
-    <div
-      ref={cardRef}
-      style={{
-        ...positionStyle,
-        zIndex: 1000,
-        width: 340,
-        borderRadius: 14,
-        overflow: 'hidden',
-        boxShadow: '0 12px 40px rgba(0,0,0,0.18)',
-        border: '1px solid #E5E7EB',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: '#fff',
-        fontFamily: 'Inter, sans-serif',
-        userSelect: dragging.current ? 'none' : 'auto',
-      }}
-    >
-      {/* Header / drag handle */}
-      <div
-        onMouseDown={onHeaderMouseDown}
-        style={{
-          backgroundColor: '#005B94',
-          padding: '10px 12px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          cursor: 'grab',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <Sparkles size={13} color="#fff" />
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>Data Assistant</span>
+    <div ref={cardRef} className="wmc-da" role="dialog" aria-modal="false" aria-labelledby="wmc-da-title" style={posStyle}>
+      <div className="wmc-da__head" onMouseDown={onHeaderMouseDown} style={{ cursor: 'grab' }}>
+        <div>
+          <h2 id="wmc-da-title" className="wmc-da__title">Ask about this data</h2>
+          <p className="wmc-da__sub">Answers come from the figures on this dashboard</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <button
-            onMouseDown={e => e.stopPropagation()}
-            onClick={() => setExpanded(false)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '3px 5px', color: 'rgba(255,255,255,0.75)', display: 'flex', alignItems: 'center', borderRadius: 5 }}
-            title="Minimise"
-          >
-            <ChevronDown size={15} />
-          </button>
-          <button
-            onMouseDown={e => e.stopPropagation()}
-            onClick={() => { setExpanded(false); setPos(null); }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '3px 5px', color: 'rgba(255,255,255,0.75)', display: 'flex', alignItems: 'center', borderRadius: 5 }}
-            title="Close"
-          >
-            <X size={15} />
-          </button>
-        </div>
+        <button type="button" className="wmc-da__x" aria-label="Close" onClick={close}><X aria-hidden /></button>
       </div>
 
-      {/* Message thread */}
-      <div style={{
-        overflowY: 'auto',
-        padding: '12px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        maxHeight: 360,
-        flexShrink: 0,
-      }}>
+      <div ref={logRef} className="wmc-da__log" aria-live="polite">
         {messages.map((m, i) => (
-          <div key={i} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
-            <div style={{
-              maxWidth: '90%',
-              padding: '8px 11px',
-              borderRadius: m.role === 'user' ? '10px 10px 2px 10px' : '10px 10px 10px 2px',
-              backgroundColor: m.role === 'user' ? '#005B94' : '#F1F5F9',
-              color: m.role === 'user' ? '#fff' : '#374151',
-              fontSize: 12,
-              lineHeight: 1.6,
-            }}>
-              {m.text}
-            </div>
-          </div>
+          <div key={i} className={`wmc-da__msg ${m.role === 'user' ? 'is-user' : 'is-bot'}`}>{m.text}</div>
         ))}
-        {loading && (
-          <div style={{ display: 'flex' }}>
-            <div style={{
-              padding: '8px 12px', borderRadius: '10px 10px 10px 2px',
-              backgroundColor: '#F1F5F9', fontSize: 12, color: '#9CA3AF',
-              display: 'flex', alignItems: 'center', gap: 4,
-            }}>
-              <span style={{ animation: 'pulse 1s infinite' }}>•••</span>
-            </div>
+        {loading && <div className="wmc-da__msg is-bot" style={{ color: 'var(--ls-text-muted)' }}>Thinking…</div>}
+        {messages.length === 1 && (
+          <div className="wmc-da__chips" aria-label="Suggested questions">
+            {PROMPTS.map(p => <button key={p} type="button" className="wmc-da__chip" onClick={() => send(p)}>{p}</button>)}
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
-      {/* Suggested prompts — only shown with single message */}
-      {messages.length === 1 && (
-        <div style={{ padding: '0 12px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-          {[
-            'Which market has the highest spend?',
-            'Which team has the lowest adoption?',
-            'What is the peak booking day?',
-          ].map(p => (
-            <button
-              key={p}
-              onClick={() => { setInput(p); }}
-              style={{
-                textAlign: 'left', padding: '6px 10px', borderRadius: 7,
-                border: '1px solid #E5E7EB', backgroundColor: '#F9FAFB',
-                fontSize: 11, color: '#374151', cursor: 'pointer',
-                fontFamily: 'Inter, sans-serif', lineHeight: 1.4,
-                transition: 'background-color 100ms',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#EFF6FF')}
-              onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#F9FAFB')}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Input */}
-      <div style={{
-        padding: '8px 10px 10px',
-        borderTop: '1px solid #F3F4F6',
-        display: 'flex',
-        gap: 6,
-        alignItems: 'center',
-        flexShrink: 0,
-      }}>
-        <input
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') send(); }}
-          placeholder="Ask a question…"
-          style={{
-            flex: 1, padding: '7px 10px', borderRadius: 8,
-            border: '1px solid #E5E7EB', fontSize: 12,
-            fontFamily: 'Inter, sans-serif', outline: 'none',
-            color: '#374151', backgroundColor: '#FAFAFA',
-          }}
-        />
-        <button
-          onClick={send}
-          disabled={!input.trim() || loading}
-          style={{
-            width: 30, height: 30, borderRadius: 8, border: 'none',
-            cursor: input.trim() && !loading ? 'pointer' : 'default',
-            backgroundColor: input.trim() && !loading ? '#005B94' : '#E5E7EB',
-            color: input.trim() && !loading ? '#fff' : '#9CA3AF',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            flexShrink: 0, transition: 'background-color 150ms',
-          }}
-        >
-          <Send size={13} />
+      <form className="wmc-da__foot" onSubmit={e => { e.preventDefault(); send(); }}>
+        <input ref={inputRef} className="ls-input" value={input} onChange={e => setInput(e.target.value)} placeholder="Ask a question" aria-label="Ask a question" />
+        <button type="submit" className="ls-btn ls-btn--primary" disabled={!input.trim() || loading} aria-label="Send" style={{ height: 36, width: 40, padding: 0, flex: 'none', justifyContent: 'center' }}>
+          <Send size={16} aria-hidden />
         </button>
-      </div>
+      </form>
     </div>
   );
 }

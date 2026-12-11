@@ -3,23 +3,25 @@ import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   Cell, CartesianGrid, PieChart, Pie, ReferenceLine,
 } from 'recharts';
-import { Star, ArrowUpRight, ArrowDownRight, Minus, Search, LayoutDashboard, ArrowRight } from 'lucide-react';
-import { T, Card, Section, CardHead, Badge, FilterButton, btn, th, td, Bar as Progress, axisTick, tooltipStyle, NUM, FONT } from './wm/ds';
+import { Star, ArrowUpRight, ArrowDownRight, Minus, Search, LayoutDashboard, ArrowRight, ChevronDown } from 'lucide-react';
+import { T, Card, Section, CardHead, Badge, btn, th, td, Bar as Progress, axisTick, tooltipStyle, NUM, FONT } from './wm/ds';
 import { PageHeader } from './PageHeader';
 import USActivityHeatmap from './USActivityHeatmap';
 import rawMetros from './data/teltech-metros.json';
 import { DataAssistant } from './DataAssistant';
 import { MONTHLY_RES } from './data/teltechActivity';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from './ui/dropdown-menu';
+import '../styles/wm-core-v5.css';
 
 // ─── Palette ──────────────────────────────────────────────────────────────────
 
-// LS Design System v4 data palette (see ./wm/ds)
+// v5.2 data palette: Ocean scale and slate, no purple (see ./wm/ds)
 const C = {
   navy:    T.ls700,
   blue:    T.ls400,
   teal:    T.ls200,
-  amber:   T.purple,
-  slate:   '#94a3b8',
+  amber:   T.ls300,
+  slate:   T.borderStrong,
   primary: T.ls500,
 };
 
@@ -78,7 +80,7 @@ const SPEND_TABLE = [
   { team: 'Product & Design',    odCount:  112, odSpend:  14800, dedCount:  0, dedSpend:      0 },
 ];
 
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }); };
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 const REVIEWS_TABLE = [
   { name: 'Jamie Chen',     team: 'Tel Tech Enterprise', date: daysAgo(3),  rating: 5, comment: 'N/A' },
   { name: 'Morgan Lee',     team: 'Engineering',         date: daysAgo(8),  rating: 4, comment: 'N/A' },
@@ -215,19 +217,32 @@ function TrendBadge({ value }: { value: number }) {
   return <Badge tone="slate"><Minus size={12} />0.0%</Badge>;
 }
 
-/** Segmented control, as the Term end / Notice date toggle on License Tracker. */
-function Segmented<V extends string>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+/** v5.2 segmented control (.ls-segmented): the selected option is Deep Sea. */
+function Segmented<V extends string>({ value, options, onChange, label }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; label: string }) {
   return (
-    <div style={{ display:'inline-flex', padding:3, gap:2, borderRadius:12, background:T.page, border:`1px solid ${T.border}` }}>
-      {options.map(o => {
-        const on = o.value === value;
-        return (
-          <button key={o.value} onClick={() => onChange(o.value)} style={{ height:28, padding:'0 12px', borderRadius:9, border: on ? `1px solid ${T.border}` : '1px solid transparent', background: on ? '#fff' : 'transparent', boxShadow: on ? '0 1px 2px rgba(0,0,0,.06)' : 'none', color: on ? T.ls500 : T.muted, fontSize:12, fontWeight: on ? 600 : 500, cursor:'pointer', fontFamily:FONT, whiteSpace:'nowrap' }}>
-            {o.label}
-          </button>
-        );
-      })}
+    <div className="ls-segmented" role="group" aria-label={label}>
+      {options.map(o => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
     </div>
+  );
+}
+
+/** v5.2 filter: a menu button showing "Label: <b>Value</b>", options ticked in the menu. */
+function MenuFilter({ label, value, options, onChange }: { label?: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ls-filter wmc-filter" aria-label={label ? `${label}: ${value}` : value}>
+          {label && <span>{label}:</span>}<b>{value}</b><ChevronDown aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {options.map(o => (
+          <DropdownMenuCheckboxItem key={o} checked={o === value} onSelect={() => onChange(o)}>{o}</DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -257,6 +272,11 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
   const [trendPeriod, setTrendPeriod] = useState<'12'|'6'|'3'>('12');
   const [teamFilter, setTeamFilter] = useState('');
   const [perPage, setPerPage] = useState(5);
+  const [region, setRegion] = useState('US');
+  const [teamScope, setTeamScope] = useState('All');
+  const [period, setPeriod] = useState('Last 12 months');
+  const [statusPeriod, setStatusPeriod] = useState('Last 30 days');
+  const [weeklyPeriod, setWeeklyPeriod] = useState('Last 30 days');
 
   const q = teamFilter.toLowerCase();
 
@@ -277,7 +297,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
   const marketMax = Math.max(...MARKETS.map(m => m.total));
 
   const inputStyle: React.CSSProperties = {
-    height:34, borderRadius:10, border:`1px solid ${T.borderStrong}`,
+    height:36, borderRadius:6, border:`1px solid ${T.control}`,
     padding:'0 10px', fontSize:13, fontFamily:FONT, color:T.text, backgroundColor:'#fff', outline:'none',
   };
   const selectStyle: React.CSSProperties = {
@@ -305,16 +325,16 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
         isAIDrawerOpen={isAIDrawerOpen}
         hideAIButton
       >
-        <FilterButton label="Region" value="US" />
-        <FilterButton label="Team" value="All" />
-        <FilterButton label="Period" value="Last 12 months" />
+        <MenuFilter label="Region" value={region} onChange={setRegion} options={['US', 'Canada', 'UK']} />
+        <MenuFilter label="Team" value={teamScope} onChange={setTeamScope} options={['All', ...TEAMS.slice(1).map(t => t[0])]} />
+        <MenuFilter label="Period" value={period} onChange={setPeriod} options={['Last 12 months', 'Last 6 months', 'Last 90 days', 'Last 30 days']} />
       </PageHeader>
 
-      <div style={{ maxWidth:1440, margin:'0 auto', padding:'20px 32px 56px', display:'flex', flexDirection:'column', gap:32 }}>
+      <div className="wmc-body">
 
         {/* ── Portfolio overview ────────────────────────────────────────── */}
         <Section label="Portfolio overview">
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:16 }}>
+          <div className="wmc-grid4">
             {[
               { val: TOTAL_MEMBERS.toLocaleString(),          label:'Active team members',  detail:'Joined and booking',                 tone:'blue' as const },
               { val: TOTAL_RESERVATIONS.toLocaleString(),     label:'Total reservations',   detail:'All space types',             tone:'purple' as const },
@@ -322,7 +342,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
               { val: TOTAL_VENUES.toLocaleString(),           label:'Active venues',        detail:`${METROS.length} metros`,   tone:'amber' as const },
             ].map(({ val, label, detail, tone }) => (
               <Card key={label} pad="20px 22px">
-                <div style={{ fontSize:11, fontWeight:600, letterSpacing:'.06em', textTransform:'uppercase', color:T.muted }}>{label}</div>
+                <div style={{ fontSize:12, fontWeight:600, letterSpacing:'.06em', textTransform:'uppercase', color:T.muted }}>{label}</div>
                 <div style={{ fontSize:30, fontWeight:700, color:T.heading, lineHeight:1.15, margin:'4px 0 2px', letterSpacing:'-0.02em', ...NUM }}>{val}</div>
                 <div style={{ fontSize:12, color:T.muted }}>{detail}</div>
               </Card>
@@ -332,14 +352,14 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
 
         {/* ── Performance ───────────────────────────────────────────────── */}
         <Section label="Performance">
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:16, marginBottom:16 }}>
+          <div className="wmc-grid4" role="group" aria-label="Choose a metric" style={{ marginBottom:16 }}>
             {METRIC_CARDS.map(m => {
               const isActive = activeMetric === m.key;
               return (
-                <button key={m.key} onClick={() => setActiveMetric(m.key)} style={{ textAlign:'left', fontFamily:FONT, backgroundColor:'#fff', borderRadius:16, border: isActive ? `1.5px solid ${T.ls500}` : `1px solid ${T.border}`, boxShadow: isActive ? `0 0 0 4px ${T.ls50}` : T.shadowCard, padding: isActive ? '17.5px 19.5px' : '18px 20px', cursor:'pointer', display:'flex', flexDirection:'column', gap:10, transition:'border-color 150ms, box-shadow 150ms' }}>
+                <button key={m.key} type="button" aria-pressed={isActive} onClick={() => setActiveMetric(m.key)} style={{ textAlign:'left', fontFamily:FONT, backgroundColor:'#fff', borderRadius:16, border: isActive ? `1.5px solid ${T.ls500}` : `1px solid ${T.border}`, boxShadow: isActive ? `0 0 0 4px ${T.ls50}` : T.shadowCard, padding: isActive ? '17.5px 19.5px' : '18px 20px', cursor:'pointer', display:'flex', flexDirection:'column', gap:10, transition:'border-color 150ms, box-shadow 150ms' }}>
                   <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', width:'100%' }}>
                     <div style={{ display:'flex', alignItems:'center', gap:10, minHeight:28 }}>
-                      <span style={{ fontSize:11, fontWeight:600, letterSpacing:'.06em', textTransform:'uppercase', color: isActive ? T.ls500 : T.muted }}>{m.label}</span>
+                      <span style={{ fontSize:12, fontWeight:600, letterSpacing:'.06em', textTransform:'uppercase', color: isActive ? T.ls500 : T.muted }}>{m.label}</span>
                     </div>
                     <TrendBadge value={m.trend} />
                   </div>
@@ -365,7 +385,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                       </div>
                     </div>
                   )}
-                  <div style={{ fontSize:12, color:T.disabled, ...NUM }}>{m.footnote}</div>
+                  <div style={{ fontSize:12, color:T.muted, ...NUM }}>{m.footnote}</div>
                 </button>
               );
             })}
@@ -387,12 +407,12 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                   title={title}
                   sub={subtitle}
                   right={
-                    <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                      <div style={{ position:'relative' }}>
-                        <Search style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', width:14, height:14, color:T.disabled }} />
-                        <input style={{ ...inputStyle, paddingLeft:30, width:180 }} placeholder="Filter teams" value={teamFilter} onChange={e => setTeamFilter(e.target.value)} />
-                      </div>
-                      <select style={{ ...selectStyle, width:130 }} value={perPage} onChange={e => setPerPage(Number(e.target.value))}>
+                    <div className="wmc-headrow">
+                      <label className="wmc-search">
+                        <Search aria-hidden />
+                        <input className="ls-input" style={{ width:180 }} placeholder={activeMetric === 'reviews' ? 'Filter people or teams' : 'Filter teams'} aria-label="Filter teams" value={teamFilter} onChange={e => setTeamFilter(e.target.value)} />
+                      </label>
+                      <select style={{ ...selectStyle, width:130 }} aria-label="Rows per page" value={perPage} onChange={e => setPerPage(Number(e.target.value))}>
                         <option value={5}>5 per page</option>
                         <option value={10}>10 per page</option>
                       </select>
@@ -403,7 +423,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                 {activeMetric === 'adoption' && (() => {
                   const rows = ADOPTION_TABLE.filter(r => !q || r.team.toLowerCase().includes(q)).slice(0, perPage);
                   return (
-                    <table style={tableStyle}>
+                    <div className="wmc-scroll"><table style={tableStyle}>
                       <thead><tr>
                         {['Team','Invited','Joined','Adoption'].map((h, i) => <th key={h} style={{ ...th, paddingLeft: i === 0 ? 24 : 12, paddingRight: i === 3 ? 24 : 12, textAlign: i === 0 ? 'left' : 'right', width: i === 3 ? '32%' : undefined }}>{h}</th>)}
                       </tr></thead>
@@ -425,14 +445,14 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                           <td style={{ ...totalTd, paddingLeft:24 }}>Total</td><td style={{ ...totalTd, textAlign:'right' }}>{INVITED.toLocaleString()}</td><td style={{ ...totalTd, textAlign:'right' }}>{JOINED.toLocaleString()}</td><td style={{ ...totalTd, paddingRight:24, textAlign:'right' }}>{(JOINED / INVITED * 100).toFixed(1)}%</td>
                         </tr>
                       </tbody>
-                    </table>
+                    </table></div>
                   );
                 })()}
 
                 {activeMetric === 'engagement' && (() => {
                   const rows = ENGAGEMENT_TABLE.filter(r => !q || r.team.toLowerCase().includes(q)).slice(0, perPage);
                   return (
-                    <table style={tableStyle}>
+                    <div className="wmc-scroll"><table style={tableStyle}>
                       <thead><tr>
                         {['Team','Employees joined','Employees booked','Engagement'].map((h, i) => <th key={h} style={{ ...th, paddingLeft: i === 0 ? 24 : 12, paddingRight: i === 3 ? 24 : 12, textAlign: i === 0 ? 'left' : 'right', width: i === 3 ? '32%' : undefined }}>{h}</th>)}
                       </tr></thead>
@@ -444,7 +464,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                             <td style={{ ...td, textAlign:'right' }}>{row.booked.toLocaleString()}</td>
                             <td style={{ ...td, paddingRight:24 }}>
                               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                                <div style={{ flex:1 }}><Progress pct={row.pct} color={T.purple} /></div>
+                                <div style={{ flex:1 }}><Progress pct={row.pct} /></div>
                                 <span style={{ width:48, textAlign:'right', fontWeight:500 }}>{row.pct}%</span>
                               </div>
                             </td>
@@ -454,7 +474,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                           <td style={{ ...totalTd, paddingLeft:24 }}>Total</td><td style={{ ...totalTd, textAlign:'right' }}>{JOINED.toLocaleString()}</td><td style={{ ...totalTd, textAlign:'right' }}>{ACTIVE.toLocaleString()}</td><td style={{ ...totalTd, paddingRight:24, textAlign:'right' }}>{Math.round(ACTIVE / JOINED * 100)}%</td>
                         </tr>
                       </tbody>
-                    </table>
+                    </table></div>
                   );
                 })()}
 
@@ -462,7 +482,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                   const rows = SPEND_TABLE.filter(r => !q || r.team.toLowerCase().includes(q)).slice(0, perPage);
                   const bL: React.CSSProperties = { borderLeft:`1px solid ${T.border}` };
                   return (
-                    <table style={tableStyle}>
+                    <div className="wmc-scroll"><table style={tableStyle}>
                       <thead>
                         <tr>
                           <th style={{ ...th, paddingLeft:24, verticalAlign:'bottom' }} rowSpan={2}>Team</th>
@@ -472,7 +492,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                         </tr>
                         <tr>
                           {['Count','Spend','Count','Spend','Count','Spend'].map((h, i) => (
-                            <th key={i} style={{ ...th, fontSize:10, color:T.disabled, padding:'6px 12px', ...(i % 2 === 0 ? bL : {}) }}>{h}</th>
+                            <th key={i} style={{ ...th, fontSize:12, color:T.muted, padding:'6px 12px', ...(i % 2 === 0 ? bL : {}) }}>{h}</th>
                           ))}
                         </tr>
                       </thead>
@@ -495,14 +515,14 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                           <td style={{ ...totalTd, ...bL }}>3,665</td><td style={totalTd}>$639,842</td>
                         </tr>
                       </tbody>
-                    </table>
+                    </table></div>
                   );
                 })()}
 
                 {activeMetric === 'reviews' && (() => {
                   const rows = REVIEWS_TABLE.filter(r => !q || r.name.toLowerCase().includes(q) || r.team.toLowerCase().includes(q)).slice(0, perPage);
                   return (
-                    <table style={tableStyle}>
+                    <div className="wmc-scroll"><table style={tableStyle}>
                       <thead><tr>
                         {['Name','Team','Date','Rating','Comments'].map((h, i) => <th key={h} style={{ ...th, paddingLeft: i === 0 ? 24 : 12 }}>{h}</th>)}
                       </tr></thead>
@@ -513,15 +533,15 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                             <td style={td}>{row.team}</td>
                             <td style={td}>{row.date}</td>
                             <td style={td}>
-                              <span style={{ display:'inline-flex', gap:1 }}>
+                              <span style={{ display:'inline-flex', gap:1 }} role="img" aria-label={`${row.rating} of 5 stars`}>
                                 {[1,2,3,4,5].map(n => <Star key={n} size={13} fill={n <= row.rating ? T.warning : 'none'} color={n <= row.rating ? T.warning : T.borderStrong} />)}
                               </span>
                             </td>
-                            <td style={{ ...td, color: row.comment === 'N/A' ? T.disabled : T.text }}>{row.comment === 'N/A' ? '—' : row.comment}</td>
+                            <td className="wmc-cell-ellipsis" title={row.comment === 'N/A' ? undefined : row.comment} style={{ ...td, color: row.comment === 'N/A' ? T.muted : T.text }}>{row.comment === 'N/A' ? '—' : row.comment}</td>
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   );
                 })()}
               </Card>
@@ -533,12 +553,12 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
         <Section label="Trends">
           <Card pad="20px 24px">
             <CardHead
-              title="Trends over time"
+              title={`${trendMetric.charAt(0).toUpperCase() + trendMetric.slice(1)} over time`}
               sub={<span>Historical performance across key KPIs · <span style={{ color:T.tint.green[2], fontWeight:600 }}>+{pre}{latestDiff}{unit} latest month</span></span>}
               right={
                 <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-                  <Segmented value={trendMetric} onChange={setTrendMetric} options={[{ value:'adoption', label:'Adoption' }, { value:'engagement', label:'Engagement' }, { value:'spend', label:'Spend' }]} />
-                  <Segmented value={trendPeriod} onChange={setTrendPeriod} options={[{ value:'12', label:'12 months' }, { value:'6', label:'6 months' }, { value:'3', label:'3 months' }]} />
+                  <Segmented label="Metric" value={trendMetric} onChange={setTrendMetric} options={[{ value:'adoption', label:'Adoption' }, { value:'engagement', label:'Engagement' }, { value:'spend', label:'Spend' }]} />
+                  <Segmented label="Range" value={trendPeriod} onChange={setTrendPeriod} options={[{ value:'12', label:'12 months' }, { value:'6', label:'6 months' }, { value:'3', label:'3 months' }]} />
                 </div>
               }
             />
@@ -558,14 +578,14 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                 <Area type="monotone" dataKey={trendMetric} stroke={T.ls500} strokeWidth={2} fill={T.ls500} fillOpacity={0.08} dot={{ r:3, fill:T.ls500, strokeWidth:0 }} activeDot={{ r:5 }} />
               </AreaChart>
             </ResponsiveContainer>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:12, marginTop:16 }}>
+            <div className="wmc-grid3" style={{ gap:12, marginTop:16 }}>
               {[
                 { label:'Period average', val:`${pre}${periodAvg}${unit}`, color:T.heading },
                 { label:'Peak',           val:`${pre}${peak}${unit}`,      color:T.heading },
                 { label:'Total growth',   val:`+${growth}%`,          color:T.tint.green[2] },
               ].map(({ label, val, color }) => (
-                <div key={label} style={{ border:`1px solid ${T.border}`, borderRadius:12, padding:'12px 14px' }}>
-                  <div style={{ fontSize:11, fontWeight:600, letterSpacing:'.06em', textTransform:'uppercase', color:T.muted, marginBottom:4 }}>{label}</div>
+                <div key={label} style={{ border:`1px solid ${T.border}`, borderRadius:10, padding:'12px 14px' }}>
+                  <div style={{ fontSize:12, fontWeight:600, letterSpacing:'.06em', textTransform:'uppercase', color:T.muted, marginBottom:4 }}>{label}</div>
                   <div style={{ fontSize:20, fontWeight:700, color, ...NUM }}>{val}</div>
                 </div>
               ))}
@@ -575,7 +595,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
 
         {/* ── Footprint ─────────────────────────────────────────────────── */}
         <Section label="Footprint">
-          <div style={{ display:'grid', gridTemplateColumns:'minmax(0, 2fr) minmax(300px, 1fr)', gap:16 }}>
+          <div className="wmc-split">
             <Card pad="20px 24px">
               <USActivityHeatmap
                 metros={MAP_METROS}
@@ -590,7 +610,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
               <div style={{ display:'flex', flexDirection:'column', flex:1 }}>
                 {MARKETS.map((m, i) => (
                   <div key={m.name} style={{ display:'flex', gap:12, padding:'12px 0', borderTop: i ? `1px solid ${T.hairline}` : 'none' }}>
-                    <span style={{ fontSize:12, color:T.disabled, width:14, paddingTop:1, ...NUM }}>{i + 1}</span>
+                    <span style={{ fontSize:12, color:T.muted, width:14, paddingTop:1, ...NUM }}>{i + 1}</span>
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ display:'flex', justifyContent:'space-between', gap:8 }}>
                         <span style={{ fontSize:13, fontWeight:600, color:T.heading }}>{m.name}</span>
@@ -603,7 +623,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                 ))}
               </div>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', paddingTop:12, borderTop:`1px solid ${T.hairline}` }}>
-                <button style={btn.link}>See all markets <ArrowRight size={14} /></button>
+                <button type="button" style={btn.link}>See all markets <ArrowRight size={14} /></button>
                 <span style={{ fontSize:12, color:T.muted, ...NUM }}>{fmtFull(marketsTotal)} top 5</span>
               </div>
             </Card>
@@ -619,17 +639,17 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
               sub="Ranked by bookings and spend"
               right={<div style={{ textAlign:'right' }}><div style={{ fontSize:20, fontWeight:700, color:T.heading, ...NUM }}>{TOTAL_MEMBERS.toLocaleString()}</div><div style={{ fontSize:12, color:T.muted }}>Total users</div></div>}
             />
-            <table style={tableStyle}>
+            <div className="wmc-scroll"><table style={tableStyle}>
               <thead>
                 <tr>{['#','Employee','Team','Bookings','Spend'].map((h, i) => <th key={h} style={{ ...th, paddingLeft: i === 0 ? 24 : 12, textAlign: i > 2 ? 'right' : 'left', paddingRight: i === 4 ? 24 : 12 }}>{h}</th>)}</tr>
               </thead>
               <tbody>
                 {EMPLOYEES.map(e => (
                   <tr key={e.rank} {...hov}>
-                    <td style={{ ...td, paddingLeft:24, width:40, color:T.disabled }}>{e.rank}</td>
+                    <td style={{ ...td, paddingLeft:24, width:40, color:T.muted }}>{e.rank}</td>
                     <td style={td}>
                       <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                        <span style={{ width:28, height:28, borderRadius:9999, background:T.ls50, color:T.ls700, display:'grid', placeItems:'center', fontSize:11, fontWeight:600 }}>{e.name.split(' ').map(w => w[0]).join('')}</span>
+                        <span style={{ width:28, height:28, borderRadius:9999, background:T.ls50, color:T.ls700, display:'grid', placeItems:'center', fontSize:12, fontWeight:600 }}>{e.name.split(' ').map(w => w[0]).join('')}</span>
                         <span style={{ fontWeight:500, color:T.heading }}>{e.name}</span>
                       </div>
                     </td>
@@ -639,21 +659,21 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <div style={{ padding:'12px 24px' }}>
-              <button style={btn.link}>View all employees <ArrowRight size={14} /></button>
+              <button type="button" style={btn.link}>View all employees <ArrowRight size={14} /></button>
             </div>
           </Card>
         </Section>
 
         {/* ── Usage patterns ────────────────────────────────────────────── */}
         <Section label="Usage patterns">
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }}>
+          <div className="wmc-grid2">
             <Card pad="20px 24px">
               <CardHead
                 title="Bookings by status"
                 sub={`${totalBookings.toLocaleString()} bookings · Last 30 days`}
-                right={<FilterButton value="Last 30 days" />}
+                right={<MenuFilter value={statusPeriod} onChange={setStatusPeriod} options={['Last 30 days', 'Last 90 days', 'Last 12 months']} />}
               />
               <div style={{ display:'flex', height:12, borderRadius:9999, overflow:'hidden', gap:2, margin:'4px 0 20px' }}>
                 {BOOKING_STATUS.map(b => <div key={b.name} title={`${b.name} ${b.pct}%`} style={{ flex:`${b.pct} 0 0`, minWidth:6, background:b.color }} />)}
@@ -676,7 +696,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
               <CardHead
                 title="Weekly usage"
                 sub={`Peak day Tuesday (${WEEKLY_USAGE[1].bookings}) · Last 30 days`}
-                right={<FilterButton value="Last 30 days" />}
+                right={<MenuFilter value={weeklyPeriod} onChange={setWeeklyPeriod} options={['Last 30 days', 'Last 90 days', 'Last 12 months']} />}
               />
               <ResponsiveContainer width="100%" height={170}>
                 <BarChart data={WEEKLY_USAGE} margin={{ top:4, right:4, left:0, bottom:0 }}>
@@ -729,7 +749,7 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                   <div style={{ position:'absolute', inset:0, display:'grid', placeItems:'center', textAlign:'center', pointerEvents:'none' }}>
                     <div>
                       <div style={{ fontSize:22, fontWeight:700, color:T.heading }}>58%</div>
-                      <div style={{ fontSize:11, color:T.muted }}>Individual</div>
+                      <div style={{ fontSize:12, color:T.muted }}>Individual</div>
                     </div>
                   </div>
                 </div>
@@ -750,13 +770,13 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
 
         {/* ── Related tools ─────────────────────────────────────────────── */}
         <Section label="Related tools">
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:16 }}>
+          <div className="wmc-grid3">
             {[
               { tone:'blue' as const,   title:'Scenario Modeler', desc:'Model future portfolio configurations by business unit.' },
               {  tone:'green' as const,  title:'License Tracker',  desc:'Every lease and license, and every decision date, in one place.' },
               {   tone:'purple' as const, title:'Data API',         desc:'Export workplace usage and spend data into your own systems.' },
             ].map(({ tone, title, desc }) => (
-              <div key={title} style={{ display:'flex', alignItems:'flex-start', gap:14, padding:'18px 20px', borderRadius:16, background:'#fff', border:`1px solid ${T.border}`, boxShadow:T.shadowCard, cursor:'pointer', transition:'border-color 150ms' }}
+              <button type="button" key={title} style={{ textAlign:'left', fontFamily:FONT, display:'flex', alignItems:'flex-start', gap:14, padding:'18px 20px', borderRadius:16, background:'#fff', border:`1px solid ${T.border}`, boxShadow:T.shadowCard, cursor:'pointer', transition:'border-color 150ms' }}
                 onMouseEnter={e => (e.currentTarget.style.borderColor=T.ls200)}
                 onMouseLeave={e => (e.currentTarget.style.borderColor=T.border)}
               >
@@ -764,8 +784,8 @@ export function WorkplaceManagerDashboard({ isAIDrawerOpen = false, onAIAssistan
                   <div style={{ fontSize:14, fontWeight:600, color:T.heading, marginBottom:3 }}>{title}</div>
                   <div style={{ fontSize:13, color:T.muted, lineHeight:1.5 }}>{desc}</div>
                 </div>
-                <ArrowRight size={16} color={T.disabled} />
-              </div>
+                <ArrowRight size={16} color={T.muted} />
+              </button>
             ))}
           </div>
         </Section>
