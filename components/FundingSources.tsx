@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { PageHeader } from './PageHeader';
-import { Card, CardContent } from './ui/card';
-import { Badge } from './ui/badge';
-import { Button } from './ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { MoreHorizontal, Plus, CreditCard, Edit, Trash2, Wallet } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { FundingSourceModal } from './FundingSourceModal';
+import { StatusBadge } from './wm/ds';
+import { MoreHorizontal, Plus } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { confirmAction } from './ui/confirm';
+import { toast } from './ui/toast';
+import { FundingSourceModal, FUNDING_TYPES, ACCOUNT_TYPES } from './FundingSourceModal';
 
 interface FundingSource {
   id: string;
@@ -36,9 +35,9 @@ const mockFundingSources: FundingSource[] = [
     type: 'Direct Billing',
     status: 'Active',
     associatedLicenses: 3,
-    bankName: 'Bank of America',
+    bankName: 'Northwind Bank',
     accountNumber: '5483980',
-    routingNumber: '5483980',
+    routingNumber: '990000001',
     accountType: 'Business Checking'
   },
   {
@@ -47,9 +46,9 @@ const mockFundingSources: FundingSource[] = [
     type: 'Corporate Card',
     status: 'Active',
     associatedLicenses: 7,
-    bankName: 'Chase Bank',
+    bankName: 'Contoso Bank',
     accountNumber: '7829456',
-    routingNumber: '7829456',
+    routingNumber: '990000002',
     accountType: 'Business Checking'
   },
   {
@@ -58,9 +57,9 @@ const mockFundingSources: FundingSource[] = [
     type: 'Budget Allocation',
     status: 'Active',
     associatedLicenses: 12,
-    bankName: 'Wells Fargo',
+    bankName: 'Fabrikam Credit Union',
     accountNumber: '3847291',
-    routingNumber: '3847291',
+    routingNumber: '990000003',
     accountType: 'Business Savings'
   },
   {
@@ -69,9 +68,9 @@ const mockFundingSources: FundingSource[] = [
     type: 'Purchase Order',
     status: 'Pending',
     associatedLicenses: 5,
-    bankName: 'Citibank',
+    bankName: 'Harbor Trust',
     accountNumber: '9274638',
-    routingNumber: '9274638',
+    routingNumber: '990000004',
     accountType: 'Business Checking'
   },
   {
@@ -80,9 +79,9 @@ const mockFundingSources: FundingSource[] = [
     type: 'Direct Billing',
     status: 'Inactive',
     associatedLicenses: 0,
-    bankName: 'TD Bank',
+    bankName: 'Lakeview Savings',
     accountNumber: '1847395',
-    routingNumber: '1847395',
+    routingNumber: '990000005',
     accountType: 'Business Checking'
   }
 ];
@@ -100,20 +99,8 @@ export function FundingSources({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<FundingSource | null>(null);
 
-  const getStatusBadgeStyle = (status: string) => {
-    switch (status) {
-      case 'Active':
-        return 'bg-[#ecfdf5] border border-[#a7f3d0] text-[#047857] hover:bg-[#ecfdf5]';
-      case 'Pending':
-        return 'bg-[#fffbeb] border border-[#fde68a] text-[#b45309] hover:bg-[#fffbeb]';
-      case 'Inactive':
-        return 'bg-[#f9fafb] border border-[#e5e7eb] text-[#4b5563] hover:bg-[#f9fafb]';
-      default:
-        return 'bg-[#f9fafb] border border-[#e5e7eb] text-[#4b5563] hover:bg-[#f9fafb]';
-    }
-  };
-
-
+  const labelOf = (list: { value: string; label: string }[], v: string) => list.find((o) => o.value === v)?.label ?? v;
+  const slugOf = (list: { value: string; label: string }[], label?: string) => list.find((o) => o.label === label)?.value ?? '';
 
   const handleAddFundingSource = () => {
     setEditingSource(null);
@@ -125,8 +112,14 @@ export function FundingSources({
     setIsModalOpen(true);
   };
 
-  const handleDeleteFundingSource = (sourceId: string) => {
-    setFundingSources(prev => prev.filter(source => source.id !== sourceId));
+  const handleDeleteFundingSource = async (source: FundingSource) => {
+    const body = source.associatedLicenses > 0
+      ? `${source.associatedLicenses} license${source.associatedLicenses === 1 ? '' : 's'} use it and will need a new funding source.`
+      : 'No licenses use it.';
+    if (!(await confirmAction({ title: `Delete ${source.name}?`, body, confirmLabel: 'Delete' }))) return;
+    const before = fundingSources;
+    setFundingSources(prev => prev.filter(s => s.id !== source.id));
+    toast.success(`${source.name} deleted`, { action: { label: 'Undo', onClick: () => setFundingSources(before) } });
   };
 
   const handleSaveFundingSource = (formData: FundingSourceFormData) => {
@@ -137,11 +130,11 @@ export function FundingSources({
           ? {
               ...source,
               name: formData.name,
-              type: formData.type as FundingSource['type'],
+              type: labelOf(FUNDING_TYPES, formData.type) as FundingSource['type'],
               bankName: formData.bankName,
               accountNumber: formData.accountNumber,
               routingNumber: formData.routingNumber,
-              accountType: formData.accountType,
+              accountType: formData.accountType ? labelOf(ACCOUNT_TYPES, formData.accountType) : undefined,
             }
           : source
       ));
@@ -150,198 +143,102 @@ export function FundingSources({
       const newSource: FundingSource = {
         id: Date.now().toString(),
         name: formData.name,
-        type: formData.type as FundingSource['type'],
+        type: labelOf(FUNDING_TYPES, formData.type) as FundingSource['type'],
         status: 'Active',
         associatedLicenses: 0,
         bankName: formData.bankName,
         accountNumber: formData.accountNumber,
         routingNumber: formData.routingNumber,
-        accountType: formData.accountType,
+        accountType: formData.accountType ? labelOf(ACCOUNT_TYPES, formData.accountType) : undefined,
       };
       setFundingSources(prev => [...prev, newSource]);
     }
+    toast.success(editingSource ? `${formData.name} saved` : `${formData.name} added`);
   };
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-screen" style={{ background: 'var(--ls-surface-page)' }}>
       <PageHeader
         variant="light"
         breadcrumb={["License Administrator"]}
         maxWidth={1280}
-        icon={<Wallet className="h-6 w-6" />}
-        title="Funding Sources"
+        title="Funding sources"
         subtitle="Manage the funding sources used to pay for workspace licenses."
         onAIAssistantOpen={onAIAssistantOpen}
         isAIDrawerOpen={isAIDrawerOpen}
       >
-        <Button 
-          onClick={handleAddFundingSource}
-          className="text-white hover:opacity-90"
-          style={{ fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', backgroundColor: '#005b94', borderRadius: 12, height: 36 }}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Funding Source
-        </Button>
+        <button type="button" className="ls-btn ls-btn--primary" onClick={handleAddFundingSource}>
+          <Plus aria-hidden="true" />
+          Add funding source
+        </button>
       </PageHeader>
 
-      {/* Main Content */}
-      <div className="px-8 pt-4 pb-12 max-w-7xl mx-auto">
-        <Card 
-          className="ls-card overflow-hidden"
-          style={{ borderRadius: 16 }}
-        >
-          <CardContent className="p-0">
-            {/* Funding Sources Table */}
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow 
-                    className="border-b"
-                    style={{ borderColor: '#f3f4f6' }}
-                  >
-                    <TableHead 
-                      className="text-left py-3 px-5"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                    >
-                      Funding Source Name
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-5"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                    >
-                      Type
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-5"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                    >
-                      Status
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-5"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                    >
-                      Associated Licenses
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-5"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                    >
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fundingSources.map((source, index) => (
-                    <TableRow 
-                      key={source.id}
-                      className="border-b hover:bg-gray-50 transition-colors"
-                      style={{ borderColor: '#f3f4f6' }}
-                    >
-                      <TableCell 
-                        className="py-3 px-5"
-                        style={{ fontSize: '13px', fontWeight: 500, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {source.name}
-                      </TableCell>
-                      <TableCell className="py-3 px-5">
-                        <div className="flex items-center gap-2">
-                          <span 
-                            style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                          >
-                            {source.type}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3 px-5">
-                        <Badge 
-                          className={`font-semibold px-2.5 py-0.5 rounded-full ${getStatusBadgeStyle(source.status)}`}
-                          style={{ fontFamily: 'Inter, sans-serif', fontSize: 12 }}
-                        >
-                          {source.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-5"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {source.associatedLicenses} Licenses
-                      </TableCell>
-                      <TableCell className="py-3 px-5">
+      <div className="px-4 sm:px-8 pt-4 pb-12 max-w-7xl mx-auto">
+        <div className="ls-card" style={{ padding: 0, overflow: 'hidden' }}>
+          {fundingSources.length === 0 ? (
+            <div className="ls-empty">
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--ls-text-heading)' }}>No funding sources yet</h3>
+              <p style={{ margin: 0, fontSize: 14 }}>Add a funding source to pay for workspace licenses.</p>
+              <button type="button" className="ls-btn ls-btn--primary" onClick={handleAddFundingSource}>
+                <Plus aria-hidden="true" />
+                Add funding source
+              </button>
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="ls-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Bank</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Licenses</th>
+                    <th style={{ width: 48 }}><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fundingSources.map((source) => (
+                    <tr key={source.id}>
+                      <td className="is-truncate" title={source.name}><strong>{source.name}</strong></td>
+                      <td>{source.type}</td>
+                      <td className="is-truncate" title={source.bankName}>{source.bankName || '—'}</td>
+                      <td><StatusBadge label={source.status} /></td>
+                      <td style={{ textAlign: 'right' }}>{source.associatedLicenses}</td>
+                      <td style={{ textAlign: 'right' }}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="p-1 h-8 w-8">
-                              <MoreHorizontal className="h-4 w-4 text-gray-400" />
-                            </Button>
+                            <button type="button" className="ls-btn ls-btn--ghost ls-btn--icon ls-btn--sm" style={{ width: 32 }} aria-label={`Actions for ${source.name}`}>
+                              <MoreHorizontal aria-hidden="true" />
+                            </button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem 
-                              onClick={() => handleEditFundingSource(source)}
-                              className="flex items-center gap-2 cursor-pointer"
-                            >
-                              <Edit className="h-4 w-4" />
-                              Edit Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem 
-                              onClick={() => handleDeleteFundingSource(source.id)}
-                              className="flex items-center gap-2 cursor-pointer text-red-600 hover:text-red-700"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                              Delete
-                            </DropdownMenuItem>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => handleEditFundingSource(source)}>Edit details</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onSelect={() => { void handleDeleteFundingSource(source); }}>Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
-
-            {/* Empty State for No Funding Sources */}
-            {fundingSources.length === 0 && (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <CreditCard className="w-8 h-8 text-gray-400" />
-                </div>
-                <h3 
-                  className="mb-2"
-                  style={{ fontSize: '16px', fontWeight: 600, fontFamily: 'Inter, sans-serif', color: '#1f2937' }}
-                >
-                  No Funding Sources
-                </h3>
-                <p 
-                  className="mb-4"
-                  style={{ fontSize: '14px', fontWeight: 400, fontFamily: 'Inter, sans-serif', color: '#6B7280' }}
-                >
-                  Set up your first funding source to manage workspace license payments.
-                </p>
-                <Button 
-                  onClick={handleAddFundingSource}
-                  className="bg-primary hover:bg-primary-dark text-primary-foreground"
-                  style={{ fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', backgroundColor: '#005b94', borderRadius: 12, height: 36 }}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Funding Source
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          )}
+        </div>
       </div>
 
-      {/* Funding Source Modal */}
       <FundingSourceModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveFundingSource}
         initialData={editingSource ? {
           name: editingSource.name,
-          type: editingSource.type.toLowerCase().replace(' ', '-'),
+          type: slugOf(FUNDING_TYPES, editingSource.type),
           bankName: editingSource.bankName || '',
           accountNumber: editingSource.accountNumber || '',
           routingNumber: editingSource.routingNumber || '',
-          accountType: editingSource.accountType?.toLowerCase().replace(' ', '-') || '',
+          accountType: slugOf(ACCOUNT_TYPES, editingSource.accountType),
         } : undefined}
         isEditing={!!editingSource}
       />

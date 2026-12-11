@@ -1,25 +1,24 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { StatCard, StatusBadge, selectStyle as dsSelect } from './wm/ds';
+import React, { useState } from 'react';
+import { StatCard, StatusBadge, SelectFilter, T } from './wm/ds';
 import { PageHeader } from './PageHeader';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from './ui/dialog';
-import { Textarea } from './ui/textarea';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './ui/table';
-import { ListTodo, ChevronsUpDown, MoreHorizontal } from 'lucide-react';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import { confirmAction } from './ui/confirm';
+import { ListTodo, ChevronsUpDown, ChevronUp, ChevronDown, MoreHorizontal, Plus, AlertCircle } from 'lucide-react';
 import { toast } from './ui/toast';
 import { LICENSE_TASKS } from './data/licenseOps';
 
@@ -58,61 +57,38 @@ function isOverdue(dueDate: string): boolean {
   return new Date(dueDate + 'T00:00:00') < new Date(new Date().toDateString());
 }
 
+/** "Nov 8", with the year added when it is not this year. */
 function formatDate(d: string): string {
   if (!d) return '—';
-  const [y, m, dd] = d.split('-');
-  return `${m}/${dd}/${y}`;
+  const date = new Date(d + 'T00:00:00');
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function formatDateLong(d: string): string {
-  if (!d) return '—';
-  return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
+// ── Row menu ──────────────────────────────────────────────────────────────────
 
-// ── Inline row menu ───────────────────────────────────────────────────────────
-
-function RowMenu({ onViewDetails, onRemove }: { onViewDetails: () => void; onRemove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    if (open) document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
+function RowMenu({ label, onViewDetails, onRemove }: { label: string; onViewDetails: () => void; onRemove: () => void }) {
   return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button
-        onClick={() => setOpen(o => !o)}
-        style={{ padding: '4px 6px', borderRadius: '6px', border: 'none', backgroundColor: 'transparent', cursor: 'pointer', color: '#9CA3AF' }}
-        className="hover:bg-gray-100"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div style={{ position: 'absolute', right: 0, top: '100%', zIndex: 50, backgroundColor: '#fff', border: '1px solid #E5E7EB', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.10)', minWidth: '140px', overflow: 'hidden' }}>
-          <button
-            onClick={() => { setOpen(false); onViewDetails(); }}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 14px', fontSize: '13px', fontFamily: 'Inter, sans-serif', color: '#374151', background: 'none', border: 'none', cursor: 'pointer' }}
-            className="hover:bg-gray-50"
-          >
-            View Details
-          </button>
-          <button
-            onClick={() => { setOpen(false); onRemove(); }}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 14px', fontSize: '13px', fontFamily: 'Inter, sans-serif', color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer' }}
-            className="hover:bg-red-50"
-          >
-            Remove
-          </button>
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ls-btn ls-btn--ghost ls-btn--icon ls-btn--sm" style={{ width: 32 }} aria-label={`Actions for ${label}`}>
+          <MoreHorizontal aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onViewDetails}>View details</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onRemove}>Remove task</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
+
+const FieldError = ({ children }: { children: React.ReactNode }) => (
+  <span className="ls-error" role="alert"><AlertCircle aria-hidden="true" style={{ width: 14, height: 14 }} />{children}</span>
+);
+
+const EMPTY_FORM = { task: '', licenseId: '', type: 'Operational' as 'Operational' | 'Setup', dueDate: '', assignTo: '', description: '' };
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -143,13 +119,15 @@ export function Tasks({ onAIAssistantOpen = () => {}, isAIDrawerOpen = false }: 
 
   // New task modal
   const [showNew, setShowNew] = useState(false);
-  const [newForm, setNewForm] = useState({ task: '', licenseId: '', type: 'Operational' as 'Operational' | 'Setup', dueDate: '', assignTo: '', description: '' });
+  const [newForm, setNewForm] = useState(EMPTY_FORM);
+  const [triedCreate, setTriedCreate] = useState(false);
 
   // ── Derived ──────────────────────────────────────────────────────────────
   const openTasks    = tasks.filter(t => t.status === 'Open');
   const overdueTasks = tasks.filter(t => t.status === 'Open' && isOverdue(t.dueDate));
   const uniqueLicenses  = Array.from(new Set(tasks.map(t => t.licenseId)));
   const uniqueAssignees = Array.from(new Set(tasks.map(t => t.assignedTo).filter(Boolean)));
+  const filtersOn = !!(filterLicense || filterType || filterAssignee || filterStatus);
 
   const visible = tasks
     .filter(t => !filterLicense  || t.licenseId === filterLicense)
@@ -167,6 +145,8 @@ export function Tasks({ onAIAssistantOpen = () => {}, isAIDrawerOpen = false }: 
     else { setSortKey(key); setSortAsc(true); }
   };
 
+  const clearFilters = () => { setFilterLicense(''); setFilterType(''); setFilterAssignee(''); setFilterStatus(''); };
+
   // ── Actions ───────────────────────────────────────────────────────────────
   const openDetail = (task: Task) => {
     setDetailTask(task);
@@ -183,29 +163,51 @@ export function Tasks({ onAIAssistantOpen = () => {}, isAIDrawerOpen = false }: 
         ? { ...t, dueDate: editDueDate, assignedTo: editAssignedTo, status: editStatus }
         : t
     ));
-    toast.success('Task updated.');
+    toast.success('Task updated');
     setDetailTask(null);
   };
 
   const handleAddNote = (id: string) => {
     if (!noteInput.trim()) return;
-    const note: Note = { text: noteInput.trim(), timestamp: new Date().toLocaleString() };
+    const note: Note = { text: noteInput.trim(), timestamp: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) };
     setTasks(prev => prev.map(t => t.id === id ? { ...t, notes: [...t.notes, note] } : t));
     setDetailTask(prev => prev?.id === id ? { ...prev, notes: [...prev.notes, note] } : prev);
     setNoteInput('');
   };
 
-  const handleRemove = (id: string) => {
-    setTasks(prev => prev.filter(t => t.id !== id));
-    toast.info('Task removed.');
+  const handleRemove = async (task: Task) => {
+    const ok = await confirmAction({
+      title: `Remove "${task.task}"?`,
+      body: `The task for ${task.licenseId} and its notes are removed from the list.`,
+      confirmLabel: 'Remove task',
+    });
+    if (!ok) return;
+    let index = -1;
+    setTasks(prev => {
+      index = prev.findIndex(t => t.id === task.id);
+      return prev.filter(t => t.id !== task.id);
+    });
+    toast.success('Task removed', {
+      action: {
+        label: 'Undo',
+        onClick: () => setTasks(prev => {
+          if (prev.some(t => t.id === task.id)) return prev;
+          const next = [...prev];
+          next.splice(index < 0 ? 0 : Math.min(index, next.length), 0, task);
+          return next;
+        }),
+      },
+    });
   };
 
+  const closeNew = () => { setShowNew(false); setTriedCreate(false); setNewForm(EMPTY_FORM); };
+
   const handleCreateTask = () => {
-    if (!newForm.task || !newForm.dueDate) return;
+    if (!newForm.task.trim() || !newForm.dueDate) { setTriedCreate(true); return; }
     const task: Task = {
       id: String(Date.now()),
       licenseId: newForm.licenseId || 'LIC-MANUAL',
-      task: newForm.task,
+      task: newForm.task.trim(),
       type: newForm.type,
       trigger: newForm.description,
       action: '',
@@ -215,407 +217,331 @@ export function Tasks({ onAIAssistantOpen = () => {}, isAIDrawerOpen = false }: 
       notes: [],
     };
     setTasks(prev => [task, ...prev]);
-    setNewForm({ task: '', licenseId: '', type: 'Operational', dueDate: '', assignTo: '', description: '' });
-    setShowNew(false);
-    toast.success(`Task "${task.task}" created.`);
+    closeNew();
+    toast.success(`Task "${task.task}" created`);
   };
 
-  // ── Styles ────────────────────────────────────────────────────────────────
-  const selectStyle = dsSelect;
+  const taskError = triedCreate && !newForm.task.trim() ? 'Enter a task name' : '';
+  const dueError = triedCreate && !newForm.dueDate ? 'Choose a due date' : '';
 
-  const SortHeader = ({ label, sortId }: { label: string; sortId: SortKey }) => (
-    <TableHead
-      onClick={() => handleSort(sortId)}
-      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none', paddingTop: 12, paddingBottom: 12 }}
-    >
-      <span className="flex items-center gap-1">{label}<ChevronsUpDown className="h-3 w-3" style={{ color: '#d1d5db' }} /></span>
-    </TableHead>
-  );
+  // ── Table header ──────────────────────────────────────────────────────────
+  const SortHeader = ({ label, sortId }: { label: string; sortId: SortKey }) => {
+    const on = sortKey === sortId;
+    const Icon = !on ? ChevronsUpDown : sortAsc ? ChevronUp : ChevronDown;
+    return (
+      <th aria-sort={on ? (sortAsc ? 'ascending' : 'descending') : 'none'} style={{ padding: 0 }}>
+        <button
+          type="button"
+          onClick={() => handleSort(sortId)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 40, width: '100%', padding: '0 12px', border: 0, background: 'none', font: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', color: on ? T.heading : 'inherit', cursor: 'pointer' }}
+        >
+          {label}
+          <Icon aria-hidden="true" style={{ width: 12, height: 12, color: on ? T.ls500 : T.disabled }} />
+        </button>
+      </th>
+    );
+  };
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--surface-page, #F9FAFB)' }}>
+    <div className="min-h-screen" style={{ backgroundColor: 'var(--ls-surface-page)' }}>
       <PageHeader
         variant="light"
         breadcrumb={["License Administrator"]}
         maxWidth={1280}
         icon={<ListTodo className="h-6 w-6" />}
         title="Tasks"
-        subtitle="Review upcoming expirations, overdue payments, and setup tasks that require your attention."
+        subtitle="Review upcoming expirations, overdue payments and setup tasks that need your attention."
         onAIAssistantOpen={onAIAssistantOpen}
         isAIDrawerOpen={isAIDrawerOpen}
       >
-        <button type="button" onClick={() => setShowNew(true)} style={{ height: 36, padding: '0 16px', borderRadius: 12, border: '1px solid #005b94', backgroundColor: '#005b94', color: '#fff', fontSize: 13, fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }} className="hover:opacity-90">Add Task</button>
+        <button type="button" onClick={() => setShowNew(true)} className="ls-btn ls-btn--primary">
+          <Plus aria-hidden="true" />Add task
+        </button>
       </PageHeader>
 
-      <div className="px-8 pt-4 pb-12 max-w-7xl mx-auto space-y-5">
+      <div className="px-4 sm:px-8 pt-4 pb-12 max-w-7xl mx-auto space-y-5">
 
         {/* Metric cards */}
-        <div className="grid grid-cols-2 gap-4">
-          <StatCard label="Open tasks" value={String(openTasks.length)} detail="Awaiting action across all licenses" tone="amber" />
-          <StatCard label="Overdue tasks" value={String(overdueTasks.length)} detail="Past their due date" tone="red" valueColor={overdueTasks.length ? '#b91c1c' : undefined} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <StatCard label="Open tasks" value={String(openTasks.length)} detail="Awaiting action across all licenses" />
+          <StatCard label="Overdue tasks" value={String(overdueTasks.length)} detail="Past their due date" valueColor={overdueTasks.length ? T.tint.red[2] : undefined} />
         </div>
 
         {/* Table card */}
-        <div className="ls-card overflow-hidden [&_th:first-child]:pl-5 [&_td:first-child]:pl-5 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4">
+        <div className="ls-card" style={{ padding: 0, overflow: 'hidden' }}>
 
-          {/* Filters + Add Task */}
-          <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: '#f3f4f6' }}>
+          {/* Filters */}
+          <div className="ls-table-head">
             <div className="flex items-center gap-2 flex-wrap">
-              <select value={filterLicense} onChange={e => setFilterLicense(e.target.value)} style={selectStyle}>
-                <option value="">All Licenses</option>
-                {uniqueLicenses.map(l => <option key={l} value={l}>{l}</option>)}
-              </select>
-              <select value={filterType} onChange={e => setFilterType(e.target.value)} style={selectStyle}>
-                <option value="">All Types</option>
-                <option value="Operational">Operational</option>
-                <option value="Setup">Setup</option>
-              </select>
-              <select value={filterAssignee} onChange={e => setFilterAssignee(e.target.value)} style={selectStyle}>
-                <option value="">All Assignees</option>
-                {uniqueAssignees.map(a => <option key={a} value={a}>{a}</option>)}
-              </select>
-              <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={selectStyle}>
-                <option value="">All Statuses</option>
-                <option value="Open">Open</option>
-                <option value="Completed">Completed</option>
-              </select>
+              <SelectFilter value={filterLicense} onChange={setFilterLicense} allLabel="All licenses" options={uniqueLicenses} />
+              <SelectFilter value={filterType} onChange={setFilterType} allLabel="All types" options={['Operational', 'Setup']} />
+              <SelectFilter value={filterAssignee} onChange={setFilterAssignee} allLabel="All assignees" options={uniqueAssignees} />
+              <SelectFilter value={filterStatus} onChange={setFilterStatus} allLabel="All statuses" options={['Open', 'Completed']} />
+              {filtersOn && <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={clearFilters}>Clear filters</button>}
             </div>
+            <span className="ls-meta" style={{ fontSize: 13, color: T.muted }}>{visible.length} of {tasks.length} tasks</span>
           </div>
 
           {/* Table */}
-          <Table>
-            <TableHeader>
-              <TableRow style={{ borderColor: '#f3f4f6' }}>
-                <SortHeader label="License ID"  sortId="licenseId" />
-                <SortHeader label="Task"        sortId="task" />
-                <SortHeader label="Type"        sortId="type" />
-                <SortHeader label="Trigger"     sortId="trigger" />
-                <SortHeader label="Due Date"    sortId="dueDate" />
-                <SortHeader label="Assigned To" sortId="assignedTo" />
-                <SortHeader label="Status"      sortId="status" />
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map(task => {
-                const overdue = task.status === 'Open' && isOverdue(task.dueDate);
-                return (
-                  <TableRow key={task.id} className="border-b hover:bg-gray-50 transition-colors" style={{ borderColor: '#F3F4F6' }}>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12, fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>
-                      {task.licenseId}
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12, fontSize: '13px', color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      {task.task}
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12, fontSize: '13px', color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      {task.type}
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12, maxWidth: 190, width: 190 }}>
-                      {task.trigger ? (
-                        <span style={{ display: 'block', fontSize: '13px', color: '#6B7280', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'default' }} title={task.trigger}>
-                          {task.trigger}
-                        </span>
-                      ) : null}
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12, fontSize: '13px', color: overdue ? '#b91c1c' : '#374151', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', fontWeight: overdue ? 500 : 400 }}>
-                      {task.dueDate ? formatDate(task.dueDate) : <span style={{ color: '#D1D5DB' }}>—</span>}
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12 }}>
-                      {task.assignedTo
-                        ? <span style={{ fontSize: '13px', color: '#374151', fontFamily: 'Inter, sans-serif' }}>{task.assignedTo}</span>
-                        : (
-                          <button
-                            onClick={() => openDetail(task)}
-                            className="flex items-center gap-1 hover:bg-gray-50 transition-colors"
-                            style={{ height: 28, padding: '0 12px', fontSize: '12px', fontWeight: 600, color: '#005b94', fontFamily: 'Inter, sans-serif', border: '1px solid #99c7e3', borderRadius: 10, background: '#fff', cursor: 'pointer' }}
-                          >
-                            Assign
-                          </button>
-                        )
-                      }
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12 }}>
-                      <StatusBadge label={task.status} tone={task.status === 'Completed' ? 'green' : overdue ? 'red' : 'amber'} />
-                    </TableCell>
-
-                    <TableCell style={{ paddingTop: 12, paddingBottom: 12, textAlign: 'right' }}>
-                      <RowMenu
-                        onViewDetails={() => openDetail(task)}
-                        onRemove={() => handleRemove(task.id)}
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="ls-table" style={{ minWidth: 960 }}>
+              <thead>
+                <tr>
+                  <SortHeader label="License ID"  sortId="licenseId" />
+                  <SortHeader label="Task"        sortId="task" />
+                  <SortHeader label="Type"        sortId="type" />
+                  <SortHeader label="Trigger"     sortId="trigger" />
+                  <SortHeader label="Due"         sortId="dueDate" />
+                  <SortHeader label="Assigned to" sortId="assignedTo" />
+                  <SortHeader label="Status"      sortId="status" />
+                  <th style={{ width: 56 }}><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(task => {
+                  const overdue = task.status === 'Open' && isOverdue(task.dueDate);
+                  return (
+                    <tr key={task.id}>
+                      <td><strong>{task.licenseId}</strong></td>
+                      <td className="is-truncate" title={task.task}>
+                        <button type="button" onClick={() => openDetail(task)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: T.ls500, fontWeight: 600, cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {task.task}
+                        </button>
+                      </td>
+                      <td>{task.type}</td>
+                      <td className="is-truncate" title={task.trigger || undefined} style={{ maxWidth: 220, color: T.secondary }}>
+                        {task.trigger || <span style={{ color: T.disabled }}>—</span>}
+                      </td>
+                      <td style={{ color: overdue ? T.tint.red[2] : undefined, fontWeight: overdue ? 600 : undefined }}>
+                        {task.dueDate ? formatDate(task.dueDate) : <span style={{ color: T.disabled }}>—</span>}
+                      </td>
+                      <td className="is-truncate" title={task.assignedTo || undefined}>
+                        {task.assignedTo
+                          ? task.assignedTo
+                          : <button type="button" onClick={() => openDetail(task)} className="ls-btn ls-btn--secondary ls-btn--sm" style={{ height: 28, fontSize: 13 }}>Assign</button>
+                        }
+                      </td>
+                      <td>
+                        <StatusBadge label={overdue ? 'Overdue' : task.status} tone={task.status === 'Completed' ? 'green' : overdue ? 'red' : 'amber'} />
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <RowMenu
+                          label={task.task}
+                          onViewDetails={() => openDetail(task)}
+                          onRemove={() => handleRemove(task)}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {visible.length === 0 && (
-            <div className="text-center py-14">
-              <p style={{ fontSize: '15px', color: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}>No tasks match the current filters.</p>
+            <div className="ls-empty">
+              <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: T.heading }}>No tasks match these filters</p>
+              {filtersOn
+                ? <button type="button" className="ls-btn ls-btn--secondary" onClick={clearFilters}>Clear filters</button>
+                : <p style={{ margin: 0, fontSize: 14 }}>New tasks appear here as licenses near notice dates or payments fall due.</p>}
             </div>
           )}
         </div>
       </div>
 
-      {/* ── Task Details modal ──────────────────────────────────────────────── */}
-      {detailTask && (
-        <Dialog open={!!detailTask} onOpenChange={open => { if (!open) setDetailTask(null); }}>
-          <DialogContent className="max-w-sm p-0 overflow-hidden" style={{ borderRadius: '12px' }}>
-            {/* Blue header */}
-            <div style={{ backgroundColor: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 20px' }}>
-              <DialogHeader>
-                <DialogTitle style={{ fontSize: '18px', fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>
-                  Task Details
-                </DialogTitle>
-                <DialogDescription style={{ fontSize: '12px', color: '#6b7280', fontFamily: 'Inter, sans-serif' }}>
-                  {detailTask.licenseId}
-                </DialogDescription>
-              </DialogHeader>
-            </div>
-
-            {/* Body */}
-            <div style={{ padding: '20px' }} className="space-y-4">
-
-              {/* Status — editable */}
-              <div className="flex items-center justify-between">
-                <span style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Status</span>
-                <select
-                  value={editStatus}
-                  onChange={e => setEditStatus(e.target.value as TaskStatus)}
-                  style={{
-                    fontSize: '12px', fontWeight: 500, fontFamily: 'Inter, sans-serif',
-                    padding: '3px 24px 3px 10px', borderRadius: '20px',
-                    border: '1px solid transparent', cursor: 'pointer', appearance: 'auto',
-                    backgroundColor: editStatus === 'Completed' ? '#DCFCE7' : '#FEF3C7',
-                    color: editStatus === 'Completed' ? '#166534' : '#92400E',
-                  }}
-                >
-                  <option value="Open">Open</option>
-                  <option value="Completed">Completed</option>
-                </select>
-              </div>
-
-              {/* Due Date — editable */}
-              <div className="flex items-center justify-between">
-                <span style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Due Date</span>
-                <input
-                  type="date"
-                  value={editDueDate}
-                  onChange={e => setEditDueDate(e.target.value)}
-                  style={{
-                    fontSize: '14px', fontFamily: 'Inter, sans-serif',
-                    color: editDueDate && isOverdue(editDueDate) && editStatus === 'Open' ? '#EF4444' : '#374151',
-                    border: '1px solid #D1D5DB', borderRadius: '6px', padding: '3px 6px', outline: 'none', cursor: 'pointer',
-                  }}
-                />
-              </div>
-
-              {/* Assigned To — editable */}
-              <div className="flex items-center justify-between gap-4">
-                <span style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>Assigned To</span>
-                <input
-                  type="text"
-                  value={editAssignedTo}
-                  onChange={e => setEditAssignedTo(e.target.value)}
-                  placeholder="email@company.com"
-                  style={{ fontSize: '14px', fontFamily: 'Inter, sans-serif', color: '#374151', border: '1px solid #D1D5DB', borderRadius: '6px', padding: '3px 8px', outline: 'none', width: '100%', maxWidth: 200 }}
-                />
-              </div>
-
-              {/* Action chip */}
-              {detailTask.action && (
-                <div style={{ backgroundColor: '#EFF6FF', padding: '10px 14px', borderRadius: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1D4ED8', fontFamily: 'Inter, sans-serif' }}>
-                    {detailTask.action}
-                  </span>
-                </div>
-              )}
-
-              {/* Type */}
-              {detailTask.type && (
-                <div>
-                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif', marginBottom: 2 }}>Type</p>
-                  <p style={{ fontSize: '14px', color: '#6B7280', fontFamily: 'Inter, sans-serif' }}>{detailTask.type}</p>
-                </div>
-              )}
-
-              {/* Trigger */}
-              {detailTask.trigger && (
-                <div>
-                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif', marginBottom: 2 }}>Trigger</p>
-                  <p style={{ fontSize: '14px', color: '#6B7280', fontFamily: 'Inter, sans-serif' }}>{detailTask.trigger}</p>
-                </div>
-              )}
-
-              {/* Existing notes */}
-              {detailTask.notes.length > 0 && (
-                <div className="space-y-2">
-                  {detailTask.notes.map((n, i) => (
-                    <div key={i} style={{ backgroundColor: '#F9FAFB', padding: '8px 12px', borderRadius: '6px', border: '1px solid #E5E7EB' }}>
-                      <p style={{ fontSize: '13px', color: '#374151', fontFamily: 'Inter, sans-serif' }}>{n.text}</p>
-                      <p style={{ fontSize: '10px', color: '#9CA3AF', fontFamily: 'Inter, sans-serif', marginTop: 2 }}>{n.timestamp}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Add note */}
-              <div>
-                <p style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif', marginBottom: 6 }}>Notes</p>
-                <Textarea
-                  value={noteInput}
-                  onChange={e => setNoteInput(e.target.value)}
-                  placeholder="Enter note"
-                  style={{ fontSize: '13px', fontFamily: 'Inter, sans-serif', minHeight: '72px', resize: 'vertical' }}
-                />
-                <button
-                  onClick={() => handleAddNote(detailTask.id)}
-                  className="w-full mt-2 hover:bg-gray-100 transition-colors"
-                  style={{ padding: '9px', borderRadius: '8px', border: '1px solid #E5E7EB', backgroundColor: '#F3F4F6', fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}
-                >
-                  Add Note
-                </button>
-              </div>
-
-              {/* Footer */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={handleSaveDetail}
-                  className="flex-1"
-                  style={{ padding: '10px', borderRadius: '8px', border: 'none', backgroundColor: '#005B94', color: '#fff', fontSize: '14px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}
-                >
-                  Save Changes
-                </button>
-                <button
-                  onClick={() => setDetailTask(null)}
-                  className="flex-1"
-                  style={{ padding: '10px', borderRadius: '8px', border: '1px solid #D1D5DB', backgroundColor: '#fff', color: '#374151', fontSize: '14px', fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* ── New Task modal ──────────────────────────────────────────────────── */}
-      <Dialog open={showNew} onOpenChange={setShowNew}>
-        <DialogContent className="max-w-lg p-0 overflow-hidden" style={{ borderRadius: '12px' }}>
-          <div style={{ backgroundColor: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 20px' }}>
+      {/* ── Task details modal ──────────────────────────────────────────────── */}
+      <Dialog open={!!detailTask} onOpenChange={open => { if (!open) setDetailTask(null); }}>
+        {detailTask && (
+          <DialogContent size="sm" className="p-0">
             <DialogHeader>
-              <DialogTitle style={{ fontSize: '18px', fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif' }}>
-                New Task
-              </DialogTitle>
-              <DialogDescription className="sr-only">Create a new license admin task</DialogDescription>
+              <DialogTitle>{detailTask.task}</DialogTitle>
+              <DialogDescription>{detailTask.licenseId} · {detailTask.type}</DialogDescription>
             </DialogHeader>
-          </div>
 
-          <div style={{ padding: '24px' }} className="space-y-4">
-            {/* Row 1 */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Task Name *</Label>
-                <Input
-                  value={newForm.task}
-                  onChange={e => setNewForm({ ...newForm, task: e.target.value })}
-                  placeholder="e.g. Lease Renewal Review"
-                  className="mt-1.5"
-                  style={{ fontSize: '13px', fontFamily: 'Inter, sans-serif' }}
+            <DialogBody>
+              <div style={{ display: 'grid', gap: 16 }}>
+                {detailTask.action && (
+                  <div className="ls-alert" style={{ fontSize: 14 }}>
+                    <span><strong>Next step:</strong> {detailTask.action}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="ls-field">
+                    <label htmlFor="task-status">Status</label>
+                    <select id="task-status" className="ls-select" value={editStatus} onChange={e => setEditStatus(e.target.value as TaskStatus)}>
+                      <option value="Open">Open</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+                  <div className="ls-field">
+                    <label htmlFor="task-due">Due date</label>
+                    <input
+                      id="task-due"
+                      type="date"
+                      className="ls-input"
+                      value={editDueDate}
+                      onChange={e => setEditDueDate(e.target.value)}
+                    />
+                    {editDueDate && isOverdue(editDueDate) && editStatus === 'Open' && (
+                      <span className="ls-hint" style={{ color: T.tint.red[2] }}>Overdue</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="ls-field">
+                  <label htmlFor="task-assignee">Assigned to</label>
+                  <input
+                    id="task-assignee"
+                    type="text"
+                    className="ls-input"
+                    value={editAssignedTo}
+                    onChange={e => setEditAssignedTo(e.target.value)}
+                    placeholder="name@northwindlabs.com"
+                  />
+                </div>
+
+                {detailTask.trigger && (
+                  <div style={{ display: 'grid', gap: 4 }}>
+                    <span className="ls-label" style={{ fontSize: 14 }}>Trigger</span>
+                    <p style={{ margin: 0, fontSize: 14, color: T.secondary }}>{detailTask.trigger}</p>
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gap: 8, paddingTop: 16, borderTop: `1px solid ${T.hairline}` }}>
+                  <span className="ls-label" style={{ fontSize: 14 }}>Notes</span>
+                  {detailTask.notes.length > 0 ? (
+                    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+                      {detailTask.notes.map((n, i) => (
+                        <li key={i} style={{ background: T.page, padding: '8px 12px', borderRadius: 6, border: `1px solid ${T.hairline}` }}>
+                          <p style={{ margin: 0, fontSize: 14, color: T.text }}>{n.text}</p>
+                          <p style={{ margin: '2px 0 0', fontSize: 12, color: T.muted }}>{n.timestamp}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: 13, color: T.muted }}>No notes yet.</p>
+                  )}
+                  <textarea
+                    aria-label="New note"
+                    className="ls-input"
+                    value={noteInput}
+                    onChange={e => setNoteInput(e.target.value)}
+                    placeholder="Add a note"
+                    style={{ minHeight: 72 }}
+                  />
+                  <div>
+                    <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => handleAddNote(detailTask.id)} disabled={!noteInput.trim()}>
+                      Add note
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </DialogBody>
+
+            <DialogFooter>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setDetailTask(null)}>Cancel</button>
+              <button type="button" className="ls-btn ls-btn--primary" onClick={handleSaveDetail}>Save changes</button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* ── New task modal ──────────────────────────────────────────────────── */}
+      <Dialog open={showNew} onOpenChange={open => { if (!open) closeNew(); else setShowNew(true); }}>
+        <DialogContent size="md" className="p-0">
+          <DialogHeader>
+            <DialogTitle>New task</DialogTitle>
+            <DialogDescription>Add a one-off task to the License Administrator list.</DialogDescription>
+          </DialogHeader>
+
+          <DialogBody>
+            <form id="new-task-form" noValidate onSubmit={e => { e.preventDefault(); handleCreateTask(); }} style={{ display: 'grid', gap: 16 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="ls-field">
+                  <label htmlFor="new-task-name">Task name</label>
+                  <input
+                    id="new-task-name"
+                    className="ls-input"
+                    value={newForm.task}
+                    onChange={e => setNewForm({ ...newForm, task: e.target.value })}
+                    placeholder="e.g. Lease renewal review"
+                    aria-invalid={!!taskError}
+                    aria-required="true"
+                  />
+                  {taskError && <FieldError>{taskError}</FieldError>}
+                </div>
+                <div className="ls-field">
+                  <label htmlFor="new-task-license">License ID <span style={{ fontWeight: 400, color: T.muted }}>(optional)</span></label>
+                  <select
+                    id="new-task-license"
+                    className="ls-select"
+                    value={newForm.licenseId}
+                    onChange={e => setNewForm({ ...newForm, licenseId: e.target.value })}
+                  >
+                    <option value="">Select a license</option>
+                    {uniqueLicenses.map(l => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="ls-field">
+                  <label htmlFor="new-task-type">Type</label>
+                  <select
+                    id="new-task-type"
+                    className="ls-select"
+                    value={newForm.type}
+                    onChange={e => setNewForm({ ...newForm, type: e.target.value as 'Operational' | 'Setup' })}
+                  >
+                    <option value="Operational">Operational</option>
+                    <option value="Setup">Setup</option>
+                  </select>
+                </div>
+                <div className="ls-field">
+                  <label htmlFor="new-task-due">Due date</label>
+                  <input
+                    id="new-task-due"
+                    type="date"
+                    className="ls-input"
+                    value={newForm.dueDate}
+                    onChange={e => setNewForm({ ...newForm, dueDate: e.target.value })}
+                    aria-invalid={!!dueError}
+                    aria-required="true"
+                  />
+                  {dueError && <FieldError>{dueError}</FieldError>}
+                </div>
+              </div>
+
+              <div className="ls-field">
+                <label htmlFor="new-task-assignee">Assign to <span style={{ fontWeight: 400, color: T.muted }}>(optional)</span></label>
+                <input
+                  id="new-task-assignee"
+                  className="ls-input"
+                  value={newForm.assignTo}
+                  onChange={e => setNewForm({ ...newForm, assignTo: e.target.value })}
+                  placeholder="name@northwindlabs.com"
                 />
               </div>
-              <div>
-                <Label style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>License ID</Label>
-                <select
-                  value={newForm.licenseId}
-                  onChange={e => setNewForm({ ...newForm, licenseId: e.target.value })}
-                  style={{ ...selectStyle, width: '100%', marginTop: '6px' }}
-                >
-                  <option value="">Select license (optional)</option>
-                  {uniqueLicenses.map(l => <option key={l} value={l}>{l}</option>)}
-                </select>
-              </div>
-            </div>
 
-            {/* Row 2 */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Type</Label>
-                <select
-                  value={newForm.type}
-                  onChange={e => setNewForm({ ...newForm, type: e.target.value as 'Operational' | 'Setup' })}
-                  style={{ ...selectStyle, width: '100%', marginTop: '6px' }}
-                >
-                  <option value="Operational">Operational</option>
-                  <option value="Setup">Setup</option>
-                </select>
-              </div>
-              <div>
-                <Label style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Due Date *</Label>
-                <Input
-                  type="date"
-                  value={newForm.dueDate}
-                  onChange={e => setNewForm({ ...newForm, dueDate: e.target.value })}
-                  className="mt-1.5"
-                  style={{ fontSize: '13px', fontFamily: 'Inter, sans-serif' }}
+              <div className="ls-field">
+                <label htmlFor="new-task-desc">Description <span style={{ fontWeight: 400, color: T.muted }}>(optional)</span></label>
+                <textarea
+                  id="new-task-desc"
+                  className="ls-input"
+                  value={newForm.description}
+                  onChange={e => setNewForm({ ...newForm, description: e.target.value })}
+                  placeholder="What triggered this task, or what needs doing"
+                  style={{ minHeight: 80 }}
                 />
               </div>
-            </div>
+            </form>
+          </DialogBody>
 
-            {/* Row 3 */}
-            <div>
-              <Label style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Assign To</Label>
-              <Input
-                value={newForm.assignTo}
-                onChange={e => setNewForm({ ...newForm, assignTo: e.target.value })}
-                placeholder="email@company.com"
-                className="mt-1.5"
-                style={{ fontSize: '13px', fontFamily: 'Inter, sans-serif' }}
-              />
-            </div>
-
-            {/* Description */}
-            <div>
-              <Label style={{ fontSize: '13px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}>Description</Label>
-              <Textarea
-                value={newForm.description}
-                onChange={e => setNewForm({ ...newForm, description: e.target.value })}
-                placeholder="Add task context or trigger..."
-                className="mt-1.5"
-                style={{ fontSize: '13px', fontFamily: 'Inter, sans-serif', minHeight: '80px' }}
-              />
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                onClick={handleCreateTask}
-                disabled={!newForm.task || !newForm.dueDate}
-                style={{
-                  padding: '10px 24px', borderRadius: '8px', border: 'none',
-                  backgroundColor: !newForm.task || !newForm.dueDate ? '#93C5FD' : '#005B94',
-                  color: '#fff', fontSize: '14px', fontWeight: 600, fontFamily: 'Inter, sans-serif',
-                  cursor: !newForm.task || !newForm.dueDate ? 'default' : 'pointer',
-                }}
-              >
-                Create Task
-              </button>
-              <button
-                onClick={() => setShowNew(false)}
-                style={{ padding: '10px 20px', borderRadius: '8px', border: '1px solid #D1D5DB', backgroundColor: '#fff', color: '#374151', fontSize: '14px', fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
+          <DialogFooter>
+            <button type="button" className="ls-btn ls-btn--secondary" onClick={closeNew}>Cancel</button>
+            <button type="submit" form="new-task-form" className="ls-btn ls-btn--primary">Create task</button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

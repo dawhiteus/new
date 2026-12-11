@@ -1,19 +1,33 @@
 import React, { useState } from 'react';
 import { PageHeader } from './PageHeader';
-import { Card, CardContent } from './ui/card';
-import { Button } from './ui/button';
-import { Badge } from './ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { StatusBadge } from './wm/ds';
-import { CreditCard, Download } from 'lucide-react';
-import svgPaths from '../imports/svg-crj3s6oq46';
+import { StatusBadge, T } from './wm/ds';
+import { Download } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { PaymentActionsDropdown } from './PaymentActionsDropdown';
 import { PaymentDetailsModal } from './PaymentDetailsModal';
 import { AssignOwnerModal } from './AssignOwnerModal';
 import { LicenseDetailModal } from './LicenseDetailModal';
 import { VENUE_PAYMENTS, type VenuePayment } from './data/licenseOps';
+
+/** v5.2 filter: a `.ls-filter` button showing "Label: Value", with a menu of ticked options. */
+function FilterMenu({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  const current = options.find((o) => o.value === value)?.label ?? 'All';
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ls-filter" aria-label={`${label}: ${current}`}>
+          {label}: <b>{current}</b>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" style={{ maxHeight: 320, overflowY: 'auto' }}>
+        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+          {options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value}>{o.label}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 // One row per live license in the License Tracker (same IDs, operators and monthly cost).
 const mockPayments: VenuePayment[] = VENUE_PAYMENTS;
@@ -63,19 +77,20 @@ export function PaymentManagement({
   const totalPaidThisCycle = payments.filter(p => p.status === 'paid').reduce((sum, payment) => sum + payment.amountDue, 0);
   const overduePayments = payments.filter(p => p.status === 'overdue').reduce((sum, payment) => sum + payment.amountDue, 0);
 
+
   // Pie chart data
   const paidCount = payments.filter(p => p.status === 'paid').length;
   const dueSoonCount = payments.filter(p => p.status === 'due_soon').length;
   const overdueCount = payments.filter(p => p.status === 'overdue').length;
 
   const pieChartData = [
-    { name: 'Paid', value: paidCount, color: '#005b94' },
-    { name: 'Due Soon', value: dueSoonCount + overdueCount, color: '#99c7e3' },
+    { name: 'Paid', value: paidCount, color: T.ls500 },
+    { name: 'Due', value: dueSoonCount + overdueCount, color: T.ls200 },
   ];
 
   const getStatusBadge = (status: string) => {
     if (status === 'paid') return <StatusBadge label="Paid" tone="green" />;
-    if (status === 'due_soon') return <StatusBadge label="Due Soon" tone="amber" />;
+    if (status === 'due_soon') return <StatusBadge label="Due soon" tone="amber" />;
     if (status === 'overdue') return <StatusBadge label="Overdue" tone="red" />;
     return <StatusBadge label="Unknown" tone="slate" />;
   };
@@ -88,6 +103,7 @@ export function PaymentManagement({
     }).format(amount);
   };
 
+  // Dates like "Nov 8, 2026"
   const formatDate = (dateString: string) => {
     return new Date(dateString + 'T00:00:00').toLocaleDateString('en-US', {
       month: 'short',
@@ -134,377 +150,133 @@ export function PaymentManagement({
     handleCloseLicenseModal();
   };
 
+
+  const all = (label: string) => ({ value: 'all', label });
+  const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
+  const stats = [
+    { label: 'Total amount due', value: formatCurrency(totalAmountDue), detail: 'Across all venues' },
+    { label: 'Total paid', value: formatCurrency(totalPaidThisCycle), detail: 'This billing cycle' },
+    { label: 'Overdue', value: formatCurrency(overduePayments), detail: overduePayments > 0 ? 'Needs attention now' : 'Nothing overdue', danger: overduePayments > 0 },
+  ];
+  const columns: { label: string; num?: boolean }[] = [
+    { label: 'City' }, { label: 'Type' }, { label: 'Address' }, { label: 'Operator' }, { label: 'Amount due', num: true },
+    { label: 'Due date' }, { label: 'Payment method' }, { label: 'License ID' }, { label: 'Status' }, { label: 'Payment info' },
+  ];
+
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-screen" style={{ background: 'var(--ls-surface-page)' }}>
       <PageHeader
         variant="light"
         breadcrumb={["License Administrator"]}
         maxWidth={1280}
-        icon={<CreditCard className="h-6 w-6" />}
-        title="Venue Payments"
+        title="Venue payments"
         subtitle="View and manage all upcoming workspace payment obligations in one place."
       >
-        <Button
-          variant="outline"
-          className="bg-white text-gray-700 hover:bg-gray-50"
-          style={{ fontSize: '13px', fontWeight: 500, fontFamily: 'Inter, sans-serif', borderColor: '#d1d5db', borderRadius: 12, height: 36 }}
-        >
-          Export Data
-        </Button>
+        <button type="button" className="ls-btn ls-btn--secondary">
+          <Download aria-hidden="true" />
+          Export data
+        </button>
       </PageHeader>
 
-      {/* Main Content */}
-      <div className="px-8 pt-4 pb-12 max-w-7xl mx-auto">
-        <div>
-            {/* Summary Cards Section */}
-            <div className="mb-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* Total Amount Due */}
-                <div className="lg:col-span-1">
-                  <div className="ls-card p-5 h-full">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-1 min-w-0">
-                        <p className="mb-1" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#6b7280' }}>
-                          Total Amount Due
-                        </p>
-                        <div className="leading-none mb-1" style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em', color: '#002238', fontVariantNumeric: 'tabular-nums' }}>
-                          {formatCurrency(totalAmountDue)}
-                        </div>
-                        <p style={{ fontSize: 12, color: '#6b7280' }}>
-                          Across all venues
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Total Paid (This Cycle) */}
-                <div className="lg:col-span-1">
-                  <div className="ls-card p-5 h-full">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-1 min-w-0">
-                        <p className="mb-1" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#6b7280' }}>
-                          Total Paid
-                        </p>
-                        <div className="leading-none mb-1" style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em', color: '#002238', fontVariantNumeric: 'tabular-nums' }}>
-                          {formatCurrency(totalPaidThisCycle)}
-                        </div>
-                        <p style={{ fontSize: 12, color: '#6b7280' }}>
-                          This billing cycle
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Overdue Payments */}
-                <div className="lg:col-span-1">
-                  <div className="ls-card p-5 h-full">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-1 min-w-0">
-                        <p className="mb-1" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#6b7280' }}>
-                          Overdue Payments
-                        </p>
-                        <div className="leading-none mb-1" style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em', color: overduePayments > 0 ? '#b91c1c' : '#002238', fontVariantNumeric: 'tabular-nums' }}>
-                          {formatCurrency(overduePayments)}
-                        </div>
-                        <p style={{ fontSize: 12, color: '#6b7280' }}>
-                          Requires immediate attention
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Payment Status */}
-                <div className="lg:col-span-1">
-                  <div className="ls-card p-5 h-full">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-1 min-w-0">
-                        <p className="mb-2" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: '#6b7280' }}>
-                          Payment Status
-                        </p>
-                        
-                        {/* Pie Chart and Legend */}
-                        <div className="flex items-center gap-4">
-                          <div className="w-16 h-16 flex-shrink-0">
-                            <ResponsiveContainer width="100%" height="100%">
-                              <PieChart>
-                                <Pie
-                                  data={pieChartData}
-                                  cx="50%"
-                                  cy="50%"
-                                  innerRadius={0}
-                                  outerRadius={32}
-                                  paddingAngle={2}
-                                  dataKey="value"
-                                  stroke="#ffffff"
-                                  strokeWidth={2}
-                                >
-                                  {pieChartData.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={entry.color} />
-                                  ))}
-                                </Pie>
-                              </PieChart>
-                            </ResponsiveContainer>
-                          </div>
-                          
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full" style={{ background: "#005b94" }}></div>
-                              <span className="text-xs text-foreground font-medium">
-                                {paidCount} Paid
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full" style={{ background: "#99c7e3" }}></div>
-                              <span className="text-xs text-foreground font-medium">
-                                {dueSoonCount + overdueCount} Due
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+      <div className="px-4 sm:px-8 pt-4 pb-12 max-w-7xl mx-auto">
+        {/* Summary */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          {stats.map((s) => (
+            <div key={s.label} className="ls-card ls-stat">
+              <span className="ls-stat__label">{s.label}</span>
+              <span className="ls-stat__value" style={s.danger ? { color: 'var(--ls-status-danger-text)' } : undefined}>{s.value}</span>
+              <span className="ls-stat__detail">{s.detail}</span>
+            </div>
+          ))}
+          <div className="ls-card ls-stat">
+            <span className="ls-stat__label">Payment status</span>
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 flex-shrink-0" aria-hidden="true">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieChartData} cx="50%" cy="50%" innerRadius={0} outerRadius={32} paddingAngle={2} dataKey="value" stroke="#ffffff" strokeWidth={2}>
+                      {pieChartData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
+              <ul className="ls-legend" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6, fontSize: 13, color: 'var(--ls-text-body)' }}>
+                {pieChartData.map((d) => (
+                  <li key={d.name} className="flex items-center gap-2">
+                    <span className="ls-swatch" style={{ background: d.color, borderRadius: '50%' }} />
+                    <span style={{ fontVariantNumeric: 'tabular-nums' }}><b style={{ color: 'var(--ls-text-heading)' }}>{d.value}</b> {d.name.toLowerCase()}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
+          </div>
+        </div>
 
-            <div className="ls-card overflow-hidden">
-            {/* Filter Section */}
-            <div className="px-5 py-4 border-b" style={{ borderColor: '#f3f4f6' }}>
-              <div className="flex flex-wrap gap-3 items-center justify-between">
-                <div className="flex flex-wrap gap-2">
-                  <Select value={cityFilter} onValueChange={setCityFilter}>
-                    <SelectTrigger className="w-36 bg-white border" style={{ height: 36, borderRadius: 10, borderColor: '#d1d5db', fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      <SelectValue placeholder="City" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Cities</SelectItem>
-                      {cityOptions.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={typeFilter} onValueChange={setTypeFilter}>
-                    <SelectTrigger className="w-36 bg-white border" style={{ height: 36, borderRadius: 10, borderColor: '#d1d5db', fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      <SelectValue placeholder="Type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Types</SelectItem>
-                      {typeOptions.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={operatorFilter} onValueChange={setOperatorFilter}>
-                    <SelectTrigger className="w-36 bg-white border" style={{ height: 36, borderRadius: 10, borderColor: '#d1d5db', fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      <SelectValue placeholder="Operator" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Operators</SelectItem>
-                      {operatorOptions.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={termEndFilter} onValueChange={setTermEndFilter}>
-                    <SelectTrigger className="w-36 bg-white border" style={{ height: 36, borderRadius: 10, borderColor: '#d1d5db', fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      <SelectValue placeholder="Term End" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Terms</SelectItem>
-                      <SelectItem value="30days">Ends within 30 days</SelectItem>
-                      <SelectItem value="90days">Ends within 90 days</SelectItem>
-                      <SelectItem value="1year">Ends within 1 year</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-36 bg-white border" style={{ height: 36, borderRadius: 10, borderColor: '#d1d5db', fontSize: '13px', fontWeight: 500, color: '#374151', fontFamily: 'Inter, sans-serif' }}>
-                      <SelectValue placeholder="Status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Status</SelectItem>
-                      <SelectItem value="paid">Paid</SelectItem>
-                      <SelectItem value="due_soon">Due Soon</SelectItem>
-                      <SelectItem value="overdue">Overdue</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <Button 
-                  variant="outline"
-                  className="bg-white hover:bg-gray-50 flex items-center gap-2"
-                  style={{ height: 36, borderRadius: 12, borderColor: '#d1d5db', color: '#374151', fontSize: '13px', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}
-                >
-                  <Download className="h-4 w-4" />
-                  Export Invoices
-                </Button>
-              </div>
+        <div className="ls-card" style={{ padding: 0, overflow: 'hidden' }}>
+          {/* Filters */}
+          <div className="ls-table-head">
+            <div className="flex flex-wrap gap-2">
+              <FilterMenu label="City" value={cityFilter} onChange={setCityFilter} options={[all('All'), ...opts(cityOptions)]} />
+              <FilterMenu label="Type" value={typeFilter} onChange={setTypeFilter} options={[all('All'), ...opts(typeOptions)]} />
+              <FilterMenu label="Operator" value={operatorFilter} onChange={setOperatorFilter} options={[all('All'), ...opts(operatorOptions)]} />
+              <FilterMenu label="Term end" value={termEndFilter} onChange={setTermEndFilter} options={[
+                all('Any'), { value: '30days', label: 'Within 30 days' }, { value: '90days', label: 'Within 90 days' }, { value: '1year', label: 'Within 1 year' },
+              ]} />
+              <FilterMenu label="Status" value={statusFilter} onChange={setStatusFilter} options={[
+                all('All'), { value: 'paid', label: 'Paid' }, { value: 'due_soon', label: 'Due soon' }, { value: 'overdue', label: 'Overdue' },
+              ]} />
             </div>
+            <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm">
+              <Download aria-hidden="true" />
+              Export invoices
+            </button>
+          </div>
 
-            {/* Payments Table */}
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow 
-                    className="border-b"
-                    style={{ borderColor: '#f3f4f6' }}
-                  >
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      City
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Type
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Address
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Operator
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Amount Due
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Due Date
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Payment Method
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      License ID
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Status
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Payment Info
-                    </TableHead>
-                    <TableHead 
-                      className="text-left py-3 px-4"
-                      style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}
-                    >
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredPayments.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={11} className="py-12 text-center" style={{ color: '#9CA3AF', fontSize: 14, fontFamily: 'Inter, sans-serif' }}>
-                        No payments match your filters.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {filteredPayments.map((payment, index) => (
-                    <TableRow 
-                      key={payment.id}
-                      className="border-b hover:bg-gray-50 transition-colors"
-                      style={{ borderColor: '#f3f4f6' }}
-                    >
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.city}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.type}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.address}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.operator}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 600, color: '#1f2937', fontFamily: 'Inter, sans-serif', fontVariantNumeric: 'tabular-nums' }}
-                      >
-                        {formatCurrency(payment.amountDue)}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {formatDate(payment.dueDate)}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.paymentMethod}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '13px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.licenseId}
-                      </TableCell>
-                      <TableCell className="py-3 px-4">
-                        {getStatusBadge(payment.status)}
-                      </TableCell>
-                      <TableCell 
-                        className="py-3 px-4"
-                        style={{ fontSize: '12px', fontWeight: 400, color: '#6B7280', fontFamily: 'Inter, sans-serif' }}
-                      >
-                        {payment.paymentInfo}
-                      </TableCell>
-                      <TableCell className="py-3 px-4">
-                        <PaymentActionsDropdown
-                          payment={payment}
-                          onViewDetails={handleViewDetails}
-                          onAssignUser={handleAssignUser}
-                          onInitiatePayment={handleInitiatePayment}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            </div>
+          {/* Payments table: one line per cell, scrolls sideways on small screens */}
+          <div style={{ overflowX: 'auto' }}>
+            <table className="ls-table">
+              <thead>
+                <tr>
+                  {columns.map((c) => <th key={c.label} className={c.num ? 'is-num' : undefined} style={c.num ? { textAlign: 'right' } : undefined}>{c.label}</th>)}
+                  <th style={{ width: 48 }}><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPayments.length === 0 && (
+                  <tr>
+                    <td colSpan={11} style={{ height: 'auto', padding: '40px 16px', textAlign: 'center', color: 'var(--ls-text-secondary)', whiteSpace: 'normal' }}>
+                      No payments match these filters.
+                    </td>
+                  </tr>
+                )}
+                {filteredPayments.map((payment) => (
+                  <tr key={payment.id}>
+                    <td>{payment.city}</td>
+                    <td>{payment.type}</td>
+                    <td className="is-truncate" title={payment.address}>{payment.address}</td>
+                    <td className="is-truncate" title={payment.operator} style={{ maxWidth: 200 }}>{payment.operator}</td>
+                    <td className="is-num" style={{ textAlign: 'right' }}><strong>{formatCurrency(payment.amountDue)}</strong></td>
+                    <td>{formatDate(payment.dueDate)}</td>
+                    <td>{payment.paymentMethod}</td>
+                    <td>{payment.licenseId}</td>
+                    <td>{getStatusBadge(payment.status)}</td>
+                    <td className="is-truncate" title={payment.paymentInfo} style={{ maxWidth: 200, color: 'var(--ls-text-secondary)' }}>{payment.paymentInfo}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <PaymentActionsDropdown
+                        payment={payment}
+                        onViewDetails={handleViewDetails}
+                        onAssignUser={handleAssignUser}
+                        onInitiatePayment={handleInitiatePayment}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+
 
       {/* Payment Details Modal */}
       <PaymentDetailsModal

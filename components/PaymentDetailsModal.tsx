@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
-import { Button } from './ui/button';
-import { Badge } from './ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { X, MapPin, Calendar, CreditCard, Building2, FileText, DollarSign, Download } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, DialogTitle, DialogDescription } from './ui/dialog';
+import { StatusBadge } from './wm/ds';
+import { toast } from './ui/toast';
+import { Download } from 'lucide-react';
 
 interface PaymentDetailsModalProps {
   isOpen: boolean;
@@ -28,6 +27,7 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
   const [isEditMode, setIsEditMode] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('');
   const [paidBy, setPaidBy] = useState('');
+  const [tried, setTried] = useState(false);
   
   if (!payment) return null;
 
@@ -41,37 +41,10 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
   const canInitiatePayment = !isPaid;
 
   const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'paid':
-        return (
-          <Badge 
-            className="text-white rounded-full px-3 py-1 border-0" 
-            style={{ backgroundColor: '#28A745', fontSize: '12px', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}
-          >
-            Paid
-          </Badge>
-        );
-      case 'due_soon':
-        return (
-          <Badge 
-            className="text-white rounded-full px-3 py-1 border-0" 
-            style={{ backgroundColor: '#FFA500', fontSize: '12px', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}
-          >
-            Due Soon
-          </Badge>
-        );
-      case 'overdue':
-        return (
-          <Badge 
-            className="text-white rounded-full px-3 py-1 border-0" 
-            style={{ backgroundColor: '#DC3545', fontSize: '12px', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}
-          >
-            Overdue
-          </Badge>
-        );
-      default:
-        return null;
-    }
+    if (status === 'paid') return <StatusBadge label="Paid" tone="green" />;
+    if (status === 'due_soon') return <StatusBadge label="Due soon" tone="amber" />;
+    if (status === 'overdue') return <StatusBadge label="Overdue" tone="red" />;
+    return null;
   };
 
   const formatCurrency = (amount: number) => {
@@ -82,36 +55,29 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
     }).format(amount);
   };
 
+  // Dates like "Nov 8, 2026"
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      weekday: 'long',
+    return new Date(dateString.length === 10 ? dateString + 'T00:00:00' : dateString).toLocaleDateString('en-US', {
       year: 'numeric',
-      month: 'long',
+      month: 'short',
       day: 'numeric'
     });
   };
 
-  // Mock funding source data - in a real app this would come from the payment data
-  const fundingSource = {
-    name: 'Corporate Operations Fund',
-    type: 'Budget Allocation',
-    department: 'Real Estate & Facilities'
-  };
-
   // Payment method options
   const paymentMethodOptions = [
-    'ACH Transfer',
-    'Wire Transfer', 
-    'Credit Card',
+    'ACH transfer',
+    'Wire transfer',
+    'Credit card',
     'Check'
   ];
 
   // Paid by options
   const paidByOptions = [
     'LiquidSpace',
-    'CompanyName',
-    'Finance Department',
-    'Facilities Team'
+    'Northwind Labs',
+    'Finance department',
+    'Facilities team'
   ];
 
   // Handler functions
@@ -122,11 +88,11 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
       setPaymentMethod(payment.paymentMethod || '');
       setPaidBy('LiquidSpace'); // Default value
     } else {
-      // For due/overdue payments, submit the form
-      if (onInitiatePayment && paymentMethod && paidBy) {
-        onInitiatePayment({ paymentMethod, paidBy });
-        handleClose();
-      }
+      // For due/overdue payments, submit the form; missing fields are flagged by the field
+      if (!paymentMethod || !paidBy) { setTried(true); return; }
+      onInitiatePayment?.({ paymentMethod, paidBy });
+      toast.success(`Payment of ${formatCurrency(payment.amountDue)} to ${payment.operator} initiated`);
+      handleClose();
     }
   };
 
@@ -136,8 +102,8 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
       setIsEditMode(false);
       setPaymentMethod('');
       setPaidBy('');
+      setTried(false);
     } else {
-      // Close modal
       handleClose();
     }
   };
@@ -146,6 +112,7 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
     setIsEditMode(false);
     setPaymentMethod('');
     setPaidBy('');
+    setTried(false);
     onClose();
   };
 
@@ -154,392 +121,102 @@ export function PaymentDetailsModal({ isOpen, onClose, onInitiatePayment, paymen
     console.log('Downloading receipt for payment:', payment.id);
   };
 
+  const facts: [string, React.ReactNode][] = [
+    ['City', payment.city],
+    ['Operator', payment.operator],
+    ['Workplace type', payment.type],
+    ['License ID', payment.licenseId],
+    ['Address', payment.address],
+    ['Payment frequency', payment.paymentInfo],
+    ['Payment start date', formatDate('2024-01-01')],
+    ['Due date', formatDate(payment.dueDate)],
+    ['Amount', <span className="ls-figure" style={{ fontSize: 18 }}>{formatCurrency(payment.amountDue)}</span>],
+    ['Paid by', isPaid ? 'LiquidSpace Finance' : 'Not set'],
+  ];
+  const methodError = tried && !paymentMethod;
+  const payerError = tried && !paidBy;
+
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent 
-        className="max-w-3xl max-h-[90vh] overflow-y-auto p-0 bg-white"
-        style={{ 
-          borderRadius: '12px',
-          border: 'none',
-          boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-          width: '100%',
-          maxWidth: '700px'
-        }}
-      >
-        {/* Sticky Header */}
-        <div className="sticky top-0 z-10 bg-white border-b border-gray-200 px-8 py-6 rounded-t-xl flex-shrink-0">
-          <div className="flex items-center justify-between">
-            <div>
-              <DialogTitle 
-                className="text-gray-900 m-0 mb-2"
-                style={{ fontSize: '24px', fontWeight: 600, fontFamily: 'Inter, sans-serif' }}
-              >
-                Payment Details
-              </DialogTitle>
-              <DialogDescription 
-                className="text-gray-500 m-0"
-                style={{ fontSize: '14px', fontWeight: 400, fontFamily: 'Inter, sans-serif' }}
-              >
-                {showEditableFields 
-                  ? 'Configure payment settings and initiate payment'
-                  : `Complete payment information for ${payment.address}`
-                }
-              </DialogDescription>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClose}
-              className="text-gray-500 hover:bg-gray-100 h-8 w-8 p-0 rounded-full"
-            >
-              <X className="h-5 w-5" />
-            </Button>
-          </div>
-        </div>
+    <Dialog open={isOpen} onOpenChange={(o) => { if (!o) handleClose(); }}>
+      <DialogContent size="md" className="p-0">
+        <DialogHeader>
+          <DialogTitle>Payment details</DialogTitle>
+          <DialogDescription>
+            {showEditableFields ? 'Choose how to pay, then initiate the payment.' : `Payment for ${payment.address}`}
+          </DialogDescription>
+        </DialogHeader>
 
-        {/* Content */}
-        <div className="p-8 space-y-8">
-          {/* Key Payment Information - Two Column Layout */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Left Column */}
-            <div className="space-y-6">
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  City
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {payment.city}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Workplace Type
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {payment.type}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Address
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {payment.address}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Payment Start Date
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {formatDate('2024-01-01')} {/* Mock start date */}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Payment Amount
-                </div>
-                <div 
-                  style={{ fontSize: '24px', fontWeight: 700, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {formatCurrency(payment.amountDue)}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Status
-                </div>
-                <div className="flex items-center gap-2">
-                  {getStatusBadge(payment.status)}
-                  {(isDueOrOverdue) && (
-                    <span 
-                      style={{ 
-                        fontSize: '14px', 
-                        fontWeight: 500, 
-                        color: payment.status === 'overdue' ? '#DC3545' : '#FFA500',
-                        fontFamily: 'Inter, sans-serif' 
-                      }}
-                    >
-                      {payment.status === 'overdue' ? 'Immediate attention required' : 'Action required soon'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column */}
-            <div className="space-y-6">
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Operator
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {payment.operator}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  License ID
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {payment.licenseId}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Payment Frequency
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {payment.paymentInfo}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Due Day
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {formatDate(payment.dueDate)}
-                </div>
-              </div>
-
-              <div>
-                <div 
-                  className="mb-2"
-                  style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  Paid By
-                </div>
-                <div 
-                  style={{ fontSize: '16px', fontWeight: 400, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                >
-                  {isPaid ? 'LiquidSpace Finance' : 'TBD'}
-                </div>
-              </div>
-            </div>
+        <DialogBody>
+          <div className="flex items-center gap-2 flex-wrap" style={{ marginBottom: 16 }}>
+            {getStatusBadge(payment.status)}
+            {isDueOrOverdue && (
+              <span style={{ fontSize: 13, color: payment.status === 'overdue' ? 'var(--ls-status-danger-text)' : 'var(--ls-status-warning-text)' }}>
+                {payment.status === 'overdue' ? 'Needs attention now' : 'Action needed soon'}
+              </span>
+            )}
           </div>
 
-          {/* Editable Fields for Due/Overdue or Edit Mode */}
+          <dl className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: '14px 24px', margin: 0 }}>
+            {facts.map(([k, v]) => (
+              <div key={k} style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+                <dt style={{ fontSize: 12, color: 'var(--ls-text-secondary)' }}>{k}</dt>
+                <dd style={{ margin: 0, fontSize: 14, color: 'var(--ls-text-heading)', overflowWrap: 'anywhere' }}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+
           {showEditableFields && (
-            <div className="border-t pt-8" style={{ borderColor: '#E5E7EB' }}>
-              <h3 
-                className="mb-6"
-                style={{ fontSize: '18px', fontWeight: 600, color: '#005B94', fontFamily: 'Inter, sans-serif' }}
-              >
-                Payment Configuration
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label 
-                    className="block mb-3"
-                    style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                  >
-                    Payment Method
-                  </label>
-                  <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger 
-                      className="h-12 border rounded-lg"
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        borderColor: '#E5E7EB',
-                        fontSize: '16px',
-                        fontFamily: 'Inter, sans-serif'
-                      }}
-                    >
-                      <SelectValue placeholder="Select payment method" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {paymentMethodOptions.map((method) => (
-                        <SelectItem key={method} value={method}>
-                          {method}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+            <section style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--ls-border-hairline)' }}>
+              <h3 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 600, color: 'var(--ls-text-heading)' }}>Payment set-up</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="ls-field">
+                  <label htmlFor="pd-method">Payment method</label>
+                  <select id="pd-method" className="ls-select" value={paymentMethod} aria-invalid={methodError || undefined}
+                    style={methodError ? { borderColor: 'var(--ls-status-danger-text)' } : undefined}
+                    onChange={(e) => setPaymentMethod(e.target.value)}>
+                    <option value="" disabled>Select a payment method</option>
+                    {paymentMethodOptions.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                  {methodError && <span className="ls-error">Choose a payment method.</span>}
                 </div>
-
-                <div>
-                  <label 
-                    className="block mb-3"
-                    style={{ fontSize: '14px', fontWeight: 600, color: '#374151', fontFamily: 'Inter, sans-serif' }}
-                  >
-                    Paid By
-                  </label>
-                  <Select value={paidBy} onValueChange={setPaidBy}>
-                    <SelectTrigger 
-                      className="h-12 border rounded-lg"
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        borderColor: '#E5E7EB',
-                        fontSize: '16px',
-                        fontFamily: 'Inter, sans-serif'
-                      }}
-                    >
-                      <SelectValue placeholder="Select who will pay" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {paidByOptions.map((payer) => (
-                        <SelectItem key={payer} value={payer}>
-                          {payer}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="ls-field">
+                  <label htmlFor="pd-payer">Paid by</label>
+                  <select id="pd-payer" className="ls-select" value={paidBy} aria-invalid={payerError || undefined}
+                    style={payerError ? { borderColor: 'var(--ls-status-danger-text)' } : undefined}
+                    onChange={(e) => setPaidBy(e.target.value)}>
+                    <option value="" disabled>Select who pays</option>
+                    {paidByOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                  {payerError && <span className="ls-error">Choose who pays.</span>}
                 </div>
               </div>
+            </section>
+          )}
+        </DialogBody>
+
+        <DialogFooter>
+          {isPaid && (
+            <div className="ls-dlg__aside">
+              <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={handleDownloadReceipt}>
+                <Download aria-hidden="true" />
+                Download receipt
+              </button>
             </div>
           )}
-
-        </div>
-
-        {/* Sticky Footer */}
-        <div 
-          className="sticky bottom-0 border-t px-8 py-6 bg-gray-50 flex items-center justify-between" 
-          style={{ borderColor: '#E5E7EB', backgroundColor: '#F8F9FA' }}
-        >
-          {/* Left side - Download Receipt for paid status */}
-          <div>
-            {isPaid && (
-              <Button
-                onClick={handleDownloadReceipt}
-                variant="outline"
-                className="px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-100 flex items-center gap-2"
-                style={{ 
-                  fontSize: '14px', 
-                  fontWeight: 500, 
-                  fontFamily: 'Inter, sans-serif',
-                  borderColor: '#E5E7EB',
-                  color: '#374151'
-                }}
-              >
-                <Download className="h-4 w-4" />
-                Download Receipt
-              </Button>
-            )}
-          </div>
-
-          {/* Right side - Action buttons */}
-          <div className="flex items-center gap-3">
-            {showEditableFields ? (
-              <>
-                <Button
-                  onClick={handleCancel}
-                  variant="outline"
-                  className="px-6 py-2 border border-gray-300 text-gray-700 hover:bg-gray-100"
-                  style={{ 
-                    fontSize: '14px', 
-                    fontWeight: 500, 
-                    fontFamily: 'Inter, sans-serif',
-                    borderColor: '#E5E7EB',
-                    color: '#374151'
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleInitiatePayment}
-                  disabled={!paymentMethod || !paidBy}
-                  className="px-6 py-2 text-white disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={{ 
-                    fontSize: '14px', 
-                    fontWeight: 500, 
-                    fontFamily: 'Inter, sans-serif',
-                    backgroundColor: (paymentMethod && paidBy) ? '#005B94' : '#9CA3AF',
-                    border: 'none'
-                  }}
-                >
-                  Initiate Payment
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  onClick={handleClose}
-                  variant="outline"
-                  className="px-6 py-2 border border-gray-300 text-gray-700 hover:bg-gray-100"
-                  style={{ 
-                    fontSize: '14px', 
-                    fontWeight: 500, 
-                    fontFamily: 'Inter, sans-serif',
-                    borderColor: '#E5E7EB',
-                    color: '#374151'
-                  }}
-                >
-                  Close
-                </Button>
-                {canInitiatePayment && (
-                  <Button
-                    onClick={handleInitiatePayment}
-                    className="px-6 py-2 text-white"
-                    style={{ 
-                      fontSize: '14px', 
-                      fontWeight: 500, 
-                      fontFamily: 'Inter, sans-serif',
-                      backgroundColor: '#005B94',
-                      border: 'none'
-                    }}
-                  >
-                    Initiate Payment
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </div>
+          {showEditableFields ? (
+            <>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={handleCancel}>Cancel</button>
+              <button type="button" className="ls-btn ls-btn--primary" onClick={handleInitiatePayment}>Initiate payment</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={handleClose}>Close</button>
+              {canInitiatePayment && (
+                <button type="button" className="ls-btn ls-btn--primary" onClick={handleInitiatePayment}>Initiate payment</button>
+              )}
+            </>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Badge } from './ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Upload, Download, Plus, FileText } from 'lucide-react';
 import { StatusBadge } from './wm/ds';
 import { LicenseIndex } from './license/LicenseIndex';
@@ -19,6 +13,8 @@ import { useCollectionFlow, CollectionPill } from './collections/CollectionFlow'
 import { requirementForLicense, renewalRequirementFrom } from './collections/licenseRenewal';
 import { PageHeader } from './PageHeader';
 import { toast } from './ui/toast';
+import { confirmAction } from './ui/confirm';
+import '../styles/license-v5.css';
 
 interface LicenseTrackerProps {
   onAIAssistantOpen?: () => void;
@@ -26,7 +22,6 @@ interface LicenseTrackerProps {
 }
 
 import { DAY_MS, toISO, inDays, isISODate, daysFromNow, LICENSE_TYPES, toAgreementType, mockLicenses } from './data/trackerLicenses';
-const formatTermEnd = (v: string) => (isISODate(v) ? `${v.slice(5, 7)}/${v.slice(8, 10)}/${v.slice(0, 4)}` : v || '—');
 
 
 const MARKET_RATE_DETAILS: Record<number, { costPerSeat: number; marketMedian: number; confidence: number; comparables: number; suggestion: string }> = {
@@ -40,13 +35,6 @@ const MARKET_RATE_DETAILS: Record<number, { costPerSeat: number; marketMedian: n
   12: { costPerSeat: 450, marketMedian: 455, confidence: 5, comparables: 22, suggestion: "Near market rate; monitor ahead of renewal." },
 };
 
-function getMarketBadgeStyle(rate: string): React.CSSProperties {
-  const v = parseFloat(rate);
-  if (v > 5)  return { backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c' };
-  if (v < -5) return { backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857' };
-  return { backgroundColor: '#f9fafb', border: '1px solid #e5e7eb', color: '#4b5563' };
-}
-
 function MarketTooltip({ detail, pos }: { detail: { costPerSeat: number; marketMedian: number; confidence: number; suggestion: string }; pos: { x: number; y: number } }) {
   const delta = detail.costPerSeat - detail.marketMedian;
   const isAbove = delta > 0;
@@ -58,64 +46,27 @@ function MarketTooltip({ detail, pos }: { detail: { costPerSeat: number; marketM
     (typeof window !== 'undefined' ? window.innerWidth : 1200) - tooltipWidth / 2 - margin
   );
   return (
-    <div style={{
-      position: 'fixed',
-      left: clampedX,
-      top: pos.y,
-      transform: 'translate(-50%, calc(-100% - 10px))',
-      width: tooltipWidth,
-      backgroundColor: '#fff',
-      borderRadius: 12,
-      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.08), 0 12px 32px -4px rgba(0,0,0,0.14)',
-      border: '1px solid #E5E7EB',
-      zIndex: 9999,
-      fontFamily: 'Inter, sans-serif',
-      pointerEvents: 'none',
-      overflow: 'hidden',
-      textAlign: 'left',
-      whiteSpace: 'normal',
-      wordWrap: 'break-word',
-    }}>
-      {/* Confidence header */}
-      <div style={{ padding: '11px 14px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #F0F2F5' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ display: 'flex', gap: 1 }}>
-            {[1,2,3,4,5].map(i => (
-              <span key={i} style={{ fontSize: 15, color: i <= detail.confidence ? '#F59E0B' : '#D1D5DB', lineHeight: 1 }}>★</span>
-            ))}
-          </div>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>{labels[detail.confidence]} confidence</span>
+    <div role="tooltip" className="lt-rate-tip" style={{ left: clampedX, top: pos.y }}>
+      <div className="lt-rate-tip__head">
+        <span aria-label={`${detail.confidence} of 5`} style={{ display: 'flex', gap: 1 }}>
+          {[1, 2, 3, 4, 5].map(i => (
+            <span key={i} aria-hidden="true" style={{ fontSize: 14, lineHeight: 1, color: i <= detail.confidence ? 'var(--ls-amber-dot)' : 'var(--ls-neutral-300)' }}>★</span>
+          ))}
+        </span>
+        {labels[detail.confidence]} confidence
+      </div>
+      <div className="lt-rate-tip__body">
+        <div><span>Your rate</span><strong style={{ color: 'var(--ls-text-heading)' }}>${detail.costPerSeat.toFixed(2)}/seat</strong></div>
+        <div><span>Market median</span><span style={{ color: 'var(--ls-text-body)' }}>${detail.marketMedian.toFixed(2)}/seat</span></div>
+        <div style={{ marginTop: 4, padding: '6px 10px', borderRadius: 6, background: isAbove ? 'var(--ls-status-danger-tint)' : 'var(--ls-status-success-tint)' }}>
+          <strong style={{ color: isAbove ? 'var(--ls-status-danger-text)' : 'var(--ls-status-success-text)' }}>
+            {isAbove ? `$${delta.toFixed(2)}/seat above market` : `$${Math.abs(delta).toFixed(2)}/seat below market`}
+          </strong>
         </div>
       </div>
-
-      {/* Cost rows */}
-      <div style={{ padding: '12px 14px 10px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-          <span style={{ fontSize: 12, color: '#6B7280' }}>Your rate</span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>${detail.costPerSeat.toFixed(2)}/seat</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: '#6B7280' }}>Market median</span>
-          <span style={{ fontSize: 13, fontWeight: 500, color: '#6B7280' }}>${detail.marketMedian.toFixed(2)}/seat</span>
-        </div>
-
-        {/* Delta bar */}
-        <div style={{
-          marginTop: 10,
-          padding: '7px 11px',
-          borderRadius: 8,
-          backgroundColor: isAbove ? '#FEF2F2' : '#F0FDF4',
-        }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: isAbove ? '#DC2626' : '#16A34A' }}>
-            {isAbove ? `+$${delta.toFixed(2)}/seat more` : `-$${Math.abs(delta).toFixed(2)}/seat less`}
-          </span>
-        </div>
-      </div>
-
-      {/* Suggestion */}
-      <div style={{ padding: '9px 14px 13px', borderTop: '1px solid #F0F2F5' }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Suggestion</div>
-        <div style={{ fontSize: 12, color: '#374151', lineHeight: 1.55 }}>{detail.suggestion}</div>
+      <div className="lt-rate-tip__foot">
+        <div className="ls-section-label" style={{ margin: '0 0 4px' }}>Suggestion</div>
+        {detail.suggestion}
       </div>
     </div>
   );
@@ -126,7 +77,7 @@ export function LicenseTracker({
   isAIDrawerOpen = false
 }: LicenseTrackerProps) {
   const navigate = useNavigate();
-  const [licenses, setLicenses] = useState(mockLicenses);
+  const [licenses, setLicenses] = useState<any[]>(mockLicenses);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -194,24 +145,8 @@ export function LicenseTracker({
     }).format(amount);
   };
 
-  const getMarketRateColor = (rateComparison: string) => {
-    // Extract numeric value from percentage string
-    const numericValue = parseFloat(rateComparison.replace('%', ''));
-    
-    if (numericValue === 0) {
-      return '#000000'; // Black for 0%
-    } else if (numericValue >= 1) {
-      return '#DC3545'; // Red for positive percentages (1% or higher)
-    } else if (numericValue <= -1) {
-      return '#28A745'; // Green for negative percentages (-1% or lower)
-    } else {
-      return '#000000'; // Black for values between -1% and 1% (exclusive)
-    }
-  };
-
   // License action handlers
   const handleViewLicense = (license: any) => {
-    console.log('Opening license detail modal for:', license.name);
     setSelectedLicense(license);
     setIsDetailModalOpen(true);
   };
@@ -250,6 +185,7 @@ export function LicenseTracker({
       };
     }));
     handleCloseDetailModal();
+    toast.success('License saved');
   };
 
   const handleAddLicense = (newLicense: any) => {
@@ -288,7 +224,7 @@ export function LicenseTracker({
       },
       ...licenses,
     ]);
-    toast.success(`License "${newLicense.licenseId || 'New license'}" added.`);
+    toast.success(newLicense.licenseId ? `License ${newLicense.licenseId} added` : 'License added');
   };
 
   const handleEditLicense = (license: any) => {
@@ -321,16 +257,18 @@ export function LicenseTracker({
     // For demo purposes, just log the action
   };
 
-  const handleTerminateLicense = (license: any) => {
-    // In a real app, this would show a confirmation modal then terminate
-    const confirmTerminate = window.confirm(`Are you sure you want to terminate the license for ${license.address}?`);
-    if (confirmTerminate) {
-      setLicenses(prev => prev.map(l => 
-        l.id === license.id 
-          ? { ...l, status: 'Archived', isActive: false }
-          : l
-      ));
-    }
+  const handleTerminateLicense = async (license: any) => {
+    const ok = await confirmAction({
+      title: `Terminate ${license.licenseId || 'this license'}?`,
+      body: `${license.address || license.city} moves to Archived and leaves the tracker.`,
+      confirmLabel: 'Terminate license',
+    });
+    if (!ok) return;
+    const before = { status: license.status, isActive: license.isActive };
+    setLicenses(prev => prev.map(l => (l.id === license.id ? { ...l, status: 'Archived', isActive: false } : l)));
+    toast.success(`${license.licenseId || 'License'} terminated`, {
+      action: { label: 'Undo', onClick: () => setLicenses(prev => prev.map(l => (l.id === license.id ? { ...l, ...before } : l))) },
+    });
   };
 
   const handleFlagForReview = (license: any) => {
@@ -344,13 +282,14 @@ export function LicenseTracker({
 
   const collectionItems = (license: any) => {
     const req = requirementForLicense(requirements, license.licenseId);
-    if (!req?.collection) return [{ label: 'Create Collection', run: () => flow.create(renewalFor(license)) }];
+    if (!req?.collection) return [{ label: 'Create collection', run: () => flow.create(renewalFor(license)) }];
     return [
-      { label: 'View Collection', run: () => flow.view(req) },
-      { label: 'Assess Collection', run: () => flow.assess(req) },
-      { label: 'Add Space', run: () => flow.add(req) },
-      { label: 'Update Collection', run: () => flow.update(req) },
-      { label: 'Remove collection', run: () => flow.remove(req) },
+      { label: 'View collection', run: () => flow.view(req) },
+      { label: 'Assess collection', run: () => flow.assess(req) },
+      { label: 'Add space', run: () => flow.add(req) },
+      { label: 'Update collection', run: () => flow.update(req) },
+      // The collection flow asks for confirmation before removing.
+      { label: 'Remove collection', run: () => flow.remove(req), danger: true },
     ];
   };
 
@@ -365,9 +304,9 @@ export function LicenseTracker({
       );
     }
     return (
-      <button type="button" onClick={() => flow.create(renewalFor(license))}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 12px', borderRadius: 10, fontSize: 12, fontWeight: 600, background: '#fff', color: '#005b94', border: '1px solid #99c7e3', cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>
-        Create Collection
+      <button type="button" onClick={() => flow.create(renewalFor(license))} className="ls-btn ls-btn--secondary ls-btn--sm"
+        style={{ height: 28, padding: '0 10px', fontSize: 13, borderColor: 'var(--ls-border-control)' }}>
+        Create collection
       </button>
     );
   };
@@ -376,20 +315,25 @@ export function LicenseTracker({
 
   const exportCsv = () => downloadAgreementsCsv(agreements);
 
+  const showTip = (e: React.SyntheticEvent, id: number, has: boolean) => {
+    if (!has) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setTooltipState({ id, x: rect.left + rect.width / 2, y: rect.top });
+  };
+
   const renderRate = (a: Agreement) => {
-    if (a.rvm == null) return <span style={{ color: '#9ca3af' }}>—</span>;
+    if (a.rvm == null) return <span style={{ color: 'var(--ls-text-muted)' }}>—</span>;
     const detail = MARKET_RATE_DETAILS[a.rec.id];
     return (
       <div
         style={{ display: 'inline-block' }}
-        onMouseEnter={(e) => {
-          if (!detail) return;
-          const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          setTooltipState({ id: a.rec.id, x: rect.left + rect.width / 2, y: rect.top });
-        }}
+        tabIndex={detail ? 0 : undefined}
+        onMouseEnter={(e) => showTip(e, a.rec.id, !!detail)}
+        onFocus={(e) => showTip(e, a.rec.id, !!detail)}
         onMouseLeave={() => setTooltipState(null)}
+        onBlur={() => setTooltipState(null)}
       >
-        <span style={{ fontWeight: 600, color: a.rvm < 0 ? '#15803d' : a.rvm > 5 ? '#b91c1c' : '#6b7280', cursor: detail ? 'help' : 'default' }}>
+        <span style={{ fontWeight: 600, color: a.rvm < 0 ? 'var(--ls-status-success-text)' : a.rvm > 5 ? 'var(--ls-status-danger-text)' : 'var(--ls-text-secondary)', cursor: detail ? 'help' : 'default' }}>
           {a.rvm > 0 ? '+' : ''}{a.rvm}%
         </span>
         {tooltipState && tooltipState.id === a.rec.id && detail && <MarketTooltip detail={detail} pos={{ x: tooltipState.x, y: tooltipState.y }} />}
@@ -397,26 +341,24 @@ export function LicenseTracker({
     );
   };
 
-  const headerBtn: React.CSSProperties = { height: 36, padding: '0 14px', borderRadius: 12, border: '1px solid #d1d5db', backgroundColor: '#fff', color: '#374151', fontSize: 13, fontWeight: 500, fontFamily: 'Inter, sans-serif', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 };
-
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-screen" style={{ background: 'var(--ls-surface-app)' }}>
       <PageHeader
         variant="light"
         breadcrumb={["License Administrator"]}
         maxWidth={1280}
         icon={<FileText className="h-6 w-6" />}
         title="License Tracker"
-        subtitle="It's all workspace leases and licenses in one place."
+        subtitle="All your workspace leases and licenses in one place."
         onAIAssistantOpen={onAIAssistantOpen}
         isAIDrawerOpen={isAIDrawerOpen}
       >
-        <button type="button" onClick={() => setShowUploadModal(true)} style={headerBtn} className="hover:bg-gray-50"><Upload className="h-4 w-4" />Import Licenses</button>
-        <button type="button" onClick={exportCsv} style={headerBtn} className="hover:bg-gray-50"><Download className="h-4 w-4" />Export CSV</button>
-        <button type="button" onClick={() => setShowAddLicenseModal(true)} style={{ ...headerBtn, border: '1px solid #005b94', backgroundColor: '#005b94', color: '#fff', fontWeight: 600 }} className="hover:opacity-90"><Plus className="h-4 w-4" />Add License</button>
+        <button type="button" onClick={() => setShowUploadModal(true)} className="ls-btn ls-btn--secondary"><Upload aria-hidden="true" />Import licenses</button>
+        <button type="button" onClick={exportCsv} className="ls-btn ls-btn--secondary"><Download aria-hidden="true" />Export CSV</button>
+        <button type="button" onClick={() => setShowAddLicenseModal(true)} className="ls-btn ls-btn--primary"><Plus aria-hidden="true" />Add license</button>
       </PageHeader>
 
-      <div className="max-w-7xl mx-auto px-8 pt-4 pb-12">
+      <div className="lt-page">
         <LicenseIndex
           agreements={agreements}
           onOpen={handleViewLicense}
@@ -431,6 +373,7 @@ export function LicenseTracker({
               onEdit={() => handleEditLicense(license)}
               collectionItems={collectionItems(license)}
               onCreateRequirement={() => navigate(`/transactions/list?fromLicense=${encodeURIComponent(license.licenseId)}`)}
+              onTerminate={handleTerminateLicense}
             />
           )}
         />
@@ -440,7 +383,7 @@ export function LicenseTracker({
       <UploadLicenseModal
         isOpen={showUploadModal}
         onClose={() => setShowUploadModal(false)}
-        onSave={(fileName) => toast.success(`Importing licenses from ${fileName}…`)}
+        onSave={(fileName) => toast.info(`Importing licenses from ${fileName}`)}
       />
 
       <AddLicenseModal

@@ -1,0 +1,55 @@
+/* License Administrator (License Tracker index) on LiquidSpace Design System v5.2, Compact.
+   Imported by components/LicenseTracker.tsx. Uses the --ls-* tokens and .ls-* classes from the shared scope. */
+
+.lt-page { max-width: 1280px; margin: 0 auto; padding: 16px 32px 48px; }
+@media (max-width: 767px) { .lt-page { padding: 12px 16px 40px; } }
+
+.lt-index { display: flex; flex-direction: column; gap: 28px; font-size: 13px; color: var(--ls-text-body); font-variant-numeric: tabular-nums; }
+.lt-index section { display: flex; flex-direction: column; gap: 0; scroll-margin-top: 16px; }
+.lt-index .ls-section-label { margin: 0 0 10px; }
+
+.lt-card { background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-lg); min-width: 0; }
+.lt-card-title { margin: 0; font: 600 16px/1.3 var(--ls-font); color: var(--ls-text-heading); }
+.lt-card-sub { margin: 2px 0 0; font: 400 13px/1.4 var(--ls-font); color: var(--ls-text-muted); }
+.lt-card-foot { padding: 12px 24px; border-top: 1px solid var(--ls-border-line); background: var(--ls-surface-wash); font: 400 12px/1.4 var(--ls-font); color: var(--ls-text-muted);
+  display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; border-radius: 0 0 var(--ls-radius-lg) var(--ls-radius-lg); }
+.lt-link { padding: 0; border: 0; background: none; color: var(--ls-text-link); font: 600 13px/1.3 var(--ls-font); cursor: pointer; align-self: flex-start; }
+.lt-link:hover { text-decoration: underline; }
+
+/* Overview */
+.lt-kv { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--ls-border-hairline); padding-top: 12px; margin-top: 14px; }
+.lt-kv > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+.lt-kv dt { color: var(--ls-text-secondary); display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.lt-kv dd { margin: 0; font-weight: 600; color: var(--ls-text-heading); white-space: nowrap; }
+
+/* Dates to track */
+.lt-dates-row { display: grid; grid-template-columns: 240px 1fr 176px; align-items: center; height: 52px; border-bottom: 1px solid var(--ls-border-hairline); }
+.lt-dates-row:hover { background: var(--ls-surface-tint-subtle); }
+.lt-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--ls-radius-pill); font: 600 12px/1 var(--ls-font); white-space: nowrap; }
+
+/* All agreements table */
+.lt-table { table-layout: fixed; min-width: 1180px; }
+.lt-table td { overflow: hidden; text-overflow: ellipsis; }
+.lt-table tbody tr { cursor: pointer; }
+.lt-table th button { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.lt-table th button:focus-visible { outline: 2px solid var(--ls-border-focus); outline-offset: 2px; border-radius: 2px; }
+.lt-table th[aria-sort="ascending"], .lt-table th[aria-sort="descending"] { color: var(--ls-text-heading); }
+.lt-sub { color: var(--ls-text-muted); font-weight: 400; margin-left: 6px; }
+
+/* Market-rate hover card */
+.lt-rate-tip { position: fixed; z-index: 9999; width: 276px; transform: translate(-50%, calc(-100% - 10px)); pointer-events: none; text-align: left; white-space: normal;
+  background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-md); box-shadow: var(--ls-shadow-float); overflow: hidden; font-family: var(--ls-font); }
+.lt-rate-tip__head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--ls-surface-wash); border-bottom: 1px solid var(--ls-border-hairline); font: 600 12px/1.3 var(--ls-font); color: var(--ls-text-heading); }
+.lt-rate-tip__body { padding: 12px 14px 10px; display: grid; gap: 6px; font-size: 13px; }
+.lt-rate-tip__body > div { display: flex; justify-content: space-between; }
+.lt-rate-tip__body span:first-child { color: var(--ls-text-secondary); }
+.lt-rate-tip__foot { padding: 10px 14px 12px; border-top: 1px solid var(--ls-border-hairline); font: 400 13px/1.45 var(--ls-font); color: var(--ls-text-body); }
+
+/* Modals in this area */
+.lt-drop { display: grid; justify-items: center; gap: 8px; padding: 28px 16px; border: 1px dashed var(--ls-border-control); border-radius: var(--ls-radius-md); background: var(--ls-surface-wash); text-align: center; cursor: pointer; }
+.lt-drop.is-over { border-color: var(--ls-border-focus); background: var(--ls-surface-tint-subtle); }
+.lt-file { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-md); }
+.lt-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lt-form-grid .is-full { grid-column: 1 / -1; }
+@media (max-width: 600px) { .lt-form-grid { grid-template-columns: 1fr; } }
+.lt-index .ls-segmented button, .lt-seg button { white-space: nowrap; }

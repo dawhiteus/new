@@ -1,7 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import * as topojson from 'topojson-client';
-import { Agreement, BUCKET, BUCKET_ORDER, Bucket, money, fmtDate, relDays, typeBadge } from './agreements';
+import { Agreement, BUCKET, BUCKET_ORDER, Bucket, Group, money, fmtDate, relDays, typeBadge } from './agreements';
+
+/* v5.2 colours for the license views (agreements.ts keeps the v4 values for other callers).
+   Urgency uses the status dots; the rest stays in the Ocean scale and neutrals. */
+export const BUCKET_DOT: Record<Bucket, string> = { now: '#D9534F', d90: '#E3A23B', m6: '#00609C', m12: '#80B0CE', none: '#8796A0' };
+export const BUCKET_TINT: Record<Bucket, [string, string]> = {
+  now: ['#FCEBEA', '#B3261E'], d90: ['#FFF1DE', '#9A5B00'], m6: ['#E7EFF4', '#00609C'], m12: ['#F3F8FB', '#004369'], none: ['#EEF2F5', '#4E5D68'],
+};
+export const GROUP_FILL: Record<Group, string> = { 'Traditional Lease': '#00293A', Dedicated: '#00609C', 'Managed Space': '#80B0CE', 'Virtual Office': '#C5D0D7' };
 
 // Map shapes load once per session from the same CDN the Workplace Manager map uses.
 const SRC = {
@@ -23,7 +31,7 @@ interface Props { agreements: Agreement[]; view: 'us' | 'world'; onView: (v: 'us
 function insight(list: Agreement[]): { text: string; tone: [string, string] } {
   const dated = list.filter(a => a.ndD != null).sort((a, b) => (a.ndD as number) - (b.ndD as number));
   const a = dated[0];
-  const red: [string, string] = ['#fef2f2', '#b91c1c'], amber: [string, string] = ['#fffbeb', '#b45309'], blue: [string, string] = ['#e6f1f8', '#004d7d'], grey: [string, string] = ['#f3f4f6', '#475569'];
+  const red = BUCKET_TINT.now, amber = BUCKET_TINT.d90, blue = BUCKET_TINT.m6, grey = BUCKET_TINT.none;
   if (a && (a.ndD as number) < 0) return { text: `Renewal decision overdue · notice date passed ${relDays(a.ndD as number)}`, tone: red };
   if (a && (a.ndD as number) <= 30) return { text: `Renewal decision due ${relDays(a.ndD as number)}`, tone: red };
   if (a && (a.ndD as number) <= 90) return { text: `Renewal decision due ${relDays(a.ndD as number)}`, tone: amber };
@@ -56,34 +64,34 @@ function Tip({ city, list, x, y, onOpen, onEnter, onLeave }: TipProps) {
       style={{
       position: 'absolute', left: `${x * 100}%`, top: `${y * 100}%`, zIndex: 5, width: 330,
       transform: `translate(${right ? 'calc(-100% - 16px)' : '16px'}, ${below ? '8px' : 'calc(-100% - 8px)'})`,
-      background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(0,34,56,0.14)', padding: '12px 14px', fontSize: 12, color: '#374151',
+      background: 'var(--ls-surface-card)', border: '1px solid var(--ls-border-line)', borderRadius: 10, boxShadow: 'var(--ls-shadow-float)', padding: '12px 14px', fontSize: 12, color: 'var(--ls-text-body)', maxWidth: 'calc(100vw - 48px)',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: '#002238' }}>{rows[0].place}</span>
-        <span style={{ fontWeight: 700, color: '#002238', whiteSpace: 'nowrap' }}>{money(total)}<span style={{ fontWeight: 400, color: '#6b7280' }}>/mo</span></span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ls-text-heading)' }}>{rows[0].place}</span>
+        <span style={{ fontWeight: 600, color: 'var(--ls-text-heading)', whiteSpace: 'nowrap' }}>{money(total)}<span style={{ fontWeight: 400, color: 'var(--ls-text-muted)' }}>/mo</span></span>
       </div>
-      <div style={{ color: '#6b7280', marginTop: 1 }}>{list.length} agreement{list.length > 1 ? 's' : ''}{seats ? ` · ${seats} seats` : ''}</div>
-      <div style={{ marginTop: 8, padding: '5px 8px', borderRadius: 8, background: ins.tone[0], color: ins.tone[1], fontWeight: 600 }}>{ins.text}</div>
+      <div style={{ color: 'var(--ls-text-muted)', marginTop: 1 }}>{list.length} agreement{list.length > 1 ? 's' : ''}{seats ? ` · ${seats} seats` : ''}</div>
+      <div style={{ marginTop: 8, padding: '5px 8px', borderRadius: 6, background: ins.tone[0], color: ins.tone[1], fontWeight: 600 }}>{ins.text}</div>
       {high && !ins.text.includes('market') && (
-        <div style={{ marginTop: 4, padding: '5px 8px', borderRadius: 8, background: '#fffbeb', color: '#b45309', fontWeight: 600 }}>Paying {high.rvm}% above market</div>
+        <div style={{ marginTop: 4, padding: '5px 8px', borderRadius: 6, background: BUCKET_TINT.d90[0], color: BUCKET_TINT.d90[1], fontWeight: 600 }}>Paying {high.rvm}% above market</div>
       )}
       <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {rows.slice(0, 3).map(a => (
           <li key={a.id}>
             <button type="button" onClick={() => onOpen?.(a.rec)} className="ls-tip-row" title={`Open ${a.id}`}
-              style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0 8px', width: 'calc(100% + 12px)', margin: '0 -6px', padding: '4px 6px', border: 0, borderRadius: 8, background: 'transparent', textAlign: 'left', font: 'inherit', fontSize: 12, cursor: 'pointer' }}>
-            <span style={{ fontWeight: 600, color: '#002238', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.operator}</span>
-            <span style={{ fontWeight: 600, color: '#002238' }}>{money(a.cost)}</span>
-            <span style={{ color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{typeBadge(a.type).label}{a.rvm != null ? ` · ${a.rvm > 0 ? '+' : ''}${a.rvm}% vs market` : ''}</span>
-            <span style={{ color: '#6b7280', textAlign: 'right', whiteSpace: 'nowrap' }}>{a.noticeDate ? `Notice ${fmtDate(a.noticeDate)}` : 'Rolling'}</span>
+              style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0 8px', width: 'calc(100% + 12px)', margin: '0 -6px', padding: '4px 6px', border: 0, borderRadius: 6, background: 'transparent', textAlign: 'left', font: 'inherit', fontSize: 12, cursor: 'pointer' }}>
+            <span style={{ fontWeight: 600, color: 'var(--ls-text-heading)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.operator}</span>
+            <span style={{ fontWeight: 600, color: 'var(--ls-text-heading)' }}>{money(a.cost)}</span>
+            <span style={{ color: 'var(--ls-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{typeBadge(a.type).label}{a.rvm != null ? ` · ${a.rvm > 0 ? '+' : ''}${a.rvm}% vs market` : ''}</span>
+            <span style={{ color: 'var(--ls-text-muted)', textAlign: 'right', whiteSpace: 'nowrap' }}>{a.noticeDate ? `Notice ${fmtDate(a.noticeDate)}` : 'Rolling'}</span>
             </button>
           </li>
         ))}
-        {rows.length > 3 && <li style={{ color: '#6b7280', padding: '0 0 0 0' }}>+{rows.length - 3} more in the table below</li>}
+        {rows.length > 3 && <li style={{ color: 'var(--ls-text-muted)', padding: '0 0 0 0' }}>+{rows.length - 3} more in the table below</li>}
       </ul>
-      <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #f3f4f6' }}>
+      <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--ls-border-hairline)' }}>
         <button type="button" onClick={() => onOpen?.(mostUrgent(list).rec)}
-          style={{ border: 0, background: 'none', padding: 0, color: '#005b94', fontWeight: 600, fontSize: 12, font: 'inherit', cursor: 'pointer' }}>
+          style={{ border: 0, background: 'none', padding: 0, color: 'var(--ls-text-link)', fontWeight: 600, fontSize: 12, font: 'inherit', cursor: 'pointer' }}>
           Open {list.length > 1 ? 'the most urgent license' : 'the license'} →
         </button>
       </div>
@@ -178,16 +186,16 @@ export function FootprintMap({ agreements, view, onView, onOpen }: Props) {
   const usAnchor = view === 'world' && geo ? geo.projection([-96, 39]) as [number, number] | null : null;
 
   return (
-    <div style={{ position: 'relative', background: '#f6f8fa', borderRadius: 12, padding: '16px 24px 14px' }}>
+    <div style={{ position: 'relative', background: 'var(--ls-surface-wash)', borderRadius: 10, padding: '16px 16px 14px' }}>
       <div style={{ position: 'relative' }}>
       <svg viewBox={`0 0 ${W} ${h}`} role="img" aria-label={view === 'us' ? 'United States footprint' : 'Global footprint'} style={{ display: 'block', width: '100%', height: 'auto' }}>
         {geo ? (
           <>
-            {geo.land.map((d, i) => <path key={i} d={d} fill="#dfe5ec" />)}
-            <path d={geo.borders} fill="none" stroke="#f6f8fa" strokeWidth={view === 'us' ? 1.2 : 0.6} />
+            {geo.land.map((d, i) => <path key={i} d={d} fill="#DCE4E9" />)}
+            <path d={geo.borders} fill="none" stroke="#F7F9FA" strokeWidth={view === 'us' ? 1.2 : 0.6} />
           </>
         ) : (
-          <rect x={0} y={0} width={W} height={h} fill="#eef1f5" rx={12} />
+          <rect x={0} y={0} width={W} height={h} fill="#EEF2F5" rx={10} />
         )}
         {markers.slice().reverse().map(m => {
           const r = Math.max(5, 4 + Math.sqrt(m.cost) * scale);
@@ -203,16 +211,16 @@ export function FootprintMap({ agreements, view, onView, onOpen }: Props) {
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen?.(target.rec); } }}
               style={{ cursor: onOpen ? 'pointer' : 'default', outline: 'none' }}>
               <circle cx={m.xy[0]} cy={m.xy[1]} r={Math.max(r, 12)} fill="transparent" />
-              {on && <circle cx={m.xy[0]} cy={m.xy[1]} r={r + 6} fill={BUCKET[m.bucket].dot} fillOpacity={0.18} />}
-              <circle cx={m.xy[0]} cy={m.xy[1]} r={r} fill={BUCKET[m.bucket].dot}
-                fillOpacity={active && !on ? 0.45 : 0.92} stroke={on ? '#002238' : '#ffffff'} strokeWidth={on ? 2.5 : 2}
+              {on && <circle cx={m.xy[0]} cy={m.xy[1]} r={r + 6} fill={BUCKET_DOT[m.bucket]} fillOpacity={0.18} />}
+              <circle cx={m.xy[0]} cy={m.xy[1]} r={r} fill={BUCKET_DOT[m.bucket]}
+                fillOpacity={active && !on ? 0.45 : 0.92} stroke={on ? '#00293A' : '#ffffff'} strokeWidth={on ? 2.5 : 2}
                 style={{ transition: 'fill-opacity 120ms' }} />
             </g>
           );
         })}
         {labels.map(l => (
-          <text key={l.city} x={l.x} y={l.y} fontSize={fs} fontWeight={700} fill="#00304f"
-            stroke="#f6f8fa" strokeWidth={4} paintOrder="stroke" style={{ fontFamily: 'Inter, sans-serif', pointerEvents: 'none' }}>{l.city}</text>
+          <text key={l.city} x={l.x} y={l.y} fontSize={fs} fontWeight={600} fill="#00293A"
+            stroke="#F7F9FA" strokeWidth={4} paintOrder="stroke" style={{ fontFamily: 'var(--ls-font)', pointerEvents: 'none' }}>{l.city}</text>
         ))}
       </svg>
 
@@ -223,26 +231,26 @@ export function FootprintMap({ agreements, view, onView, onOpen }: Props) {
 
       {usAnchor && usCount > 0 && (
         <button type="button" onClick={() => onView('us')}
-          style={{ position: 'absolute', left: `${usAnchor[0] / W * 100}%`, top: `${usAnchor[1] / h * 100}%`, transform: 'translate(-50%, -150%)', height: 24, padding: '0 10px', borderRadius: 9999, border: '1px solid #cce3f1', background: '#fff', color: '#005b94', fontSize: 11, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', boxShadow: '0 1px 3px rgba(0,0,0,0.08)', fontFamily: 'inherit' }}>
+          style={{ position: 'absolute', left: `${usAnchor[0] / W * 100}%`, top: `${usAnchor[1] / h * 100}%`, transform: 'translate(-50%, -150%)', height: 28, padding: '0 10px', borderRadius: 6, border: '1px solid var(--ls-border-line)', background: 'var(--ls-surface-card)', color: 'var(--ls-text-link)', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', boxShadow: 'var(--ls-shadow-card)', fontFamily: 'inherit' }}>
           {usCount} US agreements →
         </button>
       )}
       </div>
       {view === 'us' && intlCount > 0 && (
         <button type="button" onClick={() => onView('world')}
-          style={{ position: 'absolute', top: 14, right: 14, height: 28, padding: '0 12px', borderRadius: 9999, border: '1px solid #e5e7eb', background: '#fff', color: '#005b94', fontSize: 12, fontWeight: 600, cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,0.08)', fontFamily: 'inherit' }}>
+          style={{ position: 'absolute', top: 14, right: 14, height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid var(--ls-border-line)', background: 'var(--ls-surface-card)', color: 'var(--ls-text-link)', fontSize: 12, fontWeight: 600, cursor: 'pointer', boxShadow: 'var(--ls-shadow-card)', maxWidth: 'calc(100% - 28px)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'inherit' }}>
           + {intlCount} international agreement{intlCount > 1 ? 's' : ''} →
         </button>
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 16px', marginTop: 10, fontSize: 11, color: '#374151' }}>
-        <span style={{ fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: '#6b7280', fontSize: 10 }}>Notice date</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 16px', marginTop: 10, fontSize: 12, color: 'var(--ls-text-secondary)' }}>
+        <span style={{ fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ls-text-muted)', fontSize: 12 }}>Notice date</span>
         {BUCKET_ORDER.map(k => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: BUCKET[k].dot, display: 'inline-block' }} />{BUCKET[k].label}
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: BUCKET_DOT[k], display: 'inline-block' }} />{BUCKET[k].label}
           </span>
         ))}
-        <span style={{ marginLeft: 'auto', color: '#6b7280' }}>Circle size = monthly cost</span>
+        <span style={{ marginLeft: 'auto', color: 'var(--ls-text-muted)' }}>Circle size = monthly cost</span>
       </div>
     </div>
   );
