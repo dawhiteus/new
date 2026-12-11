@@ -310,9 +310,13 @@ export interface SidebarAProps {
   productId: string;
   activeId: string;
   onSelectPage: (pageId: string, productId: string) => void;
+  /** Pillars to show, in IA order; all when left out. */
+  pillars?: string[];
+  /** Which pages of a pillar to list; all when left out or '*'. */
+  pagesOf?: (productId: string) => string[] | '*';
 }
 
-export function SidebarA({ profile, productId, activeId, onSelectPage }: SidebarAProps) {
+export function SidebarA({ profile, productId, activeId, onSelectPage, pillars, pagesOf }: SidebarAProps) {
   const [expandedPillars, setExpandedPillars] = useState<Record<string, boolean>>(
     () => Object.fromEntries(Object.keys(IA).map(id => [id, true]))
   );
@@ -343,9 +347,12 @@ export function SidebarA({ profile, productId, activeId, onSelectPage }: Sidebar
       color: T.text,
       boxSizing: 'border-box',
     }}>
-      {Object.values(IA).map(product => {
+      {Object.values(IA).filter(p => !pillars || pillars.includes(p.id)).map(product => {
         const accessible = !!(profile.products[product.id]?.unlocked);
-        const groups = accessible ? visibleGroups(profile, product.id) : [];
+        const keep = pagesOf?.(product.id) ?? '*';
+        const groups = (accessible ? visibleGroups(profile, product.id) : [])
+          .map(g => ({ ...g, items: keep === '*' ? g.items : g.items.filter(it => keep.includes(it.id)) }))
+          .filter(g => g.items.length > 0);
         const isOpen = expandedPillars[product.id] ?? false;
 
         return (

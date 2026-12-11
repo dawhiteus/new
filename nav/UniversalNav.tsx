@@ -5,6 +5,20 @@ import { PROFILES, IA, findPageByUrlPath, findItemById } from './nav-data';
 
 const PROFILE = PROFILES.enterprise_admin;
 
+// The demo opens Search & Browse in its own tab, which shows only the Marketplace.
+// The tab is marked by ?view=marketplace on first load and remembers it for its session.
+const MK_ONLY_KEY = 'ls-marketplace-only';
+function marketplaceOnly(): boolean {
+  const p = new URLSearchParams(window.location.search);
+  if (p.get('view') === 'marketplace') {
+    sessionStorage.setItem(MK_ONLY_KEY, '1');
+    p.delete('view');
+    const q = p.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (q ? `?${q}` : '') + window.location.hash);
+  }
+  return sessionStorage.getItem(MK_ONLY_KEY) === '1';
+}
+
 export function UniversalNav() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -15,6 +29,7 @@ export function UniversalNav() {
 
   const [productId, setProductId] = useState(urlProductId);
   const [activeId, setActiveId] = useState(urlActiveId);
+  const [mkOnly] = useState(marketplaceOnly);
 
   // Keep in sync when URL changes (back/forward navigation)
   useEffect(() => {
@@ -23,6 +38,11 @@ export function UniversalNav() {
   }, [location.pathname]);
 
   const handleSelectPage = (pageId: string, pid: string) => {
+    // From the full demo nav, Search & Browse opens the Marketplace in a new tab.
+    if (!mkOnly && pageId === 'search-browse') {
+      window.open(`${window.location.origin}/marketplace/search?view=marketplace`, '_blank', 'noopener');
+      return;
+    }
     const item = findItemById(pid, pageId);
     if (item?.url) {
       const itemUrl = new URL(item.url);
@@ -50,6 +70,8 @@ export function UniversalNav() {
       productId={productId}
       activeId={activeId}
       onSelectPage={handleSelectPage}
+      pillars={mkOnly ? ['marketplace'] : undefined}
+      pagesOf={mkOnly ? undefined : (pid) => (pid === 'marketplace' ? ['search-browse'] : '*')}
     />
   );
 }
