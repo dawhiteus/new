@@ -49,6 +49,7 @@ export interface Space {
   /** Pulse workspace id (first 8 characters) and listing photo id, for real data. */
   pulseId?: string;
   pulseImage?: string;
+  pulsePhotos?: string[];
 }
 
 export const TYPE_LABEL: Record<SpaceType, string> = {
@@ -71,15 +72,19 @@ export const HOODS = PULSE_HOODS;
 export const VENUES: Venue[] = PULSE_VENUES;
 export const SPACES: Space[] = PULSE_SPACES.map(sp => ({ ...sp, photos: [] }));
 
-// Give every space its own cover from its kind of room, then two more for the gallery.
+// Photos: the space's own listing photos from LiquidSpace, then other photos of the same venue, then stock.
 const PHOTO_COUNT: Record<Scene, number> = { desks: 6, lounge: 7, meeting: 9, office: 6, event: 5, library: 4 };
 const photo = (scene: Scene, n: number) => `/marketplace/photos/${scene}-${(n % PHOTO_COUNT[scene]) + 1}.jpg`;
+export const listingPhoto = (id: string) => `https://liquidspace.com/Picture/Index/${id}`;
 {
-  const used: Partial<Record<Scene, number>> = {};
+  const own = new Map(PULSE_SPACES.map(p => [p.id, p.pulsePhotos]));
   SPACES.forEach((sp, i) => {
-    const n = used[sp.scene] ?? 0; used[sp.scene] = n + 1;
+    const mine = own.get(sp.id) ?? [];
+    const venueMates = PULSE_SPACES.filter(p => p.venueId === sp.venueId && p.id !== sp.id).flatMap(p => p.pulsePhotos);
+    const real = [...mine, ...venueMates.filter(id => !mine.includes(id))].slice(0, 4).map(listingPhoto);
     const second: Scene = sp.scene === 'meeting' ? 'lounge' : 'meeting';
-    sp.photos = [photo(sp.scene, n), photo(second, i + 3), photo(sp.scene === 'lounge' ? 'desks' : 'lounge', i + 1)];
+    const stock = [photo(sp.scene, i), photo(second, i + 3), photo(sp.scene === 'lounge' ? 'desks' : 'lounge', i + 1)];
+    sp.photos = [...real, ...stock].slice(0, Math.max(3, real.length));
   });
 }
 

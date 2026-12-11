@@ -270,7 +270,8 @@ const TONES = [
 ];
 
 export function Photo({ src, scene = 'lounge', tone = 0, label, className = '' }: { src?: string; scene?: Scene; tone?: number; label?: string; className?: string }) {
-  if (src) return <div className={`mk-photo ${className}`}><img src={src} alt={label ?? ''} loading="lazy" decoding="async" /></div>;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) return <div className={`mk-photo ${className}`}><img src={src} alt={label ?? ''} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(src)} /></div>;
   const t = TONES[tone % TONES.length];
   return (
     <div className={`mk-photo ${className}`} role={label ? 'img' : undefined} aria-label={label} style={{ background: t.wall }}>
