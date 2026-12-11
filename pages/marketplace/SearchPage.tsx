@@ -176,7 +176,13 @@ export default function SearchPage() {
   useEffect(() => {
     const t = params.get('type') as Search['type'] | null;
     const where = params.get('where');
-    if (t || where) setSearch({ ...(t ? { type: t } : {}), ...(t === 'meeting' || t === 'event' ? { mode: 'hourly' as const } : {}), ...(where ? { where } : {}) });
+    // Team Connect's quick search also hands over the day and group size.
+    const date = params.get('date');
+    const people = Number(params.get('people')) || 0;
+    if (t || where || date) setSearch({
+      ...(t ? { type: t } : {}), ...(t === 'meeting' || t === 'event' || date ? { mode: 'hourly' as const } : {}),
+      ...(where ? { where } : {}), ...(date ? { date, flex: false } : {}), ...(people ? { people } : {}),
+    });
   }, []);
 
   const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left, area), sort, s => findTime(s, search).fit.state), [search, filters, left, sort, area]);

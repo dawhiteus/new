@@ -1,11 +1,13 @@
 // Team Connect: see where colleagues work on a map, follow their activity, and plan a day
 // to focus, cowork or collaborate, then book the space in one step.
 import React, { useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, ChevronUp, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronUp, Search, Heart, Maximize2, Minimize2, Star, Target, Users, UsersRound, X, Zap } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
 import { Menu, Photo, ratingText, useToast } from '../../marketplace/ui';
-import { DATES, PEOPLE, PHOTO_BY_INITIALS, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
-import { useStore } from '../../marketplace/store';
+import { DATES, isClosed, PEOPLE, PHOTO_BY_INITIALS, SPACES, priceLabel, rangeLabel, spaceById, venueOf, type Space } from '../../marketplace/data';
+import { useStore, type Search as SearchState } from '../../marketplace/store';
+import { findTime } from '../../marketplace/availability';
+import { useNavigate } from 'react-router-dom';
 
 // Where people worked and will work. Dates are 2026; today is Thu, Dec 10.
 interface Entry { personId: string; date: string; spaceId: string; from: number; to: number; following: boolean; mine?: boolean }
@@ -52,7 +54,8 @@ const MODES: { id: Mode; title: string; text: string; icon: React.ReactNode }[] 
 ];
 
 export default function TeamPage() {
-  const { openCheckout, openListing, toggleSaved, isSaved } = useStore();
+  const { openCheckout, openListing, toggleSaved, isSaved, search } = useStore();
+  const navigate = useNavigate();
   const toast = useToast();
   const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[0]);
   const [feed, setFeed] = useState<'all' | 'following' | 'mine'>('all');
@@ -87,19 +90,33 @@ export default function TeamPage() {
     return m;
   }, [range, visible]);
 
-  // Spaces for the activity being planned.
-  const planSpaces = useMemo(() => {
+  const whoThere = (s: Space) => FEED.filter(e => e.date === day && !e.mine && spaceById(e.spaceId)!.venueId === s.venueId).map(e => person(e.personId));
+  // Quick search: a short list for the activity, in the team's city, free on the day picked.
+  // Anything more is a hand-off to Search & Browse with the same city, day and space type.
+  const PLAN_CITY = 'San Francisco';
+  const SHORTLIST = 6;
+  const planMatches = useMemo(() => {
     if (!mode) return [];
+    const onDay: SearchState = { ...search, where: PLAN_CITY, date: day, mode: 'hourly', flex: false };
+    const fits = (s: Space) => s.unit !== 'month' && venueOf(s).city === PLAN_CITY && !isClosed(s.venueId) && findTime(s, onDay).fit.state !== 'none';
+    const byRating = (a: Space, b: Space) => b.rating - a.rating;
     if (mode === 'cowork') {
       const venues = new Set(FEED.filter(e => e.date === day && !e.mine).map(e => spaceById(e.spaceId)!.venueId));
-      const there = SPACES.filter(s => s.type === 'desk' && venues.has(s.venueId));
-      const rest = SPACES.filter(s => s.type === 'desk' && !venues.has(s.venueId));
-      return [...there, ...rest].slice(0, 8);
+      const desks = SPACES.filter(s => s.type === 'desk' && fits(s)).sort(byRating);
+      return [...desks.filter(s => venues.has(s.venueId)), ...desks.filter(s => !venues.has(s.venueId))];
     }
-    if (mode === 'focus') return SPACES.filter(s => s.type === 'desk' || (s.type === 'office' && s.unit !== 'month') || s.id.startsWith('gw-')).sort((a, b) => b.rating - a.rating).slice(0, 8);
-    return SPACES.filter(s => s.type === 'meeting' && s.capacity >= 4).sort((a, b) => b.rating - a.rating).slice(0, 8);
-  }, [mode, day]);
-  const whoThere = (s: Space) => FEED.filter(e => e.date === day && !e.mine && spaceById(e.spaceId)!.venueId === s.venueId).map(e => person(e.personId));
+    if (mode === 'focus') return SPACES.filter(s => (s.type === 'desk' || s.type === 'office') && fits(s)).sort(byRating);
+    return SPACES.filter(s => s.type === 'meeting' && s.capacity >= 4 && fits(s)).sort(byRating);
+  }, [mode, day, search]);
+  const planSpaces = planMatches.slice(0, SHORTLIST);
+  const teamThere = mode === 'cowork' && planSpaces.some(s => whoThere(s).length > 0);
+  // The hand-off: Search & Browse opens on the same city, day and space type.
+  const searchAll = () => {
+    const type = mode === 'collaborate' ? 'meeting' : 'desk';
+    const q = new URLSearchParams({ where: PLAN_CITY, type, date: day, ...(mode === 'collaborate' ? { people: '4' } : {}) });
+    navigate(`/marketplace/search?${q}`);
+  };
+  const planNoun = mode === 'collaborate' ? 'meeting rooms' : mode === 'focus' ? 'desks and offices' : 'desks';
 
   const workHere = (e: Entry) => {
     const s = spaceById(e.spaceId)!;
@@ -213,9 +230,18 @@ export default function TeamPage() {
                 </select>{' '}in San Francisco
               </h2>
               <div className="mk-plan__headbtns">
+                <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={searchAll}><Search aria-hidden="true" /> Search all {planNoun}</button>
                 <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setMode(null)}>Back</button>
               </div>
             </div>
+            {planSpaces.length < 3 ? (
+              <div className="mk-plan__none">
+                <p>{planSpaces.length === 0
+                  ? `Nothing free ${mode === 'cowork' ? 'near your team ' : ''}on ${shortDay(day)}.`
+                  : `Only ${planSpaces.length} free on ${shortDay(day)}.`} Search shows everything in {PLAN_CITY}, with other times and days.</p>
+                <button type="button" className="ls-btn ls-btn--primary ls-btn--sm" onClick={searchAll}><Search aria-hidden="true" /> Search all {planNoun}</button>
+              </div>
+            ) : (
             <ul className="mk-plan__row">
               {planSpaces.map(s => {
                 const v = venueOf(s); const there = mode === 'cowork' ? whoThere(s) : [];
@@ -238,7 +264,18 @@ export default function TeamPage() {
                   </li>
                 );
               })}
+              {planMatches.length > planSpaces.length && (
+                <li className="mk-pcard mk-pcard--more">
+                  <button type="button" className="mk-pcard__morebtn" onClick={searchAll}>
+                    <Search aria-hidden="true" />
+                    <b>See all {planNoun}</b>
+                    <span>in {PLAN_CITY} on {shortDay(day)}, with filters, the map and other times</span>
+                  </button>
+                </li>
+              )}
             </ul>
+            )}
+            {teamThere && <p className="ls-meta mk-plan__hint">Spaces where your team is working that day come first.</p>}
           </>)}
         </div>
         )}
