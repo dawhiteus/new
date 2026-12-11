@@ -115,6 +115,9 @@ export const listingPhoto = (id: string) => `https://liquidspace.com/Picture/Ind
 const VENUE_BY_ID = new Map(VENUES.map(v => [v.id, v]));
 export const venueOf = (s: Space) => VENUE_BY_ID.get(s.venueId)!;
 export const venueById = (id: string) => VENUE_BY_ID.get(id);
+/** Venues Northwind Labs prefers for its people (demo company setting): its PRO venues and about one in four others. */
+const PREFERRED = new Set(VENUES.filter((v, i) => v.pro || (v.id.length * 7 + i) % 4 === 0).map(v => v.id));
+export const isPreferred = (venueId: string) => PREFERRED.has(venueId);
 export const spacesAt = (venueId: string) => SPACES.filter(s => s.venueId === venueId);
 /** Every photo of a venue (all its listings), or its spaces' photos when it has none of its own. */
 export const venuePhotos = (venueId: string) => {

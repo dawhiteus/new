@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Heart, Zap } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, Heart, Zap } from 'lucide-react';
 import { Photo, Rating, useToast } from './ui';
-import { bookingCost, money, priceLabel, venueOf, type Space } from './data';
+import { bookingCost, isPreferred, money, priceLabel, venueOf, type Space } from './data';
 import { useStore } from './store';
 import { findTime } from './availability';
 
@@ -39,7 +39,12 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
           <button type="button" className="mk-card__nav is-next" aria-label="Next photo" onClick={(e) => step(e, 1)}><ChevronRight /></button>
           <span className="mk-card__dots" aria-hidden="true">{photos.map((_, i) => <i key={i} className={i === pic ? 'is-on' : ''} />)}</span>
         </>}
-        {space.instant && <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>}
+        {(space.instant || isPreferred(v.id)) && (
+          <span className="mk-card__badges">
+            {isPreferred(v.id) && <span className="ls-badge mk-card__badge"><Building2 aria-hidden="true" style={{ width: 12, height: 12 }} /> Preferred</span>}
+            {space.instant && <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>}
+          </span>
+        )}
         <button type="button" className={`mk-heart${saved ? ' is-on' : ''}`} aria-pressed={saved} aria-label={saved ? `Remove ${space.name} at ${v.name} from Saved` : `Save ${space.name} at ${v.name}`}
           onClick={(e) => { e.stopPropagation(); toggleSaved(space.id); toast({ tone: 'success', text: saved ? 'Removed from Saved' : 'Saved to Collections', action: saved ? undefined : { label: 'Undo', run: () => toggleSaved(space.id) } }); }}>
           <Heart fill={saved ? 'currentColor' : 'none'} />

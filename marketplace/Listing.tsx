@@ -7,7 +7,7 @@ import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import { PhotoGrid } from './Gallery';
 import {
-  dayList, galleryOf, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
+  dayList, galleryOf, isPreferred, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
@@ -247,6 +247,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         <span>{TYPE_LABEL[space.type]}</span>
         {space.instant ? <span className="ls-badge ls-badge--info"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span> : <span className="ls-badge">Request to book</span>}
         {venue.pro && <span className="ls-badge ls-badge--stage"><BadgeCheck aria-hidden="true" style={{ width: 12, height: 12 }} /> PRO</span>}
+        {isPreferred(venue.id) && <span className="ls-badge">Preferred by Northwind Labs</span>}
       </div>
 
       <div className="mk-listing__actions">

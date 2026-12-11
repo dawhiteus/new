@@ -30,13 +30,19 @@ export interface Filters {
   withinBudget: boolean;
   pro: boolean;
   free: boolean;
-  maxPrice: number;       // per hour equivalent; 0 = any
+  /** Company-preferred venues only (set by Northwind Labs). */
+  preferred: boolean;
+  /** Price for your time (hourly and daily) or per month (monthly); 0 = no bound. */
+  priceMin: number;
+  priceMax: number;
   minCapacity: number;
+  /** Venue environment: Coworking, Serviced offices, Hotel. */
+  kinds: string[];
   amenities: string[];
   hoods: string[];
 }
 
-export const EMPTY_FILTERS: Filters = { instant: false, withinBudget: false, pro: false, free: false, maxPrice: 0, minCapacity: 0, amenities: [], hoods: [] };
+export const EMPTY_FILTERS: Filters = { instant: false, withinBudget: false, pro: false, free: false, preferred: false, priceMin: 0, priceMax: 0, kinds: [], minCapacity: 0, amenities: [], hoods: [] };
 
 export interface Slot { date: string; from: number; to: number; people: number; }
 export type AlertFreq = 'daily' | 'weekly' | 'off';
