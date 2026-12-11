@@ -750,3 +750,7 @@ dialog.ls-modal.mk-bk-modal[open] { height: min(92vh, 700px); }
 .mk-pin--cluster { background: var(--ls-ocean-900); color: #fff; border-color: var(--ls-ocean-900); font-weight: 500; }
 .mk-pin--cluster b { font-weight: 700; }
 .mk-pin--cluster:hover, .mk-pin--cluster.is-active { background: var(--ls-ocean-500); border-color: var(--ls-ocean-500); }
+/* Home: cards in a row share a height; header links stay on one line with their arrow. */
+.mk-homegrid { align-items: stretch; }
+.mk-cardhead a { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; }
+.mk-cardhead a svg { flex: none; }
