@@ -6,34 +6,34 @@ export type Bucket = 'now' | 'd90' | 'm6' | 'm12' | 'none';
 
 /** Notice-date urgency. Red = act now (passed or within 30 days), amber = within 90 days. */
 export const BUCKET: Record<Bucket, { label: string; dot: string; tint: [string, string, string] }> = {
-  now: { label: 'Passed or within 30 days', dot: '#dc3545', tint: ['#fef2f2', '#fecaca', '#b91c1c'] },
-  d90: { label: '31–90 days', dot: '#ffa500', tint: ['#fffbeb', '#fde68a', '#b45309'] },
-  m6: { label: '3–6 months', dot: '#005b94', tint: ['#e6f1f8', '#cce3f1', '#004d7d'] },
-  m12: { label: '6+ months', dot: '#66abd5', tint: ['#f0f9ff', '#bae6fd', '#0369a1'] },
-  none: { label: 'Rolling or not specified', dot: '#9ca3af', tint: ['#f8fafc', '#e2e8f0', '#475569'] },
+  now: { label: 'Passed or within 30 days', dot: '#D9534F', tint: ['#FCEBEA', '#F3C4C1', '#B3261E'] },
+  d90: { label: '31–90 days', dot: '#E3A23B', tint: ['#FFF1DE', '#F6D8A8', '#9A5B00'] },
+  m6: { label: '3–6 months', dot: '#00609C', tint: ['#E7EFF4', '#B8D2E3', '#00609C'] },
+  m12: { label: '6+ months', dot: '#80B0CE', tint: ['#F3F8FB', '#B8D2E3', '#004F80'] },
+  none: { label: 'Rolling or not specified', dot: '#8796A0', tint: ['#EEF2F5', '#DCE4E9', '#4E5D68'] },
 };
 export const BUCKET_ORDER: Bucket[] = ['now', 'd90', 'm6', 'm12', 'none'];
 
 /** Cost groups used by the cost bar, the ranking and the type badges. */
 export type Group = 'Traditional Lease' | 'Dedicated' | 'Managed Space' | 'Virtual Office';
 export const GROUP_COLOR: Record<Group, string> = {
-  'Traditional Lease': '#7c3aed',
-  Dedicated: '#005b94',
-  'Managed Space': '#66abd5',
-  'Virtual Office': '#94a3b8',
+  'Traditional Lease': '#00293A',
+  Dedicated: '#00609C',
+  'Managed Space': '#80B0CE',
+  'Virtual Office': '#C5D0D7',
 };
 export const groupOf = (type: string): Group =>
   type.startsWith('Dedicated') ? 'Dedicated' : (['Traditional Lease', 'Managed Space', 'Virtual Office'].includes(type) ? type as Group : 'Dedicated');
 
 /** Short type label and badge tint [bg, border, text]. */
 export const TYPE_BADGE: Record<string, { label: string; tint: [string, string, string] }> = {
-  'Traditional Lease': { label: 'Traditional Lease', tint: ['#f5f3ff', '#ddd6fe', '#6d28d9'] },
-  'Dedicated (LiquidSpace)': { label: 'Dedicated · LiquidSpace', tint: ['#e6f1f8', '#cce3f1', '#004d7d'] },
-  'Dedicated (External License)': { label: 'Dedicated · External', tint: ['#ffffff', '#d1d5db', '#374151'] },
-  'Managed Space': { label: 'Managed Space', tint: ['#f0f9ff', '#bae6fd', '#0369a1'] },
-  'Virtual Office': { label: 'Virtual Office', tint: ['#f8fafc', '#e2e8f0', '#475569'] },
+  'Traditional Lease': { label: 'Traditional Lease', tint: ['#EEF2F5', '#DCE4E9', '#00293A'] },
+  'Dedicated (LiquidSpace)': { label: 'Dedicated · LiquidSpace', tint: ['#E7EFF4', '#B8D2E3', '#00609C'] },
+  'Dedicated (External License)': { label: 'Dedicated · External', tint: ['#FFFFFF', '#DCE4E9', '#4E5D68'] },
+  'Managed Space': { label: 'Managed Space', tint: ['#F3F8FB', '#B8D2E3', '#004F80'] },
+  'Virtual Office': { label: 'Virtual Office', tint: ['#EEF2F5', '#DCE4E9', '#4E5D68'] },
 };
-export const typeBadge = (type: string) => TYPE_BADGE[type] ?? { label: type, tint: ['#f8fafc', '#e2e8f0', '#475569'] as [string, string, string] };
+export const typeBadge = (type: string) => TYPE_BADGE[type] ?? { label: type, tint: ['#EEF2F5', '#DCE4E9', '#4E5D68'] as [string, string, string] };
 
 const COORDS: Record<string, [number, number]> = {
   'New York': [-74.006, 40.713], Austin: [-97.743, 30.267], Sydney: [151.209, -33.869], London: [-0.128, 51.507],
@@ -120,7 +120,7 @@ export function toAgreement(l: any): Agreement {
 
 /** Text colour for a date: red only when it needs action within 30 days (or has passed), amber to 90 days. */
 export const urgencyColor = (d: number | null, amberTo = 90) =>
-  d == null ? '#374151' : d <= 30 ? '#b91c1c' : d <= amberTo ? '#b45309' : '#374151';
+  d == null ? '#1F2D36' : d <= 30 ? '#B3261E' : d <= amberTo ? '#9A5B00' : '#1F2D36';
 
 /** Download agreements as a CSV file, in the order given. */
 export function downloadAgreementsCsv(list: Agreement[], fileName = 'license-tracker.csv') {
