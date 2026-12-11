@@ -2,13 +2,14 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
-import { BookingPanel, ListingContent } from '../../marketplace/Listing';
+import { BookingPanel, ListingContent, useRoomSwitch } from '../../marketplace/Listing';
 import { priceLabel, spaceById, venueOf } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 
 export default function SpacePage() {
   const { id } = useParams();
-  const { openCheckout } = useStore();
+  const { openCheckout, slot } = useStore();
+  const onRoom = useRoomSwitch(false);
   const space = id ? spaceById(id) : undefined;
   if (!space) {
     return (
@@ -34,11 +35,11 @@ export default function SpacePage() {
       </header>
       <div className="mk-two mk-spacepage__body">
         <div key={space.id}><ListingContent space={space} /></div>
-        <aside className="mk-sticky"><BookingPanel key={space.id} space={space} /></aside>
+        <aside className="mk-sticky"><BookingPanel key={space.id} space={space} onRoom={onRoom} /></aside>
       </div>
       <div className="mk-phonebook">
         <span><b>{priceLabel(space)}</b></span>
-        <button type="button" className="ls-btn ls-btn--primary" onClick={() => openCheckout(space.id)}>{space.unit === 'month' ? 'Request' : space.instant ? 'Book' : 'Request to book'}</button>
+        <button type="button" className="ls-btn ls-btn--primary" onClick={() => openCheckout(space.id, { date: slot.date, from: slot.from, to: slot.to, people: slot.people })}>{space.unit === 'month' ? 'Request' : space.instant ? 'Book' : 'Request to book'}</button>
       </div>
     </div>
   );

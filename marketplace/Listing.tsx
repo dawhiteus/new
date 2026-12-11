@@ -1,49 +1,172 @@
 // Listing detail, shared by the side sheet on search and the full listing page.
 // Place first, one booking panel, availability beside it, other spaces at the venue straight after.
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BadgeCheck, Clock, ExternalLink, Heart, MapPin, MessageSquare, Share2, Users, Zap } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BadgeCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, ExternalLink, Heart, MapPin, MessageSquare, Share2, Users, Zap } from 'lucide-react';
 import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import {
-  DATES, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, spaceById, venueOf,
+  DATES, REVIEWS, SPACES, TYPE_LABEL, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf,
   type Space,
 } from './data';
 import { useStore } from './store';
+import { availableFrom, bookedOn, fitFor, spotsLeft, suggestions } from './availability';
 
-export function Availability({ space, from, to, onPick }: { space: Space; from: number; to: number; onPick?: (h: number) => void }) {
-  const hours = Array.from({ length: space.openTo - space.openFrom }, (_, i) => space.openFrom + i);
+/* ---------- When: one time format per product ---------- */
+
+/** One-click fixes when the time asked for is taken. Picking another room moves to that room's listing. */
+export function Suggestions({ space, onRoom }: { space: Space; onRoom: (id: string) => void }) {
+  const { slot, setSlot } = useStore();
+  const list = suggestions(space, slot.date, slot.from, slot.to, slot.people);
   return (
-    <div className="mk-avail">
-      <div className="mk-avail__row" role="list" aria-label="Hours">
-        {hours.map(h => {
-          const taken = space.booked.includes(h);
-          const sel = h >= from && h < to;
-          return (
-            <button key={h} type="button" role="listitem" disabled={taken || !onPick}
-              className={`mk-avail__h${taken ? ' is-taken' : ''}${sel && !taken ? ' is-sel' : ''}`}
-              aria-label={`${hourLabel(h)} ${taken ? 'booked' : 'free'}`}
-              onClick={() => onPick?.(h)}>
-              <span>{hourLabel(h).replace(' ', ' ')}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="mk-avail__key ls-meta"><i className="k-free" /> Free <i className="k-sel" /> Your time <i className="k-taken" /> Booked</div>
+    <div className="mk-suggest" role="group" aria-label="Other times and rooms">
+      <p className="mk-suggest__lead">{list.length ? 'Taken at that time. Try:' : 'Taken at that time, and nothing close is free. Try another day.'}</p>
+      {list.map(s => (
+        <button key={s.label} type="button" className="mk-suggest__btn" onClick={() => { setSlot({ date: s.date, from: s.from, to: s.to }); if (s.spaceId !== space.id) onRoom(s.spaceId); }}>
+          {s.kind === 'room' ? <DoorOpen aria-hidden="true" /> : s.kind === 'day' ? <CalendarDays aria-hidden="true" /> : <Clock aria-hidden="true" />}{s.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-export function BookingPanel({ space, compact = false }: { space: Space; compact?: boolean }) {
-  const { search, openCheckout, left } = useStore();
-  const [date, setDate] = useState(search.date);
-  const [from, setFrom] = useState(Math.max(space.openFrom, search.from));
-  const [to, setTo] = useState(Math.min(space.openTo, Math.max(Math.max(space.openFrom, search.from) + 1, search.to)));
-  const [people, setPeople] = useState(Math.min(space.capacity, search.people));
-  const total = bookingCost(space, from, to);
+const LENGTHS = [{ h: 1, label: '1 hour' }, { h: 2, label: '2 hours' }, { h: 4, label: 'Half day' }, { h: 8, label: 'Full day' }];
+
+/** Meeting and event rooms: every room at the venue that fits the group, against the hours of the day.
+ *  Your time is a band down the grid, so free rooms show at a glance. Click or drag along a row to pick a room and time. */
+export function VenueTimeline({ space, onRoom }: { space: Space; onRoom: (id: string) => void }) {
+  const { slot, setSlot } = useStore();
+  const rooms = useMemo(() => SPACES
+    .filter(s => s.venueId === space.venueId && s.unit === 'hour' && (s.id === space.id || s.capacity >= slot.people))
+    .sort((a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name)), [space, slot.people]);
+  const open = Math.min(...rooms.map(r => r.openFrom)), close = Math.max(...rooms.map(r => r.openTo));
+  const hours = Array.from({ length: close - open }, (_, i) => open + i);
+  const drag = useRef<{ room: string; at: number } | null>(null);
+  useEffect(() => { const up = () => { drag.current = null; }; window.addEventListener('pointerup', up); return () => window.removeEventListener('pointerup', up); }, []);
+
+  const booked = (r: Space) => bookedOn(r, slot.date);
+  const isFree = (r: Space, h: number) => h >= r.openFrom && h < r.openTo && !booked(r).includes(h);
+  // From the anchor to h, stopping at the first hour that is not free.
+  const span = (r: Space, a: number, h: number): [number, number] => {
+    const step = h >= a ? 1 : -1; let end = a;
+    while (end !== h && isFree(r, end + step)) end += step;
+    return [Math.min(a, end), Math.max(a, end) + 1];
+  };
+  const start = (r: Space, h: number) => {
+    if (!isFree(r, h)) return;
+    if (r.id !== space.id) onRoom(r.id);
+    const len = slot.to - slot.from;
+    const [a, b] = span(r, h, h + len - 1); // keep the length you had, where it fits
+    setSlot({ from: a, to: b });
+    drag.current = { room: r.id, at: h };
+  };
+  const extend = (r: Space, h: number) => {
+    const d = drag.current; if (!d || d.room !== r.id) return;
+    const [a, b] = span(r, d.at, h); setSlot({ from: a, to: b });
+  };
+  const len = slot.to - slot.from;
+  const fit = fitFor(space, slot.date, slot.from, slot.to);
+  const freeRooms = rooms.filter(r => fitFor(r, slot.date, slot.from, slot.to).state === 'free').length;
+
+  return (
+    <div className="mk-tl">
+      <div className="mk-tl__bar">
+        <div className="mk-chips mk-tl__dates" role="group" aria-label="Date">
+          {DATES.map(d => <button key={d.value} type="button" className="ls-chip" aria-pressed={slot.date === d.value} onClick={() => setSlot({ date: d.value })}>{d.label}</button>)}
+        </div>
+        <div className="mk-chips" role="group" aria-label="How long">
+          {LENGTHS.map(l => <button key={l.h} type="button" className="ls-chip" aria-pressed={len === l.h}
+            onClick={() => { const a = Math.max(open, Math.min(slot.from, close - l.h)); setSlot({ from: a, to: Math.min(close, a + l.h) }); }}>{l.label}</button>)}
+        </div>
+      </div>
+
+      <div className="mk-tl__scroll">
+        <div className="mk-tl__grid" style={{ gridTemplateColumns: `var(--tl-name) repeat(${hours.length}, minmax(34px, 1fr))` }}
+          role="grid" aria-label={`Rooms at ${venueOf(space).name} on ${dateLabel(slot.date)}`}>
+          <div className="mk-tl__corner" role="columnheader">{freeRooms} of {rooms.length} free at your time</div>
+          {hours.map(h => <div key={h} role="columnheader" className={`mk-tl__hour${h >= slot.from && h < slot.to ? ' is-band' : ''}`}>{h % 12 === 0 ? 12 : h % 12}<small>{h < 12 ? 'AM' : 'PM'}</small></div>)}
+          {rooms.map(r => {
+            const here = r.id === space.id;
+            return (
+              <React.Fragment key={r.id}>
+                <button type="button" role="rowheader" className={`mk-tl__room${here ? ' is-here' : ''}`} onClick={() => !here && onRoom(r.id)} aria-current={here || undefined}>
+                  <b>{r.name}</b><span>Up to {r.capacity} · {money(r.price)}/hr</span>
+                </button>
+                {hours.map(h => {
+                  const closed = h < r.openFrom || h >= r.openTo, taken = !closed && booked(r).includes(h);
+                  const band = h >= slot.from && h < slot.to;
+                  const cls = closed ? 'is-closed' : taken ? 'is-taken' : band && here ? 'is-sel' : band ? 'is-open' : '';
+                  return (
+                    <button key={h} type="button" role="gridcell" disabled={closed || taken}
+                      className={`mk-tl__cell ${cls}${band ? ' is-band' : ''}`}
+                      aria-label={`${r.name}, ${hourLabel(h)}, ${closed ? 'closed' : taken ? 'booked' : 'free'}`}
+                      onPointerDown={(e) => { e.preventDefault(); start(r, h); }}
+                      onPointerEnter={() => extend(r, h)}
+                      onClick={(e) => { if (e.detail === 0) start(r, h); }} />
+                  );
+                })}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mk-tl__foot">
+        <span className="mk-avail__key ls-meta"><i className="k-sel" /> Your pick <i className="k-open" /> Free at your time <i className="k-taken" /> Booked</span>
+        <span className="ls-meta">Drag along a row to change the time.</span>
+      </div>
+      {fit.state === 'free'
+        ? <p className="mk-tl__ok"><CheckCircle2 aria-hidden="true" /> {space.name} is free {dateLabel(slot.date)}, {rangeLabel(slot.from, slot.to)}.</p>
+        : <Suggestions space={space} onRoom={onRoom} />}
+    </div>
+  );
+}
+
+/** Desks and day passes: a date picker with spots left, no hours to choose. */
+export function DayPicker({ space }: { space: Space }) {
+  const { slot, setSlot } = useStore();
+  return (
+    <div className="mk-days" role="group" aria-label="Date">
+      {DATES.map(d => {
+        const n = spotsLeft(space, d.value);
+        const many = space.type === 'desk' && space.capacity > 1;
+        return (
+          <button key={d.value} type="button" className="mk-day" aria-pressed={slot.date === d.value} disabled={!n} onClick={() => setSlot({ date: d.value })}>
+            <b>{d.label}</b><span>{!n ? 'Full' : many ? `${n} left` : 'Free'}</span>
+          </button>
+        );
+      })}
+      <p className="ls-meta mk-days__note">Open {rangeLabel(space.openFrom, space.openTo)}. Come and go as you like.</p>
+    </div>
+  );
+}
+
+const TERMS = ['Month to month', '6 months', '12 months'];
+
+/** Offices: when it can start and for how long. */
+export function OfficeTerms({ space }: { space: Space }) {
+  const [term, setTerm] = useState(TERMS[0]);
+  const from = availableFrom(space);
+  return (
+    <div className="mk-terms">
+      <p className="mk-tl__ok"><CalendarDays aria-hidden="true" /> {from === 'now' ? 'Available now' : `Available from ${from}`}</p>
+      <div className="mk-chips" role="group" aria-label="Term">
+        {TERMS.map(t => <button key={t} type="button" className="ls-chip" aria-pressed={term === t} onClick={() => setTerm(t)}>{t}</button>)}
+      </div>
+      <p className="ls-meta" style={{ margin: 0 }}>{term === TERMS[0] ? '30 days notice to leave.' : `Fixed for ${term}. Longer terms usually get a lower monthly price; the host confirms it.`}</p>
+    </div>
+  );
+}
+
+export function BookingPanel({ space, compact = false }: { space: Space; compact?: boolean; onRoom?: (id: string) => void }) {
+  const { slot, setSlot, openCheckout, left } = useStore();
+  const people = Math.min(space.capacity, slot.people);
   const hours = Array.from({ length: space.openTo - space.openFrom + 1 }, (_, i) => space.openFrom + i);
-  const clash = space.unit === 'hour' && space.booked.some(h => h >= from && h < to);
+  const from = Math.max(space.openFrom, Math.min(slot.from, space.openTo - 1));
+  const to = Math.min(space.openTo, Math.max(from + 1, slot.to));
+  const fit = fitFor(space, slot.date, from, to);
   const monthly = space.unit === 'month';
+  const blocked = (space.unit === 'hour' && (fit.state !== 'free')) || (space.unit === 'day' && fit.state === 'none');
+  const total = bookingCost(space, from, to);
 
   return (
     <div className={`mk-bookpanel${compact ? ' is-compact' : ''}`}>
@@ -51,21 +174,21 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
       <div className="mk-bookpanel__fields">
         <div className="ls-field">
           <label htmlFor={`bp-date-${space.id}`}>{monthly ? 'Start date' : 'Date'}</label>
-          <select id={`bp-date-${space.id}`} className="ls-select" value={date} onChange={(e) => setDate(e.target.value)}>
-            {DATES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+          <select id={`bp-date-${space.id}`} className="ls-select" value={slot.date} onChange={(e) => setSlot({ date: e.target.value })}>
+            {DATES.map(d => <option key={d.value} value={d.value}>{d.label}{space.unit === 'day' && !spotsLeft(space, d.value) ? ' (full)' : ''}</option>)}
           </select>
         </div>
         {space.unit === 'hour' && (
           <div className="mk-bookpanel__two">
             <div className="ls-field">
               <label htmlFor={`bp-from-${space.id}`}>Start</label>
-              <select id={`bp-from-${space.id}`} className="ls-select" value={from} onChange={(e) => { const f = +e.target.value; setFrom(f); if (to <= f) setTo(f + 1); }}>
+              <select id={`bp-from-${space.id}`} className="ls-select" value={from} onChange={(e) => { const f = +e.target.value; setSlot({ from: f, to: Math.max(f + 1, Math.min(space.openTo, f + (to - from))) }); }}>
                 {hours.slice(0, -1).map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
               </select>
             </div>
             <div className="ls-field">
               <label htmlFor={`bp-to-${space.id}`}>End</label>
-              <select id={`bp-to-${space.id}`} className="ls-select" value={to} onChange={(e) => setTo(+e.target.value)}>
+              <select id={`bp-to-${space.id}`} className="ls-select" value={to} onChange={(e) => setSlot({ from, to: +e.target.value })}>
                 {hours.filter(h => h > from).map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
               </select>
             </div>
@@ -74,16 +197,18 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
         {space.capacity > 1 && (
           <div className="ls-field">
             <label>People</label>
-            <Stepper value={people} max={space.capacity} onChange={setPeople} label="People" />
+            <Stepper value={people} max={space.capacity} onChange={(n) => setSlot({ people: n })} label="People" />
           </div>
         )}
       </div>
-      {clash && <p className="mk-bookpanel__warn">Part of this time is booked. Try another time.</p>}
-      <button type="button" className="ls-btn ls-btn--primary mk-full" disabled={clash}
-        onClick={() => openCheckout(space.id, { date, from, to, people })}>
+      {space.unit === 'hour' && fit.state !== 'free' && <p className="mk-bookpanel__warn">Taken at that time. Pick one of the free times or rooms under Rooms.</p>}
+      {space.unit === 'day' && fit.state === 'none' && <p className="mk-bookpanel__warn">Full on this day. Pick another date.</p>}
+      <button type="button" className="ls-btn ls-btn--primary mk-full" disabled={blocked}
+        onClick={() => openCheckout(space.id, { date: slot.date, from, to, people })}>
         {monthly ? 'Request this space' : space.instant ? 'Book' : 'Request to book'}
       </button>
       <dl className="ls-kv">
+        {!monthly && <><dt>When</dt><dd>{dateLabel(slot.date)}{space.unit === 'hour' ? `, ${rangeLabel(from, to)}` : ''}</dd></>}
         <dt>Total</dt><dd>{money(total)}</dd>
         {!monthly && <><dt>Budget left this month</dt><dd>{money(left)}</dd></>}
       </dl>
@@ -92,23 +217,22 @@ export function BookingPanel({ space, compact = false }: { space: Space; compact
   );
 }
 
+/** Moving to another room keeps the time: in the sheet it swaps the listing, on the full page it changes the page. */
+export function useRoomSwitch(inSheet: boolean) {
+  const { openListing } = useStore();
+  const navigate = useNavigate();
+  return (id: string) => (inSheet ? openListing(id) : navigate(`/marketplace/search/space/${id}`));
+}
+
 /* The body of a listing. `inSheet` trims spacing and moves booking into the footer. */
 export function ListingContent({ space, inSheet = false }: { space: Space; inSheet?: boolean }) {
-  const { search, openListing, isSaved, toggleSaved } = useStore();
+  const { openListing, isSaved, toggleSaved } = useStore();
   const toast = useToast();
   const venue = venueOf(space);
   const others = SPACES.filter(s => s.venueId === venue.id && s.id !== space.id);
   const reviews = REVIEWS.filter(r => venueOf(spaceById(r.spaceId)!).id === venue.id);
-  const [from, setFrom] = useState(Math.max(space.openFrom, search.from));
-  const [to, setTo] = useState(Math.max(from + 1, Math.min(space.openTo, search.to)));
   const saved = isSaved(space.id);
-
-  // Click a free hour: outside the range extends it, inside starts a new one-hour range.
-  const pick = (h: number) => {
-    if (h < from) { if (!space.booked.some(b => b >= h && b < from)) setFrom(h); else { setFrom(h); setTo(h + 1); } return; }
-    if (h >= to) { if (!space.booked.some(b => b >= to && b <= h)) setTo(h + 1); else { setFrom(h); setTo(h + 1); } return; }
-    setFrom(h); setTo(h + 1);
-  };
+  const onRoom = useRoomSwitch(inSheet);
 
   return (
     <div className={`mk-listing${inSheet ? ' is-sheet' : ''}`}>
@@ -135,10 +259,8 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
       </div>
 
       <section className="mk-section">
-        <h3 className="mk-h3">Availability, {dateLabel(search.date)}</h3>
-        {space.unit === 'hour'
-          ? <Availability space={space} from={from} to={to} onPick={pick} />
-          : <p className="ls-small">{space.unit === 'day' ? `Open ${hourLabel(space.openFrom)} to ${hourLabel(space.openTo)}. Day passes are available every weekday.` : 'Available from Jan 4. Month to month, 30 days notice.'}</p>}
+        <h3 className="mk-h3">{space.unit === 'hour' ? `Rooms at ${venue.name}` : space.unit === 'day' ? 'Pick a day' : 'Start and term'}</h3>
+        {space.unit === 'hour' ? <VenueTimeline space={space} onRoom={onRoom} /> : space.unit === 'day' ? <DayPicker space={space} /> : <OfficeTerms space={space} />}
       </section>
 
       <section className="mk-section">
@@ -202,11 +324,14 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
 /* Side sheet over search results. Keeps your place; opens the full page on request. */
 export function ListingSheet() {
-  const { listingId, closeListing, openCheckout, search } = useStore();
+  const { listingId, closeListing, openCheckout, slot } = useStore();
   const space = listingId ? spaceById(listingId) : undefined;
   if (!space) return <Dialog open={false} onClose={closeListing} kind="sheet" title="">{null}</Dialog>;
   const venue = venueOf(space);
-  const total = bookingCost(space, Math.max(space.openFrom, search.from), Math.min(space.openTo, search.to));
+  const from = Math.max(space.openFrom, slot.from), to = Math.min(space.openTo, Math.max(from + 1, slot.to));
+  const total = bookingCost(space, from, to);
+  const fit = fitFor(space, slot.date, from, to);
+  const blocked = space.unit === 'hour' ? fit.state !== 'free' : fit.state === 'none';
   return (
     <Dialog
       open={!!listingId}
@@ -215,10 +340,11 @@ export function ListingSheet() {
       size="lg"
       title={<>{space.name} <span className="mk-title-at">at {venue.name}</span></>}
       sub={`${venue.address} · ${venue.hood}`}
-      aside={<><b className="mk-sheet-price">{priceLabel(space)}</b><span className="mk-hide-sm">· {money(total)} for your search</span></>}
+      aside={<><b className="mk-sheet-price">{priceLabel(space)}</b><span className="mk-hide-sm">· {money(total)} {space.unit === 'hour' ? `for ${rangeLabel(from, to)}` : 'for your time'}</span></>}
       foot={<>
         <Link className="ls-btn ls-btn--secondary" to={`/marketplace/search/space/${space.id}`} onClick={closeListing}><ExternalLink /> Full page</Link>
-        <button type="button" className="ls-btn ls-btn--primary" data-autofocus onClick={() => openCheckout(space.id)}>{space.unit === 'month' ? 'Request' : space.instant ? 'Book' : 'Request to book'}</button>
+        <button type="button" className="ls-btn ls-btn--primary" data-autofocus disabled={blocked} title={blocked ? 'Pick a free time first' : undefined}
+          onClick={() => openCheckout(space.id, { date: slot.date, from, to, people: Math.min(space.capacity, slot.people) })}>{space.unit === 'month' ? 'Request' : space.instant ? 'Book' : 'Request to book'}</button>
       </>}
     >
       <ListingContent key={space.id} space={space} inSheet />

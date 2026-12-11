@@ -28,6 +28,7 @@ export interface Filters {
 
 export const EMPTY_FILTERS: Filters = { instant: false, withinBudget: false, pro: false, free: false, maxPrice: 0, minCapacity: 0, amenities: [], hoods: [] };
 
+export interface Slot { date: string; from: number; to: number; people: number; }
 export interface CheckoutPreset { date?: string; from?: number; to?: number; people?: number; }
 
 interface Store {
@@ -44,6 +45,8 @@ interface Store {
   threads: Thread[]; sendMessage: (tid: string, text: string) => void; markRead: (tid: string) => void;
   spent: number; budget: number; left: number;
   listingId: string | null; openListing: (id: string) => void; closeListing: () => void;
+  /** The date, hours and group size being considered on a listing. Starts from the search; moving between rooms keeps it. */
+  slot: Slot; setSlot: (s: Partial<Slot>) => void;
   checkout: { spaceId: string; preset: CheckoutPreset; fromListing?: boolean } | null; openCheckout: (spaceId: string, preset?: CheckoutPreset) => void; closeCheckout: () => void; backToListing: () => void;
 }
 
@@ -62,13 +65,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [threads, setThreads] = useState<Thread[]>(INITIAL_THREADS);
   const [listingId, setListingId] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<Store['checkout']>(null);
+  const [slot, setSlotState] = useState<Slot>({ date: '2026-12-11', from: 9, to: 17, people: 1 });
 
   const spent = useMemo(() => COMPANY.spentBefore + bookings
     .filter(b => b.date.startsWith('2026-12') && (b.status === 'Confirmed' || b.status === 'Requested'))
     .reduce((a, b) => a + b.total, 0), [bookings]);
 
   const value: Store = {
-    search, setSearch: (s) => setSearchState(prev => ({ ...prev, ...s })),
+    search, setSearch: (s) => {
+      setSearchState(prev => ({ ...prev, ...s }));
+      setSlotState(prev => ({ date: s.date ?? prev.date, from: s.from ?? prev.from, to: s.to ?? prev.to, people: s.people ?? prev.people }));
+    },
+    slot, setSlot: (s) => setSlotState(prev => ({ ...prev, ...s })),
     filters, setFilters,
     bookings,
     addBooking: (b) => setBookings(prev => [b, ...prev]),

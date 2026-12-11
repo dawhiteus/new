@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { List, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import { ResultCard } from '../../marketplace/parts';
 import { MapView } from '../../marketplace/MapView';
+import { fitFor } from '../../marketplace/availability';
 import { SearchBar } from '../../marketplace/SearchBar';
 import { Dialog } from '../../marketplace/ui';
 import { AMENITIES, CITIES, HOODS_BY_CITY, SPACES, resolveCity, TYPE_PLURAL, bookingCost, dateLabel, rangeLabel, venueOf, type Space, type SpaceType } from '../../marketplace/data';
@@ -26,6 +27,7 @@ export function applyFilters(spaces: Space[], s: Search, f: Filters, left: numbe
     if (!city && q && !(v.hood.toLowerCase().includes(q) || v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q))) return false;
     if (s.type !== 'all' && sp.type !== s.type) return false;
     if (sp.capacity < s.people) return false;
+    if (fitFor(sp, s.date, s.from, s.to).state === 'none') return false; // only what can actually be booked
     if (f.instant && !sp.instant) return false;
     if (f.pro && !v.pro) return false;
     if (f.free && sp.price !== 0) return false;
@@ -41,13 +43,15 @@ export function applyFilters(spaces: Space[], s: Search, f: Filters, left: numbe
 export const filterCount = (f: Filters) =>
   [f.instant, f.withinBudget, f.pro, f.free, !!f.maxPrice, !!f.minCapacity].filter(Boolean).length + f.amenities.length + f.hoods.length;
 
-function sortSpaces(list: Space[], sort: Sort): Space[] {
+function sortSpaces(list: Space[], sort: Sort, fitOf: (s: Space) => string = () => 'free'): Space[] {
   const d = (s: Space) => { const v = venueOf(s); return Math.hypot(v.x - OFFICE.x, v.y - OFFICE.y); };
   const c = [...list];
   if (sort === 'price') c.sort((a, b) => a.price - b.price);
   else if (sort === 'rating') c.sort((a, b) => b.rating - a.rating);
   else if (sort === 'distance') c.sort((a, b) => d(a) - d(b));
   else c.sort((a, b) => (Number(venueOf(b).pro) - Number(venueOf(a).pro)) || (b.rating - a.rating));
+  // Spaces free for the whole time asked for come before ones free for part of it.
+  if (sort !== 'price') c.sort((a, b) => Number(fitOf(a) === 'partial') - Number(fitOf(b) === 'partial'));
   return c;
 }
 
@@ -130,7 +134,7 @@ export default function SearchPage() {
     if (t || where) setSearch({ ...(t ? { type: t } : {}), ...(where ? { where } : {}) });
   }, []);
 
-  const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left), sort), [search, filters, left, sort]);
+  const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left), sort, s => fitFor(s, search.date, search.from, search.to).state), [search, filters, left, sort]);
   const active = hover ?? listingId;
   const nf = filterCount(filters);
 

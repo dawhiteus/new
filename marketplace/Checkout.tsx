@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CalendarPlus, Check, CheckCircle2, Info, MapPin, ShieldCheck, Star } from 'lucide-react';
+import { bookedOn } from './availability';
 import { Avatar, Dialog, Disclosure, Photo, Stepper, ratingText, useToast } from './ui';
 import { COMPANY, DATES, MEMBER, PEOPLE, bookingCost, dateLabel, hourLabel, money, priceLabel, rangeLabel, spaceById, venueOf, type Booking } from './data';
 import { useStore } from './store';
@@ -52,8 +53,9 @@ export function Checkout() {
     setStep(1); setDate(p.date ?? search.date);
     if (space.unit === 'hour') {
       // Start on the asked-for time, or the first free hour after it, and stop before the next booking.
-      let a = f; while (a < space.openTo - 1 && space.booked.includes(a)) a++;
-      let b = a + 1; while (b < Math.max(a + 1, t) && !space.booked.includes(b)) b++;
+      const booked = bookedOn(space, p.date ?? search.date);
+      let a = f; while (a < space.openTo - 1 && booked.includes(a)) a++;
+      let b = a + 1; while (b < Math.max(a + 1, t) && !booked.includes(b)) b++;
       setFrom(a); setTo(b);
     } else { setFrom(space.openFrom); setTo(space.openTo); }
     setPeople(Math.min(space.capacity, p.people ?? search.people));
@@ -70,7 +72,7 @@ export function Checkout() {
   const base = bookingCost(space, from, to);
   const extrasCost = AMENITIES.filter(a => extras.includes(a.id)).reduce((n, a) => n + a.price * (a.per === 'person' ? people : 1), 0);
   const total = (base + extrasCost) * times;
-  const clash = space.unit === 'hour' && space.booked.some(h => h >= from && h < to);
+  const clash = space.unit === 'hour' && bookedOn(space, date).some(h => h >= from && h < to);
   const overBudget = !monthly && total > left;
   const needsApproval = overBudget || monthly;
   const isRequest = !space.instant;

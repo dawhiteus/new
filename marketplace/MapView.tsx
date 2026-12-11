@@ -1,4 +1,4 @@
-// A real map: OpenStreetMap raster tiles (Web Mercator), toned down to grey with a light Arctic wash so the
+// A real map: OpenStreetMap raster tiles (Web Mercator), colours softened a little so the
 // price pins carry the colour. Pins sit on top as real buttons, so they can be tabbed to and highlight the card.
 // No map library: tiles are plain images placed by tile maths. Drag to pan, buttons or double-click to zoom.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';

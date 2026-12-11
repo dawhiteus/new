@@ -3,15 +3,17 @@ import { Heart, Zap } from 'lucide-react';
 import { Photo, Rating, useToast } from './ui';
 import { priceLabel, venueOf, type Space } from './data';
 import { useStore } from './store';
+import { fitFor } from './availability';
 
 /* Listing card: one title, one meta line, one price line. Opens the side sheet. */
 export function ResultCard({ space, active, onHover, onOpen, footer }: {
   space: Space; active?: boolean; onHover?: (id: string | null) => void; onOpen?: () => void; footer?: React.ReactNode;
 }) {
-  const { openListing, isSaved, toggleSaved } = useStore();
+  const { openListing, isSaved, toggleSaved, search } = useStore();
   const toast = useToast();
   const v = venueOf(space);
   const saved = isSaved(space.id);
+  const fit = fitFor(space, search.date, search.from, search.to);
   return (
     <article
       className={`ls-listing mk-card${active ? ' is-active' : ''}`}
@@ -37,6 +39,7 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
           </button>
         </h3>
         <p className="mk-card__meta">{v.name} · {v.hood}</p>
+        <p className={`mk-card__fit is-${fit.state}`}><i aria-hidden="true" />{fit.text}</p>
         <div className="mk-card__foot">
           <span className="mk-card__price">{priceLabel(space)}</span>
           <Rating value={space.rating} count={space.reviews} />
