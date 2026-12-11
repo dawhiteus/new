@@ -1,30 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogBody, DialogFooter } from './ui/dialog';
 import { LICENSE_REGISTRY, needingDecision, byNoticeDate, daysUntil } from './data/licenseRegistry';
-import { X, ChevronsUpDown, Bot, Loader2, Sparkles, Copy, ArrowUp, Paperclip, CheckSquare } from 'lucide-react';
+import { Bot, Loader2, Sparkles, Copy, ArrowUp, Paperclip, CheckSquare, XCircle, AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from './ui/toast';
 import {
   AGENT_NAME, REQUIRED, FIELD_LABEL,
   runIntake, missingDetailsMessage,
   type IntakeDraft, type IntakeFields, type IntakeResult, type FieldKey, type Provenance, type OpenQuestion,
 } from './data/intakeAgent';
+import '../styles/tm-v5.css';
 
-const FONT = 'Inter, sans-serif';
-const BLUE = '#0D619B';
-const INK = '#0F2A3D';
 const fmtShort = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const GREEN = '#0F7B4F';
-// LiquidSpace v4 tokens used by the agent summary (agents are teal everywhere).
-const TEAL = '#00b8c4';
-const TEAL_TEXT = '#0e7490';
-const TEXT = '#374151';
-const MUTED = '#6b7280';
-const BORDER = '#e5e7eb';
-const HAIRLINE = '#f3f4f6';
-const LS_500 = '#005b94';
 const STATUSES = ['Active', 'Draft', 'Executed', 'Archived'];
 const WORKSPACE_TYPES = ['Office Suite', 'Private Office', 'Team Office', 'Coworking', 'Meeting Space'];
 const CONFIGURATIONS = ['Single space', 'Collection of spaces'];
+/** Field labels are stored in Title Case; forms show them in sentence case. */
+const label = (k: FieldKey) => { const s = FIELD_LABEL[k] ?? k; return s.charAt(0) + s.slice(1).toLowerCase(); };
 
 export type NewRequirementData = IntakeFields & {
   /** Present when the Requirement Agent drafted this requirement. */
@@ -39,20 +30,10 @@ const emptyFields = (): IntakeFields => ({
 });
 const manualDraft = (): IntakeDraft => ({ id: 'manual', label: 'Requirement', fields: emptyFields(), prov: {}, questions: [] });
 
-const inputStyle: React.CSSProperties = {
-  width: '100%', border: '1px solid #D1D5DB', borderRadius: 8, padding: '10px 12px',
-  fontSize: 15, fontFamily: FONT, color: '#111827', background: '#fff', outline: 'none',
-};
-const labelStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, color: '#374151', marginBottom: 8, fontFamily: FONT };
-const sectionStyle: React.CSSProperties = {
-  fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: BLUE, textTransform: 'uppercase',
-  borderBottom: '1px solid #E5E7EB', paddingBottom: 6, margin: '8px 0 18px', fontFamily: FONT,
-};
-
-const MARK: Record<Provenance['kind'], { color: string; text: string }> = {
-  source: { color: TEAL_TEXT, text: 'From your text' },
-  license: { color: TEAL_TEXT, text: 'From the license' },
-  suggested: { color: TEAL_TEXT, text: 'Suggested, please confirm' },
+const MARK: Record<Provenance['kind'], string> = {
+  source: 'From your text',
+  license: 'From the license',
+  suggested: 'Suggested, please confirm',
 };
 
 // One checklist row per open question: a short field name, and a hint. When the agent asked something
@@ -63,8 +44,8 @@ const ROW_LABEL: Partial<Record<FieldKey, string>> = {
 };
 const GENERIC_Q = /^(Which city|How many people will|What monthly budget|What start date|How long a term|What type of space|Which neighborhoods|Do they have a size|Which company)/;
 function checklistRow(q: OpenQuestion, f: IntakeFields): { field: FieldKey; label: string; hint: string } {
-  const label = ROW_LABEL[q.field] ?? FIELD_LABEL[q.field] ?? 'Detail';
-  if (!GENERIC_Q.test(q.text)) return { field: q.field, label, hint: q.text };
+  const lbl = ROW_LABEL[q.field] ?? FIELD_LABEL[q.field] ?? 'Detail';
+  if (!GENERIC_Q.test(q.text)) return { field: q.field, label: lbl, hint: q.text };
   const termEnd = q.text.match(/Current term ends (.+?)\.\)/)?.[1];
   const hint: Partial<Record<FieldKey, string>> = {
     location: 'City or location',
@@ -74,19 +55,10 @@ function checklistRow(q: OpenQuestion, f: IntakeFields): { field: FieldKey; labe
     termLength: 'Months of commitment',
     workspaceType: 'Office suite, private office, team office, coworking or meeting space',
     otherFunctional: f.location ? `Neighborhoods or radius in ${f.location}` : 'Neighborhoods or radius',
-    size: q.suggest ? `Square feet (not given; ~${Number(q.suggest.value).toLocaleString('en-US')} at 150 per person)` : 'Square feet',
+    size: q.suggest ? `Square feet (not given; about ${Number(q.suggest.value).toLocaleString('en-US')} at 150 per person)` : 'Square feet',
     company: 'Customer company name',
   };
-  return { field: q.field, label, hint: hint[q.field] ?? q.text };
-}
-
-function AgentAvatar({ spinning, small }: { spinning?: boolean; small?: boolean }) {
-  const size = small ? 34 : 40;
-  return (
-    <div style={{ width: size, height: size, borderRadius: '50%', background: '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-      {spinning ? <Loader2 size={22} color="#059669" className="animate-spin" /> : <Bot size={small ? 20 : 24} color="#059669" />}
-    </div>
-  );
+  return { field: q.field, label: lbl, hint: hint[q.field] ?? q.text };
 }
 
 interface Props {
@@ -115,13 +87,16 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
   const [reviewOnly, setReviewOnly] = useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [workMsg, setWorkMsg] = useState('');
+  const [agentError, setAgentError] = useState('');
   const [result, setResult] = useState<IntakeResult | null>(null);
   const [drafts, setDrafts] = useState<IntakeDraft[]>([manualDraft()]);
   const [active, setActive] = useState(0);
+  /** Drafts (by index) whose name was left empty on submit. */
+  const [nameErrors, setNameErrors] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!isOpen) return;
-    setPhase('closed'); setText(''); setLicenseId(''); setFileName(''); setFileText(''); setFileUnreadable(false); setReviewOnly(false); setResult(null); setDrafts([manualDraft()]); setActive(0); setDupWarn(null);
+    setPhase('closed'); setText(''); setLicenseId(''); setFileName(''); setFileText(''); setFileUnreadable(false); setReviewOnly(false); setResult(null); setDrafts([manualDraft()]); setActive(0); setDupWarn(null); setAgentError(''); setNameErrors(new Set());
     if (initialLicenseId) { setLicenseId(initialLicenseId); setPhase('open'); setAutoRun(true); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -139,6 +114,7 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
   const attachFile = async (file: File | undefined) => {
     if (!file) return;
     setFileName(file.name);
+    setAgentError('');
     if (TEXT_FILE.test(file.name) || file.type.startsWith('text/')) {
       setFileText((await file.text()).trim());
       setFileUnreadable(false);
@@ -152,7 +128,8 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
   const sourceLabel = text.trim() && fileText ? `pasted text and the attached file “${fileName}”` : fileText ? `the attached file “${fileName}”` : 'pasted text';
 
   const startAgent = () => {
-    if (!sourceText && !licenseId.trim()) return;
+    if (!sourceText && !licenseId.trim()) { setAgentError('Paste some text, attach a file or pick a license first.'); return; }
+    setAgentError('');
     setPhase('working');
     const steps = [
       licenseId.trim() ? `Pulling license ${licenseId.trim().toUpperCase()}…` : fileText ? 'Reading the file…' : 'Reading what you pasted…',
@@ -163,23 +140,27 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
     steps.forEach((s, i) => setTimeout(() => setWorkMsg(s), i * 700));
     setTimeout(() => {
       const r = runIntake(sourceText, licenseId);
-      if (!r.found) { toast.error("I didn't find a requirement in that text. Add details and try again, or fill the form yourself."); setPhase('open'); return; }
+      if (!r.found) { setAgentError("I didn't find a requirement in that. Add more detail and try again, or fill in the form yourself."); setPhase('open'); return; }
       setResult(r);
       setDrafts(r.drafts);
       setActive(0);
+      setNameErrors(new Set());
       setPhase('review');
     }, steps.length * 700);
   };
 
-  const startOver = () => { setPhase('closed'); setResult(null); setDrafts([manualDraft()]); setActive(0); setText(''); setLicenseId(''); setFileName(''); setFileText(''); setFileUnreadable(false); setReviewOnly(false); };
+  const startOver = () => { setPhase('closed'); setResult(null); setDrafts([manualDraft()]); setActive(0); setText(''); setLicenseId(''); setFileName(''); setFileText(''); setFileUnreadable(false); setReviewOnly(false); setAgentError(''); };
 
-  const setField = (k: FieldKey, v: string) =>
+  const setField = (k: FieldKey, v: string) => {
+    if (k === 'name' && v.trim() && nameErrors.has(active)) setNameErrors((s) => { const n = new Set(s); n.delete(active); return n; });
+    setDupWarn(null);
     setDrafts((ds) => ds.map((d, i) => {
       if (i !== active) return d;
       const prov = { ...d.prov };
       delete prov[k];
       return { ...d, fields: { ...d.fields, [k]: v }, prov };
     }));
+  };
 
   const missingFor = (d: IntakeDraft) => REQUIRED.filter((k) => k !== 'name' && !d.fields[k].trim());
   const incompleteDrafts = drafts.filter((d) => missingFor(d).length > 0);
@@ -212,18 +193,20 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Only a Requirement Name is needed to save. Anything else missing is saved as a Draft.
-    for (let i = 0; i < drafts.length; i++) {
-      if (!drafts[i].fields.name.trim()) {
-        setActive(i);
-        toast.error(`${drafts.length > 1 ? `${drafts[i].label}: ` : ''}Requirement Name is required.`);
-        return;
-      }
+    // Only a requirement name is needed to save. Anything else missing is saved as a draft.
+    const empty = new Set(drafts.map((d, i) => (d.fields.name.trim() ? -1 : i)).filter((i) => i >= 0));
+    setNameErrors(empty);
+    if (empty.size) {
+      const first = Math.min(...empty);
+      setActive(first);
+      setReviewOnly(false);
+      setTimeout(() => document.getElementById('tm-new-req-name')?.focus(), 0);
+      return;
     }
     const dupes = likelyDuplicates();
     if (dupes.length && dupWarn === null) {
       const r = dupes[0];
-      setDupWarn(`This looks like an existing requirement: ${r.name} (${r.company}${r.capacity ? `, ${r.capacity} seats` : ''}). Create it anyway?`);
+      setDupWarn(`This looks like an existing requirement: ${r.name} (${r.company}${r.capacity ? `, ${r.capacity} seats` : ''}).`);
       return;
     }
     create();
@@ -234,8 +217,8 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
     if (!p) return null;
     const m = MARK[p.kind];
     return (
-      <span title={`${m.text}: ${p.note}`} aria-label={`Agent-filled. ${m.text}: ${p.note}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: m.color, padding: '0 2px', cursor: 'help' }}>
-        <Sparkles size={12} />
+      <span className={`tm-mark${p.kind === 'suggested' ? ' is-suggested' : ''}`} title={`${m}: ${p.note}`} aria-label={`Agent-filled. ${m}: ${p.note}`}>
+        <Sparkles aria-hidden="true" />
       </span>
     );
   };
@@ -247,343 +230,340 @@ export function NewRequirementModal({ isOpen, onClose, onCreate, initialLicenseI
   const vis = (k: FieldKey) => !(agentRun && reviewOnly) || needsReview(k);
   const ALL_FIELDS: FieldKey[] = ['company', 'name', 'location', 'workspaceType', 'capacity', 'size', 'programNeeds', 'amenityNeeds', 'configuration', 'otherFunctional', 'startDate', 'termLength', 'closeDate', 'budget', 'otherCommercial'];
   const reviewCount = ALL_FIELDS.filter(needsReview).length;
-  const checklist = (draft.open ?? draft.questions.map((text) => ({ field: 'otherFunctional' as FieldKey, tier: 'useful' as const, text }))).map((q) => checklistRow(q, draft.fields));
+  const checklist = (draft.open ?? draft.questions.map((t) => ({ field: 'otherFunctional' as FieldKey, tier: 'useful' as const, text: t }))).map((q) => checklistRow(q, draft.fields));
   const missingFlag = (k: FieldKey) => agentRun && REQUIRED.includes(k) && k !== 'name' && !draft.fields[k];
+  const nameError = nameErrors.has(active);
 
-  const field = (k: FieldKey, type = 'text') => (
-    <div>
-      <label style={labelStyle}>{FIELD_LABEL[k]}{k === 'name' ? ' *' : ''}{marker(k)}</label>
-      <input
-        type={type}
-        value={draft.fields[k]}
-        onChange={(e) => setField(k, e.target.value)}
-        style={{ ...inputStyle, borderColor: missingFlag(k) ? '#E5E7EB' : '#D1D5DB' }}
-      />
-      {missingFlag(k) && <div style={{ fontSize: 12, color: '#B45309', marginTop: 5, fontFamily: FONT }}>Not provided</div>}
-    </div>
-  );
+  const field = (k: FieldKey, type = 'text') => {
+    const id = k === 'name' ? 'tm-new-req-name' : `tm-new-req-${k}`;
+    const isName = k === 'name';
+    return (
+      <div className="tm-field">
+        <label htmlFor={id}>{label(k)}{isName && <span className="tm-req" aria-hidden="true">*</span>}{marker(k)}</label>
+        <input
+          id={id}
+          type={type}
+          className="ls-input"
+          value={draft.fields[k]}
+          onChange={(e) => setField(k, e.target.value)}
+          aria-required={isName || undefined}
+          aria-invalid={isName && nameError ? true : undefined}
+          aria-describedby={isName && nameError ? 'tm-new-req-name-err' : missingFlag(k) ? `${id}-hint` : undefined}
+        />
+        {isName && nameError && <span id="tm-new-req-name-err" className="tm-error" role="alert"><AlertCircle aria-hidden="true" />Enter a requirement name{drafts.length > 1 ? ` for ${draft.label}` : ''}. It's the one thing needed to save.</span>}
+        {missingFlag(k) && <span id={`${id}-hint`} className="tm-warn">Not provided. Saved as a draft until it is.</span>}
+      </div>
+    );
+  };
   const area = (k: FieldKey, placeholder: string) => (
-    <div style={{ marginBottom: 20 }}>
-      <label style={labelStyle}>{FIELD_LABEL[k]}{marker(k)}</label>
-      <textarea
-        value={draft.fields[k]}
-        onChange={(e) => setField(k, e.target.value)}
-        placeholder={placeholder}
-        rows={3}
-        style={{ ...inputStyle, resize: 'vertical', borderColor: '#D1D5DB' }}
-      />
+    <div className="tm-field">
+      <label htmlFor={`tm-new-req-${k}`}>{label(k)}{marker(k)}</label>
+      <textarea id={`tm-new-req-${k}`} className="ls-input tm-textarea" value={draft.fields[k]} onChange={(e) => setField(k, e.target.value)} placeholder={placeholder} rows={3} />
     </div>
   );
-  const chip = (selected: boolean, label: string, onClick: () => void, grow = false) => (
-    <button
-      key={label}
-      type="button"
-      onClick={onClick}
-      style={{
-        flex: grow ? 1 : undefined, padding: grow ? '12px' : '9px 16px', borderRadius: grow ? 8 : 999,
-        border: `1px solid ${selected ? BLUE : '#D1D5DB'}`, background: selected ? '#E8F1F8' : '#fff',
-        color: selected ? BLUE : '#111827', fontSize: 14, fontWeight: selected ? 600 : 500, fontFamily: FONT, cursor: 'pointer',
-      }}
-    >
-      {label}
-    </button>
-  );
-  const row2: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 };
 
   const f = draft.fields;
   const canDraft = !!(sourceText || licenseId.trim());
+  const busy = phase === 'working';
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent className="sm:max-w-[760px] p-0 overflow-hidden [&>button]:hidden" style={{ borderRadius: 24, border: 'none', maxHeight: '92vh' }}>
-        <DialogDescription className="sr-only">Create a new workspace requirement</DialogDescription>
-        <div style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <DialogTitle style={{ color: '#1f2937', fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em', fontFamily: FONT }}>Create Requirement</DialogTitle>
-          <button type="button" onClick={close} aria-label="Close" style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer' }}><X size={20} /></button>
-        </div>
+      <DialogContent className="p-0 max-w-[760px]" onEscapeKeyDown={(e) => { if (licOpen) { e.preventDefault(); setLicOpen(false); } }}>
+        <DialogHeader>
+          <DialogTitle>New requirement</DialogTitle>
+          <DialogDescription>Fill in what you know, or let the {AGENT_NAME} draft it from an email, notes or a license. Only a name is needed to save.</DialogDescription>
+        </DialogHeader>
 
-        <form onSubmit={submit} style={{ padding: '16px 20px 28px', overflowY: 'auto', maxHeight: 'calc(92vh - 72px)' }}>
-          {/* ── Requirement Agent (optional) ── */}
-          {phase === 'closed' && (
-            <div style={{ border: '1px solid #E5E7EB', background: '#F9FAFB', borderRadius: 14, padding: '10px 14px', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
-              <AgentAvatar small />
-              <div style={{ flex: 1, minWidth: 0, fontFamily: FONT }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: INK }}>{AGENT_NAME}</div>
-                <div style={{ fontSize: 13, color: '#6B7280' }}>I can draft this from a pasted email, a description, or a license ID.</div>
-              </div>
-              <button type="button" onClick={() => setPhase('open')}
-                style={{ background: '#fff', border: `1px solid ${GREEN}`, color: GREEN, borderRadius: 8, padding: '8px 14px', fontSize: 14, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Sparkles size={14} /> Use Requirement Agent
-              </button>
-            </div>
-          )}
-
-          {(phase === 'open' || phase === 'working') && (
-            <div style={{ border: '1.5px solid #E5E7EB', background: '#F9FAFB', borderRadius: 16, padding: 16, marginBottom: 20 }}>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <AgentAvatar spinning={phase === 'working'} />
-                <div style={{ flex: 1, minWidth: 0, fontFamily: FONT }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: INK }}>{AGENT_NAME}</span>
-                    <span style={{ flex: 1 }} />
-                    {phase === 'open' && (
-                      <button type="button" onClick={startOver} aria-label="Close agent" title="Close"
-                        style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', display: 'inline-flex', padding: 2 }}>
-                        <X size={16} />
-                      </button>
-                    )}
-                  </div>
-
-                  {phase === 'open' && (
-                    <>
-                      <div style={{ position: 'relative' }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attachFile(e.dataTransfer.files?.[0]); }}>
-                        <textarea
-                          autoFocus
-                          value={text}
-                          onChange={(e) => setText(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); startAgent(); } }}
-                          placeholder="Paste or type requirements here."
-                          rows={4}
-                          style={{ ...inputStyle, resize: 'vertical', background: '#fff', paddingRight: 52 }}
-                        />
-                        <button type="button" onClick={startAgent} disabled={!canDraft} aria-label="Draft requirement" title="Draft requirement (Ctrl/Cmd + Enter)"
-                          style={{ position: 'absolute', right: 10, bottom: 10, width: 32, height: 32, borderRadius: '50%', border: 'none', background: canDraft ? GREEN : '#C7D9CF', color: '#fff', cursor: canDraft ? 'pointer' : 'default', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <ArrowUp size={18} />
-                        </button>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-                        <input ref={fileRef} type="file" accept=".txt,.eml,.md,.csv,.rtf,.pdf,.doc,.docx" style={{ display: 'none' }} onChange={(e) => attachFile(e.target.files?.[0])} />
-                        {fileName ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid #E5E7EB', borderRadius: 999, padding: '4px 6px 4px 10px', fontSize: 13, color: INK }}>
-                            <Paperclip size={13} /> {fileName}
-                            <button type="button" onClick={removeFile} aria-label="Remove file" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', display: 'inline-flex', padding: 2 }}><X size={13} /></button>
-                          </span>
-                        ) : (
-                          <button type="button" onClick={() => fileRef.current?.click()}
-                            style={{ background: 'none', border: 'none', color: BLUE, fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                            <Paperclip size={14} /> Attach a file
-                          </button>
-                        )}
-                        {fileUnreadable && <span style={{ fontSize: 12.5, color: '#B45309' }}>The prototype can only read text files (.txt, .eml, .md). Paste this file's text instead.</span>}
-                      </div>
-                      <div style={{ position: 'relative', marginTop: 10, maxWidth: 420 }}>
-                        <input
-                          value={licenseId}
-                          onChange={(e) => { setLicenseId(e.target.value); setLicOpen(true); }}
-                          onFocus={() => setLicOpen(true)}
-                          onBlur={() => setTimeout(() => setLicOpen(false), 150)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); startAgent(); } if (e.key === 'Escape') setLicOpen(false); }}
-                          placeholder="Pick or enter a License ID (optional, for renewals)"
-                          style={{ ...inputStyle, background: '#fff', padding: '8px 12px', width: '100%' }}
-                        />
-                        {licOpen && (() => {
-                          const q = licenseId.trim().toLowerCase();
-                          const rows = (q
-                            ? LICENSE_REGISTRY.filter((l) => `${l.licenseId} ${l.customer} ${l.city}`.toLowerCase().includes(q))
-                            : showAllLic ? [...LICENSE_REGISTRY].sort(byNoticeDate) : needingDecision(6));
-                          return (
-                            <div style={{ position: 'absolute', zIndex: 20, left: 0, right: 0, top: '100%', marginTop: 4, background: '#fff', border: '1px solid #E5E7EB', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.12)', maxHeight: 280, overflowY: 'auto', fontFamily: FONT }}>
-                              <div style={{ padding: '8px 12px', fontSize: 12, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.3 }}>
-                                {q ? 'Matching licenses' : showAllLic ? 'All licenses, by notification date' : 'Licenses needing a decision in the next 6 months'}
-                              </div>
-                              {rows.length === 0 && <div style={{ padding: '8px 12px', fontSize: 13, color: '#6B7280' }}>No licenses match.</div>}
-                              {rows.map((l) => {
-                                const d = l.noticeDate ? daysUntil(l.noticeDate) : null;
-                                const late = d != null && d < 0;
-                                return (
-                                  <button key={l.licenseId} type="button" onMouseDown={(e) => { e.preventDefault(); setLicenseId(l.licenseId); setLicOpen(false); }}
-                                    className="hover:bg-gray-50"
-                                    style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', gap: 12, textAlign: 'left', padding: '8px 12px', background: 'none', border: 'none', borderTop: '1px solid #F3F4F6', cursor: 'pointer' }}>
-                                    <span>
-                                      <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: INK }}>{l.customer} · {l.city}</span>
-                                      <span style={{ display: 'block', fontSize: 12.5, color: '#6B7280' }}>{l.licenseId} · {l.termEnd ? `ends ${fmtShort(l.termEnd)}` : 'auto-renews'}</span>
-                                    </span>
-                                    <span style={{ fontSize: 12.5, fontWeight: 600, color: late ? '#B91C1C' : '#374151', whiteSpace: 'nowrap', textAlign: 'right' }}>
-                                      {l.noticeDate ? `Notify by ${fmtShort(l.noticeDate)}` : 'No notification date'}
-                                      <span style={{ display: 'block', fontWeight: 400, color: late ? '#B91C1C' : '#6B7280' }}>{d == null ? 'Auto-renews' : late ? `${-d} days overdue` : d === 0 ? 'today' : `in ${d} days`}</span>
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                              {!q && (
-                                <button type="button" onMouseDown={(e) => { e.preventDefault(); setShowAllLic((v) => !v); }}
-                                  style={{ width: '100%', padding: '8px 12px', background: 'none', border: 'none', borderTop: '1px solid #F3F4F6', color: BLUE, fontSize: 13, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
-                                  {showAllLic ? 'Show only the next 6 months' : 'Show all licenses'}
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </>
-                  )}
-
-                  {phase === 'working' && <div style={{ fontSize: 14, color: '#374151', padding: '6px 0' }}>{workMsg}</div>}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Agent summary (after a draft) ── */}
-          {agentRun && result && (
-            <section aria-label="Requirement Agent summary" style={{ border: `1px solid ${BORDER}`, borderRadius: 12, padding: '16px 20px', marginBottom: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)', fontFamily: FONT, color: TEXT, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 28, height: 28, borderRadius: 6, background: TEAL, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Bot size={15} /></div>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{AGENT_NAME}</span>
-                <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#ecfeff', border: '1px solid #a5f3fc', color: TEAL_TEXT }}>{result.drafts.length > 1 ? 'Drafts ready' : 'Draft ready'}</span>
-                <span style={{ flex: 1 }} />
-                <span style={{ fontSize: 12, color: MUTED, fontVariantNumeric: 'tabular-nums' }}><b style={{ color: TEXT, fontWeight: 600 }}>{result.filledCount} of {result.totalCount}</b> fields filled</span>
-                <div role="img" aria-label={`${result.filledCount} of ${result.totalCount} fields filled`} style={{ width: 88, height: 6, borderRadius: 999, background: BORDER, overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.round((result.filledCount / Math.max(1, result.totalCount)) * 100)}%`, height: '100%', background: TEAL, borderRadius: 999 }} />
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <p style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
-                  {result.drafts.length > 1
-                    ? `Drafted ${result.drafts.length} requirements · ${result.drafts.map((d) => d.label).join(' and ')}`
-                    : result.license
-                      ? `Drafted from license ${result.license.licenseId}${result.sourceText ? ` and ${sourceLabel}` : ''}`
-                      : `Drafted from ${sourceLabel}`}
-                </p>
-                <p style={{ margin: 0, fontSize: 14 }}>
-                  {result.license
-                    ? 'Customer, location, seats and size carried over. Commercial terms were not.'
-                    : 'Review the marked fields, then create the requirement.'}
-                </p>
-                {result.licenseError && <p style={{ margin: 0, fontSize: 13, color: '#b45309' }}>{result.licenseError}</p>}
-              </div>
-              {(() => {
-                // What the agent decided and set aside, so nothing it read is silently dropped.
-                const noticed = [...(draft.notes ?? []).filter((n) => !/currently in/.test(n)), ...(draft.ambiguities ?? [])];
-                if (!noticed.length) return null;
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: MUTED }}>What I noticed{drafts.length > 1 ? ` · ${draft.label}` : ''}</span>
-                    <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      {noticed.map((n, i) => <li key={i} style={{ fontSize: 13, color: TEXT, lineHeight: 1.5 }}>{n}</li>)}
-                    </ul>
-                  </div>
-                );
-              })()}
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: MUTED }}>
-                <Sparkles size={12} color={TEAL_TEXT} aria-hidden="true" /> Agent-filled fields are marked
-              </span>
-            </section>
-          )}
-
-          {/* Draft switcher (multiple locations) */}
-          {agentRun && drafts.length > 1 && (
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              {drafts.map((d, i) => (
-                <button key={d.id} type="button" onClick={() => setActive(i)}
-                  style={{ padding: '8px 16px', borderRadius: 999, fontSize: 14, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', border: `1.5px solid ${i === active ? BLUE : '#D1D5DB'}`, background: i === active ? '#E8F1F8' : '#fff', color: i === active ? BLUE : INK }}>
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* ── Needed from customer ── */}
-          {agentRun && checklist.length > 0 && (
-            <section aria-label="Needed from customer" style={{ border: `1px solid ${BORDER}`, borderRadius: 12, overflow: 'hidden', marginBottom: 16, fontFamily: FONT, color: TEXT }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px 12px 20px', borderBottom: `1px solid ${HAIRLINE}` }}>
-                <h2 style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>Needed from customer{drafts.length > 1 ? ` · ${draft.label}` : ''}</h2>
-                <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 8px', borderRadius: 999, background: HAIRLINE, color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{checklist.length}</span>
-                <span style={{ flex: 1 }} />
-                <button type="button"
-                  onClick={() => { navigator.clipboard?.writeText(missingDetailsMessage(draft.fields.location ? `${draft.fields.location}` : draft.fields.name, draft.questions, result?.contact)); toast.success('Missing details copied'); }}
-                  style={{ height: 30, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #d1d5db', borderRadius: 6, background: '#fff', color: TEXT, fontFamily: FONT, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>
-                  <Copy size={14} /> Copy Missing Details
-                </button>
-              </div>
-              {checklist.map((row, i) => (
-                <div key={`${row.field}-${i}`} style={{ display: 'grid', gridTemplateColumns: '160px minmax(0, 1fr)', columnGap: 16, alignItems: 'baseline', padding: '10px 20px', borderBottom: i < checklist.length - 1 ? `1px solid ${HAIRLINE}` : 'none' }}>
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>{row.label}</span>
-                  <span style={{ fontSize: 13, color: MUTED }}>{row.hint}</span>
-                </div>
-              ))}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px', background: '#f8f9fa', borderTop: `1px solid ${BORDER}`, fontSize: 12, color: MUTED }}>
-                <CheckSquare size={13} aria-hidden="true" />
-                <span>On create, a task asks {draft.fields.company.trim() || 'the customer'} for these details.</span>
-              </div>
-            </section>
-          )}
-
-          {agentRun && (
-            <div role="group" aria-label="Field view" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-              {([[false, 'All fields'], [true, `Needs review · ${reviewCount}`]] as const).map(([val, label]) => (
-                <button key={label} type="button" aria-pressed={reviewOnly === val} onClick={() => setReviewOnly(val)}
-                  style={{ height: 30, padding: '0 12px', borderRadius: 6, border: `1px solid ${reviewOnly === val ? LS_500 : '#d1d5db'}`, background: reviewOnly === val ? '#e6f1f8' : '#fff', color: reviewOnly === val ? LS_500 : TEXT, fontFamily: FONT, fontSize: 13, fontWeight: reviewOnly === val ? 600 : 500, cursor: 'pointer', fontVariantNumeric: 'tabular-nums' }}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* ── The requirement form ── */}
-          {(['company'] as FieldKey[]).some(vis) && <div style={sectionStyle}>Deal Details</div>}
-          <div style={row2}>
-            {vis('company') && field('company')}
-            <div>
-              <label style={labelStyle}>Status *</label>
-              <div style={{ position: 'relative' }}>
-                <select value={f.status} onChange={(e) => setField('status', e.target.value)} style={{ ...inputStyle, appearance: 'none', WebkitAppearance: 'none', paddingRight: 30 }}>
-                  {STATUSES.map((s) => <option key={s}>{s}</option>)}
-                </select>
-                <ChevronsUpDown size={13} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#374151' }} />
-              </div>
-            </div>
-          </div>
-
-          {(['name','location','workspaceType','capacity','size','programNeeds','amenityNeeds','configuration','otherFunctional'] as FieldKey[]).some(vis) && <div style={sectionStyle}>Business Requirements</div>}
-          {vis('name') && <div style={{ marginBottom: 20 }}>{field('name')}</div>}
-          {vis('location') && <div style={{ marginBottom: 20 }}>{field('location')}</div>}
-          {vis('workspaceType') && <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>Space Type{marker('workspaceType')}</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {WORKSPACE_TYPES.map((t) => chip(f.workspaceType === t, t, () => setField('workspaceType', f.workspaceType === t ? '' : t)))}
-            </div>
-          </div>}
-          <div style={row2}>
-            {vis('capacity') && field('capacity', 'number')}
-            {vis('size') && field('size', 'number')}
-          </div>
-          {vis('programNeeds') && area('programNeeds', 'Open workstations, 3 meeting rooms, 2 team rooms, and a kitchen/pantry.')}
-          {vis('amenityNeeds') && area('amenityNeeds', 'On-site staffed reception, secure badge access, and bookable phone booths.')}
-          {vis('configuration') && <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>Configuration{marker('configuration')}</label>
-            <div style={{ display: 'flex', gap: 12 }}>
-              {CONFIGURATIONS.map((c) => chip(f.configuration === c, c, () => setField('configuration', f.configuration === c ? '' : c), true))}
-            </div>
-          </div>}
-          {vis('otherFunctional') && area('otherFunctional', 'Any other functional needs')}
-
-          {(['startDate','termLength','closeDate','budget','otherCommercial'] as FieldKey[]).some(vis) && <div style={sectionStyle}>Commercial Terms</div>}
-          <div style={row2}>
-            {vis('startDate') && field('startDate', 'date')}
-            {vis('termLength') && field('termLength', 'number')}
-          </div>
-          <div style={row2}>
-            {vis('closeDate') && field('closeDate', 'date')}
-            {vis('budget') && field('budget', 'number')}
-          </div>
-          {vis('otherCommercial') && area('otherCommercial', 'Any other commercial terms')}
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 12, marginTop: 28 }}>
-            {dupWarn && (
-              <div role="alert" style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, border: '1px solid #E5E7EB', background: '#F9FAFB', borderRadius: 10, padding: '10px 14px', fontSize: 14, color: '#374151', fontFamily: FONT, marginBottom: 12 }}>
-                <span>{dupWarn}</span>
-                <span style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                  <button type="button" onClick={() => setDupWarn(null)} style={{ background: 'none', border: 'none', color: BLUE, fontWeight: 600, cursor: 'pointer', fontSize: 13 }}>Review</button>
-                  <button type="button" onClick={create} style={{ background: BLUE, color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', fontWeight: 600, cursor: 'pointer', fontSize: 13 }}>Create anyway</button>
-                </span>
+        <form onSubmit={submit} noValidate style={{ display: 'contents' }}>
+          <DialogBody style={{ display: 'grid', gap: 16 }}>
+            {/* ── Requirement Agent (optional) ── */}
+            {phase === 'closed' && (
+              <div className="tm-agent">
+                <span className="tm-agent__icon" aria-hidden="true"><Bot /></span>
+                <span style={{ flex: '1 1 240px' }}><span className="tm-agent__name">{AGENT_NAME}</span><br />I can draft this from a pasted email, a description or a license ID.</span>
+                <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setPhase('open')}><Sparkles aria-hidden="true" />Use Requirement Agent</button>
               </div>
             )}
-            <button type="button" onClick={close} style={{ padding: '10px 16px', borderRadius: 8, border: `1px solid ${BLUE}`, background: '#fff', color: BLUE, fontSize: 15, fontWeight: 500, fontFamily: FONT, cursor: 'pointer' }}>Cancel</button>
-            <button type="submit" style={{ padding: '10px 16px', borderRadius: 8, border: 'none', background: BLUE, color: '#fff', fontSize: 15, fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>
-              {drafts.length > 1 ? `Create ${drafts.length} Requirements` : incompleteDrafts.length ? 'Save as Draft' : 'Create Requirement'}
-            </button>
-          </div>
+
+            {(phase === 'open' || phase === 'working') && (
+              <section className="tm-box tm-box--pad tm-box--wash" aria-label={AGENT_NAME} style={{ display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span className="tm-agent__icon" aria-hidden="true">{busy ? <Loader2 className="animate-spin" /> : <Bot />}</span>
+                  <span className="tm-agent__name" style={{ flex: 1 }}>{AGENT_NAME}</span>
+                  {phase === 'open' && <button type="button" className="tm-linkbtn" style={{ color: 'var(--ls-text-secondary)' }} onClick={startOver}>Not now</button>}
+                </div>
+
+                {phase === 'open' && (
+                  <>
+                    <div style={{ position: 'relative' }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attachFile(e.dataTransfer.files?.[0]); }}>
+                      <label htmlFor="tm-new-req-source" className="sr-only">Requirement text</label>
+                      <textarea
+                        id="tm-new-req-source"
+                        autoFocus
+                        value={text}
+                        onChange={(e) => { setText(e.target.value); setAgentError(''); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); startAgent(); } }}
+                        placeholder="Paste or type the requirement here."
+                        rows={4}
+                        className="ls-input tm-textarea"
+                        style={{ width: '100%', paddingRight: 52 }}
+                        aria-invalid={agentError ? true : undefined}
+                        aria-describedby={agentError ? 'tm-new-req-agent-err' : undefined}
+                      />
+                      <button type="button" onClick={startAgent} aria-label="Draft requirement" title="Draft requirement (Ctrl or Cmd + Enter)"
+                        className="ls-btn ls-btn--primary ls-btn--icon"
+                        style={{ position: 'absolute', right: 8, bottom: 8, width: 32, height: 32, borderRadius: '50%', opacity: canDraft ? 1 : 0.4 }}>
+                        <ArrowUp aria-hidden="true" />
+                      </button>
+                    </div>
+                    {agentError && <span id="tm-new-req-agent-err" className="tm-error" role="alert"><AlertCircle aria-hidden="true" />{agentError}</span>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <input ref={fileRef} type="file" accept=".txt,.eml,.md,.csv,.rtf,.pdf,.doc,.docx" style={{ display: 'none' }} onChange={(e) => attachFile(e.target.files?.[0])} />
+                      {fileName ? (
+                        <span className="ls-chip" style={{ cursor: 'default', paddingRight: 6 }}>
+                          <Paperclip size={14} aria-hidden="true" /> {fileName}
+                          <button type="button" onClick={removeFile} aria-label={`Remove ${fileName}`} className="tm-kebab" style={{ width: 24, height: 24 }}><XCircle aria-hidden="true" style={{ width: 14, height: 14 }} /></button>
+                        </span>
+                      ) : (
+                        <button type="button" className="tm-linkbtn" onClick={() => fileRef.current?.click()}><Paperclip aria-hidden="true" />Attach a file</button>
+                      )}
+                      {fileUnreadable && <span className="tm-warn">The prototype can only read text files (.txt, .eml, .md). Paste this file's text instead.</span>}
+                    </div>
+                    <div className="tm-field" style={{ position: 'relative', maxWidth: 440 }}>
+                      <label htmlFor="tm-new-req-license">License ID <span className="tm-hint" style={{ fontWeight: 400 }}>(optional, for renewals)</span></label>
+                      <input
+                        id="tm-new-req-license"
+                        className="ls-input"
+                        role="combobox"
+                        aria-expanded={licOpen}
+                        aria-controls="tm-new-req-license-list"
+                        aria-autocomplete="list"
+                        value={licenseId}
+                        onChange={(e) => { setLicenseId(e.target.value); setLicOpen(true); setAgentError(''); }}
+                        onFocus={() => setLicOpen(true)}
+                        onBlur={() => setTimeout(() => setLicOpen(false), 150)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); startAgent(); } if (e.key === 'Escape' && licOpen) { e.stopPropagation(); setLicOpen(false); } }}
+                        placeholder="Pick or enter a license ID"
+                      />
+                      {licOpen && (() => {
+                        const q = licenseId.trim().toLowerCase();
+                        const rows = (q
+                          ? LICENSE_REGISTRY.filter((l) => `${l.licenseId} ${l.customer} ${l.city}`.toLowerCase().includes(q))
+                          : showAllLic ? [...LICENSE_REGISTRY].sort(byNoticeDate) : needingDecision(6));
+                        return (
+                          <div id="tm-new-req-license-list" role="listbox" className="ls-dd" style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, maxHeight: 280, zIndex: 20 }}>
+                            <div className="ls-dd__label">{q ? 'Matching licenses' : showAllLic ? 'All licenses, by notification date' : 'Need a decision in the next 6 months'}</div>
+                            {rows.length === 0 && <div className="ls-dd__item" aria-disabled="true" data-disabled="">No licenses match.</div>}
+                            {rows.map((l) => {
+                              const d = l.noticeDate ? daysUntil(l.noticeDate) : null;
+                              const late = d != null && d < 0;
+                              return (
+                                <button key={l.licenseId} type="button" role="option" aria-selected={licenseId === l.licenseId} onMouseDown={(e) => { e.preventDefault(); setLicenseId(l.licenseId); setLicOpen(false); }}
+                                  className="ls-dd__item tm-dd-rich" style={{ justifyContent: 'space-between', gap: 12, border: 0, background: 'none', width: '100%', textAlign: 'left' }}>
+                                  <span style={{ minWidth: 0 }}>
+                                    <b>{l.customer} · {l.city}</b>
+                                    <small>{l.licenseId} · {l.termEnd ? `ends ${fmtShort(l.termEnd)}` : 'auto-renews'}</small>
+                                  </span>
+                                  <span style={{ textAlign: 'right', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: late ? 'var(--ls-status-danger-text)' : 'var(--ls-text-body)' }}>
+                                    {l.noticeDate ? `Notify by ${fmtShort(l.noticeDate)}` : 'No notification date'}
+                                    <small style={{ color: late ? 'var(--ls-status-danger-text)' : undefined }}>{d == null ? 'Auto-renews' : late ? `${-d} days overdue` : d === 0 ? 'Today' : `In ${d} days`}</small>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                            {!q && (
+                              <>
+                                <div className="ls-dd__sep" />
+                                <button type="button" className="ls-dd__item" style={{ border: 0, background: 'none', width: '100%', color: 'var(--ls-text-link)', fontWeight: 600 }} onMouseDown={(e) => { e.preventDefault(); setShowAllLic((v) => !v); }}>
+                                  {showAllLic ? 'Show only the next 6 months' : 'Show all licenses'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </>
+                )}
+
+                {busy && <p role="status" style={{ margin: 0, fontSize: 14, color: 'var(--ls-text-body)' }}>{workMsg}</p>}
+              </section>
+            )}
+
+            {/* ── Agent summary (after a draft) ── */}
+            {agentRun && result && (
+              <section aria-label="Requirement Agent summary" className="tm-box tm-box--pad" style={{ display: 'grid', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span className="tm-agent__icon" aria-hidden="true"><Bot /></span>
+                  <span className="tm-agent__name">{AGENT_NAME}</span>
+                  <span className="ls-badge ls-badge--info">{result.drafts.length > 1 ? 'Drafts ready' : 'Draft ready'}</span>
+                  <span style={{ flex: 1 }} />
+                  <span className="tm-meta" style={{ fontVariantNumeric: 'tabular-nums' }}><b style={{ color: 'var(--ls-text-heading)', fontWeight: 600 }}>{result.filledCount} of {result.totalCount}</b> fields filled</span>
+                  <div className="ls-meter" role="img" aria-label={`${result.filledCount} of ${result.totalCount} fields filled`} style={{ width: 88 }}>
+                    <i style={{ width: `${Math.round((result.filledCount / Math.max(1, result.totalCount)) * 100)}%` }} />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ls-text-heading)' }}>
+                    {result.drafts.length > 1
+                      ? `Drafted ${result.drafts.length} requirements · ${result.drafts.map((d) => d.label).join(' and ')}`
+                      : result.license
+                        ? `Drafted from license ${result.license.licenseId}${result.sourceText ? ` and ${sourceLabel}` : ''}`
+                        : `Drafted from ${sourceLabel}`}
+                  </p>
+                  <p style={{ margin: 0, fontSize: 14 }}>
+                    {result.license
+                      ? 'Customer, location, seats and size carried over. Commercial terms were not.'
+                      : 'Review the marked fields, then create the requirement.'}
+                  </p>
+                  {result.licenseError && <p className="tm-warn" style={{ margin: 0, fontSize: 13 }}>{result.licenseError}</p>}
+                </div>
+                {(() => {
+                  // What the agent decided and set aside, so nothing it read is silently dropped.
+                  const noticed = [...(draft.notes ?? []).filter((n) => !/currently in/.test(n)), ...(draft.ambiguities ?? [])];
+                  if (!noticed.length) return null;
+                  return (
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      <span className="tm-eyebrow">What I noticed{drafts.length > 1 ? ` · ${draft.label}` : ''}</span>
+                      <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 2 }}>
+                        {noticed.map((n, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.5 }}>{n}</li>)}
+                      </ul>
+                    </div>
+                  );
+                })()}
+                <span className="tm-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span className="tm-mark" aria-hidden="true"><Sparkles /></span> Agent-filled fields are marked
+                </span>
+              </section>
+            )}
+
+            {/* Draft switcher (multiple locations) */}
+            {agentRun && drafts.length > 1 && (
+              <div className="ls-tabs" role="tablist" aria-label="Drafted requirements">
+                {drafts.map((d, i) => (
+                  <button key={d.id} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)}>
+                    {d.label}{nameErrors.has(i) && <span className="tm-req" aria-label=" needs a name"> *</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* ── Needed from customer ── */}
+            {agentRun && checklist.length > 0 && (
+              <section aria-label="Needed from customer" className="tm-box">
+                <div className="tm-box__head">
+                  <h3 className="tm-h" style={{ fontSize: 14 }}>Needed from customer{drafts.length > 1 ? ` · ${draft.label}` : ''}</h3>
+                  <span className="tm-count">{checklist.length}</span>
+                  <span style={{ flex: 1 }} />
+                  <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm"
+                    onClick={() => { navigator.clipboard?.writeText(missingDetailsMessage(draft.fields.location ? `${draft.fields.location}` : draft.fields.name, draft.questions, result?.contact)); toast.success('Missing details copied'); }}>
+                    <Copy aria-hidden="true" />Copy missing details
+                  </button>
+                </div>
+                {checklist.map((row, i) => (
+                  <div key={`${row.field}-${i}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 160px) minmax(0, 1fr)', columnGap: 16, alignItems: 'baseline', padding: '10px 16px', borderBottom: i < checklist.length - 1 ? '1px solid var(--ls-border-hairline)' : 'none' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ls-text-heading)' }}>{row.label}</span>
+                    <span style={{ fontSize: 13, color: 'var(--ls-text-secondary)' }}>{row.hint}</span>
+                  </div>
+                ))}
+                <div className="tm-meta" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: 'var(--ls-surface-wash)', borderTop: '1px solid var(--ls-border-line)', borderRadius: '0 0 var(--ls-radius-md) var(--ls-radius-md)' }}>
+                  <CheckSquare size={14} aria-hidden="true" />
+                  <span>On create, a task asks {draft.fields.company.trim() || 'the customer'} for these details.</span>
+                </div>
+              </section>
+            )}
+
+            {agentRun && (
+              <div role="group" aria-label="Fields to show" className="ls-segmented" style={{ justifySelf: 'start' }}>
+                {([[false, 'All fields'], [true, `Needs review · ${reviewCount}`]] as const).map(([val, l]) => (
+                  <button key={l} type="button" aria-pressed={reviewOnly === val} onClick={() => setReviewOnly(val)}>{l}</button>
+                ))}
+              </div>
+            )}
+
+            {/* ── The requirement form ── */}
+            <div className="tm-form">
+              <h3 className="tm-section">Deal details</h3>
+              <div className="tm-grid2">
+                {vis('company') && field('company')}
+                <div className="tm-field">
+                  <label htmlFor="tm-new-req-status">Status</label>
+                  <select id="tm-new-req-status" className="ls-select" value={f.status} onChange={(e) => setField('status', e.target.value)}>
+                    {STATUSES.map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                  {f.status === 'Active' && incompleteDrafts.includes(draft) && <span className="tm-hint">Saves as a draft until the required details are in.</span>}
+                </div>
+              </div>
+
+              {(['name', 'location', 'workspaceType', 'capacity', 'size', 'programNeeds', 'amenityNeeds', 'configuration', 'otherFunctional'] as FieldKey[]).some(vis) && <h3 className="tm-section">Business requirements</h3>}
+              {vis('name') && field('name')}
+              {vis('location') && field('location')}
+              {vis('workspaceType') && (
+                <div className="tm-field" role="group" aria-labelledby="tm-new-req-type-l">
+                  <span id="tm-new-req-type-l" className="tm-label">Space type{marker('workspaceType')}</span>
+                  <div className="tm-chips">
+                    {WORKSPACE_TYPES.map((t) => (
+                      <button key={t} type="button" className="ls-chip" aria-pressed={f.workspaceType === t} onClick={() => setField('workspaceType', f.workspaceType === t ? '' : t)}>{t}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {(vis('capacity') || vis('size')) && (
+                <div className="tm-grid2">
+                  {vis('capacity') && field('capacity', 'number')}
+                  {vis('size') && field('size', 'number')}
+                </div>
+              )}
+              {vis('programNeeds') && area('programNeeds', 'Open workstations, 3 meeting rooms, 2 team rooms, and a kitchen.')}
+              {vis('amenityNeeds') && area('amenityNeeds', 'Staffed reception, secure badge access, and bookable phone booths.')}
+              {vis('configuration') && (
+                <div className="tm-field" role="group" aria-labelledby="tm-new-req-conf-l">
+                  <span id="tm-new-req-conf-l" className="tm-label">Configuration{marker('configuration')}</span>
+                  <div className="tm-chips">
+                    {CONFIGURATIONS.map((c) => (
+                      <button key={c} type="button" className="ls-tile" aria-pressed={f.configuration === c} onClick={() => setField('configuration', f.configuration === c ? '' : c)}>{c}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {vis('otherFunctional') && area('otherFunctional', 'Any other functional needs')}
+
+              {(['startDate', 'termLength', 'closeDate', 'budget', 'otherCommercial'] as FieldKey[]).some(vis) && <h3 className="tm-section">Commercial terms</h3>}
+              {(vis('startDate') || vis('termLength')) && (
+                <div className="tm-grid2">
+                  {vis('startDate') && field('startDate', 'date')}
+                  {vis('termLength') && field('termLength', 'number')}
+                </div>
+              )}
+              {(vis('closeDate') || vis('budget')) && (
+                <div className="tm-grid2">
+                  {vis('closeDate') && field('closeDate', 'date')}
+                  {vis('budget') && field('budget', 'number')}
+                </div>
+              )}
+              {vis('otherCommercial') && area('otherCommercial', 'Any other commercial terms')}
+            </div>
+          </DialogBody>
+
+          <DialogFooter>
+            {dupWarn ? (
+              <>
+                <span className="ls-dlg__aside" role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexBasis: '100%', color: 'var(--ls-text-body)' }}>
+                  <AlertTriangle aria-hidden="true" style={{ width: 16, height: 16, flex: 'none', marginTop: 2, color: 'var(--ls-status-warning-text)' }} />
+                  <span>{dupWarn} Create it anyway?</span>
+                </span>
+                <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setDupWarn(null)}>Review</button>
+                <button type="button" className="ls-btn ls-btn--primary" onClick={create}>Create anyway</button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="ls-btn ls-btn--secondary" onClick={close}>Cancel</button>
+                <button type="submit" className="ls-btn ls-btn--primary" disabled={busy}>
+                  {drafts.length > 1 ? `Create ${drafts.length} requirements` : incompleteDrafts.length ? 'Save as draft' : 'Create requirement'}
+                </button>
+              </>
+            )}
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

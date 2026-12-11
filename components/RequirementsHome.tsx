@@ -1,7 +1,10 @@
 import { PageHeader } from './PageHeader';
-import { T, StatCard, SelectFilter, Pager, StatusBadge, thList, tdList } from './wm/ds';
+import { SelectFilter, Pager, StatusBadge, thList, tdList } from './wm/ds';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
-import { FileText, ChevronsUpDown, MoreHorizontal, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { FileText, MoreHorizontal, ArrowUp, ArrowUpDown, Plus } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from './ui/dropdown-menu';
+import { confirmAction } from './ui/confirm';
+import '../styles/tm-v5.css';
 import { NewRequirementModal, type NewRequirementData } from './NewRequirementModal';
 import { toast } from './ui/toast';
 import { AGENT_NAME, AGENT_EMAIL, DEMO_LICENSES, missingDetailsMessage } from './data/intakeAgent';
@@ -16,164 +19,55 @@ import { useCollectionFlow, CollectionPill, withRealCollectionUrl } from './coll
 import { TrackerSummary, ViewTabs, StageBoard, DatesTimeline, attentionOf, VIEW_FRAME_H, type Attention, type TrackerView } from './requirements/RequirementViews';
 import { ACTIVE_REQUIRED, type FieldProvenance, EMPTY_DETAILS, defaultTasks, defaultTeam, CURRENT_USER_EMAIL, type MvpRequirement } from './data/mvpRequirements';
 
-const FONT = 'Inter, sans-serif';
-const INK = '#0F2A3D';
-const NAVY = '#0B4F7F';
-
 type SortKey = 'name' | 'company' | 'status' | 'stage' | 'budget' | 'collection' | 'lastUpdated';
 
-const COLUMNS: { key: SortKey; label: string; width: string }[] = [
-  { key: 'name', label: 'REQUIREMENT', width: '' },
-  { key: 'company', label: 'COMPANY', width: '' },
-  { key: 'status', label: 'STATUS', width: '' },
-  { key: 'stage', label: 'STAGE', width: '' },
-  { key: 'budget', label: 'BUDGET', width: '' },
-  { key: 'collection', label: 'COLLECTION', width: '' },
-  { key: 'lastUpdated', label: 'LAST UPDATED', width: '' },
+const COLUMNS: { key: SortKey; label: string; num?: boolean }[] = [
+  { key: 'name', label: 'Requirement' },
+  { key: 'company', label: 'Company' },
+  { key: 'status', label: 'Status' },
+  { key: 'stage', label: 'Stage' },
+  { key: 'budget', label: 'Budget', num: true },
+  { key: 'collection', label: 'Collection' },
+  { key: 'lastUpdated', label: 'Last updated' },
 ];
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
-const NotProvided = () => <span style={{ color: '#9CA3AF', fontStyle: 'italic' }}>Not provided</span>;
+const NotProvided = () => <span className="tm-muted">Not provided</span>;
+/** "Nov 8", with the year only when it isn't this year. */
 const fmtDate = (iso: string) => {
-  const [y, m, d] = iso.split('-');
-  return `${m}/${d}/${y}`;
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
-  Active: { bg: '#2E9D4A', color: '#fff' },
-  Draft: { bg: '#9CA3AF', color: '#fff' },
-  Executed: { bg: '#005B94', color: '#fff' },
-  Archived: { bg: '#6B7280', color: '#fff' },
-};
+type RowAction = 'view' | 'remove' | 'viewCollection' | 'assess' | 'add' | 'update' | 'removeCollection' | 'create';
 
-function Pill({ label, bg, color }: { label: string; bg: string; color: string }) {
+function RowMenu({ name, onAction, hasCollection }: { name: string; onAction: (a: RowAction) => void; hasCollection: boolean }) {
   return (
-    <span
-      style={{
-        display: 'inline-block',
-        padding: '3px 12px',
-        borderRadius: 999,
-        fontSize: 13,
-        fontWeight: 600,
-        backgroundColor: bg,
-        color,
-      }}
-    >
-      {label}
-    </span>
-  );
-}
-
-function FilterButton({
-  value,
-  onChange,
-  allLabel,
-  options,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  allLabel: string;
-  options: string[];
-}) {
-  return (
-    <div style={{ position: 'relative' }}>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        style={{
-          appearance: 'none',
-          WebkitAppearance: 'none',
-          fontFamily: FONT,
-          fontSize: 14,
-          color: '#0F2A3D',
-          background: '#fff',
-          border: '1.5px solid #0F2A3D',
-          borderRadius: 4,
-          padding: '8px 34px 8px 9px',
-          cursor: 'pointer',
-          outline: 'none',
-        }}
-      >
-        <option value="">{allLabel}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-      <ChevronsUpDown
-        size={13}
-        style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#0F2A3D' }}
-      />
-    </div>
-  );
-}
-
-function RowMenu({ onAction, hasCollection, assessable }: { onAction: (a: string) => void; hasCollection: boolean; assessable: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-
-  const item = (label: string) => (
-    <button
-      key={label}
-      onClick={() => {
-        setOpen(false);
-        onAction(label);
-      }}
-      className="hover:bg-gray-200/70"
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 24px 7px 16px', fontSize: 14, color: '#0F2A3D', fontFamily: FONT, background: 'transparent', border: 'none', cursor: 'pointer' }}
-    >
-      {label}
-    </button>
-  );
-
-  return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button
-        aria-label="Row actions"
-        onClick={() => setOpen((o) => !o)}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', padding: '4px', lineHeight: 0, display: 'inline-flex' }}
-      >
-        <MoreHorizontal size={18} />
-      </button>
-      {open && (
-        <div
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: '100%',
-            zIndex: 30,
-            minWidth: 190,
-            background: '#fff',
-            borderRadius: 8,
-            boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
-            padding: '6px 0',
-          }}
-        >
-          {item('View Requirement')}
-          {item('Remove Requirement')}
-          <div style={{ height: 1, background: '#E5E7EB', margin: '4px 0' }} />
-          {hasCollection ? (
-            <>
-              {item('View Collection')}
-              {item('Assess Collection')}
-              {item('Add Space')}
-              {item('Update Collection')}
-              {item('Remove collection')}
-            </>
-          ) : (
-            item('Create Collection')
-          )}
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="tm-kebab" aria-label={`Actions for ${name}`}><MoreHorizontal aria-hidden="true" /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => onAction('view')}>View requirement</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Collection</DropdownMenuLabel>
+        {hasCollection ? (
+          <>
+            <DropdownMenuItem onSelect={() => onAction('viewCollection')}>View collection</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onAction('assess')}>Assess collection</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onAction('add')}>Add space</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onAction('update')}>Update collection</DropdownMenuItem>
+          </>
+        ) : (
+          <DropdownMenuItem onSelect={() => onAction('create')}>Create collection</DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        {hasCollection && <DropdownMenuItem variant="destructive" onSelect={() => onAction('removeCollection')}>Remove collection</DropdownMenuItem>}
+        <DropdownMenuItem variant="destructive" onSelect={() => onAction('remove')}>Remove requirement</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -415,53 +309,59 @@ export function RequirementsHome() {
     // Make sure the new requirement is visible: clear filters and show newest first.
     setStatusFilter(''); setStageFilter(''); setCityFilter(''); setFlag(null); setView('table'); setSort({ key: 'lastUpdated', dir: 'desc' }); setPage(1);
     const drafts = created.filter((c, i) => c.status === 'Draft' && items[i].status !== 'Draft');
-    const base = created.length === 1 ? `Requirement "${created[0].name}" ${created[0].status === 'Draft' ? 'saved as a Draft' : 'created'}.` : `${created.length} requirements created: ${created.map((c) => c.name).join(', ')}.`;
+    const base = created.length === 1 ? `Requirement "${created[0].name}" ${created[0].status === 'Draft' ? 'saved as a draft' : 'created'}.` : `${created.length} requirements created: ${created.map((c) => c.name).join(', ')}.`;
     const nQ = items.reduce((n, it) => n + (it.intake?.questions.length ?? 0), 0);
     const qNote = nQ ? ` ${nQ} open question${nQ === 1 ? '' : 's'} saved with ${created.length === 1 ? 'it' : 'them'}.` : '';
-    toast.success((drafts.length ? `${base} ${drafts.length === 1 && created.length === 1 ? 'Some details are not provided yet.' : `${drafts.length} saved as Drafts: some details are not provided yet.`}` : base) + qNote);
+    toast.success((drafts.length ? `${base} ${drafts.length === 1 && created.length === 1 ? 'Some details are not provided yet.' : `${drafts.length} saved as drafts: some details are not provided yet.`}` : base) + qNote);
   };
 
-  const handleAction = (req: MvpRequirement, action: string) => {
-    if (action === 'Remove Requirement') {
-      setRows((rs) => rs.filter((r) => r.id !== req.id));
-      toast.success(`Requirement "${req.name}" removed.`);
-    } else if (action === 'Remove collection') {
-      flow.remove(req);
-    } else if (action === 'Create Collection') {
-      flow.create(req);
-    } else if (action === 'Assess Collection') {
-      flow.assess(req);
-    } else if (action === 'Add Space') {
-      flow.add(req);
-    } else if (action === 'Update Collection') {
-      flow.update(req);
-    } else if (action === 'View Collection') {
-      flow.view(req);
-    } else if (action === 'View Requirement') {
-      setDetailId(req.id);
-    } else {
-      toast.info(`${action} is not available in the demo yet.`);
+  const removeRequirement = async (req: MvpRequirement) => {
+    const ok = await confirmAction({
+      title: `Remove ${req.name}?`,
+      body: `Its tasks, team, documents and timeline go with it${req.collection ? `, and it is unlinked from ${req.collection.name}` : ''}.`,
+      confirmLabel: 'Remove requirement',
+    });
+    if (!ok) return;
+    let at = 0;
+    setRows((rs) => { at = rs.findIndex((r) => r.id === req.id); return rs.filter((r) => r.id !== req.id); });
+    if (detailId === req.id) setDetailIdRaw(null);
+    toast.success(`${req.name} removed`, {
+      action: { label: 'Undo', onClick: () => setRows((rs) => (rs.some((r) => r.id === req.id) ? rs : [...rs.slice(0, Math.max(0, at)), req, ...rs.slice(Math.max(0, at))])) },
+    });
+  };
+
+  const handleAction = (req: MvpRequirement, action: RowAction) => {
+    switch (action) {
+      case 'remove': void removeRequirement(req); break;
+      // flow.remove asks before it removes, and offers Undo.
+      case 'removeCollection': flow.remove(req); break;
+      case 'create': flow.create(req); break;
+      case 'assess': flow.assess(req); break;
+      case 'add': flow.add(req); break;
+      case 'update': flow.update(req); break;
+      case 'viewCollection': flow.view(req); break;
+      case 'view': setDetailId(req.id); break;
     }
   };
 
   const th = thList;
   const td = tdList;
+  const anyFilter = !!(statusFilter || stageFilter || cityFilter || flag);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#F8F9FA', fontFamily: FONT }}>
+    <div className="tm-page">
       <PageHeader
         variant="light"
         breadcrumb={["Transaction Manager"]}
         maxWidth={1280}
         icon={<FileText />}
-        title="Requirements Tracker"
+        title="Requirements tracker"
         subtitle="Track every workspace requirement from intake to handoff: its stage, how well its collection fits and when it closes."
       >
-        <button type="button" onClick={() => setCreateOpen(true)} style={{ height: 36, padding: '0 16px', borderRadius: 12, border: '1px solid #005b94', backgroundColor: '#005b94', color: '#fff', fontSize: 13, fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }} className="hover:opacity-90">New Requirement</button>
+        <button type="button" onClick={() => setCreateOpen(true)} className="ls-btn ls-btn--primary"><Plus aria-hidden="true" />New requirement</button>
       </PageHeader>
 
-      <div className="max-w-7xl mx-auto" style={{ padding: '16px 32px 48px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="tm-wrap">
         <TrackerSummary rows={rows} flag={flag} onFlag={(f) => { setFlag(f); setPage(1); }} />
 
         <ViewTabs
@@ -472,8 +372,8 @@ export function RequirementsHome() {
             <SelectFilter value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} allLabel="All statuses" options={uniq((r) => r.status)} />
             <SelectFilter value={stageFilter} onChange={(v) => { setStageFilter(v); setPage(1); }} allLabel="All stages" options={uniq((r) => r.stage)} />
             <SelectFilter value={cityFilter} onChange={(v) => { setCityFilter(v); setPage(1); }} allLabel="All cities" options={uniq((r) => r.city).filter(Boolean)} />
-            {(statusFilter || stageFilter || cityFilter || flag) && (
-              <button type="button" onClick={() => { setStatusFilter(''); setStageFilter(''); setCityFilter(''); setFlag(null); setPage(1); }} style={{ height: 36, padding: '0 8px', border: 0, background: 'transparent', color: T.ls500, fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Clear filters</button>
+            {anyFilter && (
+              <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => { setStatusFilter(''); setStageFilter(''); setCityFilter(''); setFlag(null); setPage(1); }}>Clear filters</button>
             )}
           </>}
         />
@@ -481,69 +381,68 @@ export function RequirementsHome() {
         {view === 'board' && <StageBoard rows={filtered} onOpen={(r) => setDetailId(r.id)} onCreateCollection={(r) => flow.create(r)} />}
         {view === 'timeline' && <DatesTimeline rows={filtered} onOpen={(r) => setDetailId(r.id)} />}
 
-        {/* Table card */}
-        {view === 'table' && <div className="ls-card" style={{ overflow: 'visible', minHeight: VIEW_FRAME_H, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-              <thead>
-                <tr>
-                  {COLUMNS.map((c, ci) => (
-                    <th key={c.key} style={{ ...th, paddingLeft: ci === 0 ? 20 : 16, width: c.width || undefined }} onClick={() => toggleSort(c.key)}>
-                      {c.label}{' '}
-                      {sort.key === c.key ? (
-                        <ArrowUp size={12} style={{ display: 'inline', transform: sort.dir === 'desc' ? 'rotate(180deg)' : undefined }} />
-                      ) : (
-                        <ArrowUpDown size={12} style={{ display: 'inline', color: '#d1d5db' }} />
-                      )}
-                    </th>
-                  ))}
-                  <th style={{ ...th, width: 56, cursor: 'default' }} />
-                </tr>
-              </thead>
-              <tbody>
-                {visible.length === 0 ? (
+        {view === 'table' && (
+          <div className="tm-tablecard" style={{ minHeight: VIEW_FRAME_H }}>
+            <div className="tm-scroll" style={{ flex: 1 }}>
+              <table style={{ minWidth: 920 }}>
+                <thead>
                   <tr>
-                    <td colSpan={8} style={{ ...td, textAlign: 'center', color: '#9CA3AF', padding: 40 }}>
-                      No requirements match these filters.
-                    </td>
+                    {COLUMNS.map((c, ci) => (
+                      <th key={c.key} scope="col" aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                        style={{ ...th, paddingLeft: ci === 0 ? 20 : 16, textAlign: c.num ? 'right' : 'left', cursor: 'default' }}>
+                        <button type="button" className="tm-th-sort" onClick={() => toggleSort(c.key)}>
+                          {c.label}
+                          {sort.key === c.key
+                            ? <ArrowUp aria-hidden="true" style={{ transform: sort.dir === 'desc' ? 'rotate(180deg)' : undefined, color: 'var(--ls-text-heading)' }} />
+                            : <ArrowUpDown aria-hidden="true" />}
+                        </button>
+                      </th>
+                    ))}
+                    <th scope="col" style={{ ...th, width: 56, cursor: 'default' }}><span className="sr-only">Actions</span></th>
                   </tr>
-                ) : (
-                  visible.map((r, i) => (
-                    <tr key={r.id} onClick={() => setDetailId(r.id)} className="hover:bg-gray-50" style={{ background: r.origin && !r.origin.seen ? '#f5faff' : undefined, boxShadow: r.origin && !r.origin.seen ? `inset 3px 0 0 ${T.ls500}` : undefined, cursor: 'pointer' }}>
-                      <td style={{ ...td, paddingLeft: 20, minWidth: 170, fontWeight: 500, color: T.heading }}>
-                        {r.name}
-                        {r.origin && !r.origin.seen && (
-                          <span style={{ display: 'inline-block', marginLeft: 8, padding: '1px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: T.ls50, border: `1px solid ${T.ls100}`, color: T.ls600, verticalAlign: 'middle' }}>New</span>
-                        )}
-                      </td>
-                      <td style={td}>{r.company || <NotProvided />}</td>
-                      <td style={td}><StatusBadge label={r.status} /></td>
-                      <td style={td}><StatusBadge label={r.stage} /></td>
-                      <td style={td}>{r.budget == null ? <NotProvided /> : money(r.budget)}</td>
-                      <td style={{ ...td, paddingRight: 48 }} onClick={(e) => e.stopPropagation()}>{r.collection ? (
-                          <CollectionPill req={r as MvpRequirement & { collection: NonNullable<MvpRequirement['collection']> }} onOpen={() => flow.view(r)} onAssess={() => flow.assess(r)} onAdd={() => flow.add(r)} onUpdate={() => flow.update(r)} />
-                        ) : (
-                          <button
-                            onClick={() => flow.create(r)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 12px', borderRadius: 10, fontSize: 12, fontWeight: 600, background: '#fff', color: T.ls500, border: `1px solid ${T.ls200}`, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}
-                          >
-                            Create Collection
-                          </button>
-                        )}</td>
-                      <td style={td}>{fmtDate(r.lastUpdated)}</td>
-                      <td style={{ ...td, textAlign: 'right', padding: '12px 12px 12px 0' }} onClick={(e) => e.stopPropagation()}>
-                        <RowMenu hasCollection={!!r.collection} assessable onAction={(a) => handleAction(r, a)} />
+                </thead>
+                <tbody>
+                  {visible.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} style={td} className="tm-empty-row">
+                        {anyFilter ? 'No requirements match these filters.' : 'No requirements yet. Create one to start tracking it.'}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-            <div style={{ flex: 1 }} />
+                  ) : (
+                    visible.map((r) => {
+                      const unseen = !!(r.origin && !r.origin.seen);
+                      return (
+                        <tr key={r.id} onClick={() => setDetailId(r.id)} className={`tm-tr${unseen ? ' is-new' : ''}`}>
+                          <td style={{ ...td, paddingLeft: 20, fontWeight: 600, color: 'var(--ls-text-heading)' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: 280 }}>
+                              <button type="button" className="tm-clip" title={r.name} onClick={(e) => { e.stopPropagation(); setDetailId(r.id); }}
+                                style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>{r.name}</button>
+                              {unseen && <span className="ls-badge ls-badge--info">New</span>}
+                            </span>
+                          </td>
+                          <td style={td}>{r.company ? <span className="tm-clip" title={r.company} style={{ maxWidth: 200 }}>{r.company}</span> : <NotProvided />}</td>
+                          <td style={td}><StatusBadge label={r.status} /></td>
+                          <td style={td}><StatusBadge label={r.stage} /></td>
+                          <td style={td} className="tm-num">{r.budget == null ? <NotProvided /> : money(r.budget)}</td>
+                          <td style={td} onClick={(e) => e.stopPropagation()}>{r.collection ? (
+                              <CollectionPill req={r as MvpRequirement & { collection: NonNullable<MvpRequirement['collection']> }} onOpen={() => flow.view(r)} onAssess={() => flow.assess(r)} onAdd={() => flow.add(r)} onUpdate={() => flow.update(r)} />
+                            ) : (
+                              <button type="button" className="tm-mini" onClick={() => flow.create(r)}><Plus aria-hidden="true" />Create collection</button>
+                            )}</td>
+                          <td style={td}>{fmtDate(r.lastUpdated)}</td>
+                          <td style={{ ...td, textAlign: 'right', paddingRight: 12 }} onClick={(e) => e.stopPropagation()}>
+                            <RowMenu name={r.name} hasCollection={!!r.collection} onAction={(a) => handleAction(r, a)} />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
             <Pager pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} page={current} totalPages={totalPages} onPage={setPage} start={start} count={visible.length} total={filtered.length} />
           </div>
-        </div>}
-        </div>
+        )}
       </div>
 
       {flow.modals}

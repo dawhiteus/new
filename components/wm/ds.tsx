@@ -25,8 +25,8 @@ export const T = {
   },
 } as const;
 
-/** Categorical data palette: LS blues, one purple accent, then slate. */
-export const DATA = [T.ls500, '#2E9E8B', T.purple, '#E08A3C', T.ls200];
+/** Categorical data palette: Ocean first, then teal, Deep Sea, amber and a light Ocean. No purple. */
+export const DATA = [T.ls500, '#2E9E8B', T.ls900, '#E08A3C', T.ls200];
 
 export const FONT = '"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 export const NUM: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
@@ -103,9 +103,10 @@ type Tone = keyof typeof T.tint;
 const TONES: Record<string, Tone> = {
   active: 'green', completed: 'green', paid: 'green', executed: 'green', approved: 'green', 'on track': 'green',
   draft: 'slate', archived: 'slate', inactive: 'slate', cancelled: 'slate', unassigned: 'slate', 'month-to-month': 'slate',
+  // Pipeline stages are progress, not warnings: they share the quiet Ocean tint (v5.2 restrained colour).
   intake: 'blue', 'in progress': 'blue', future: 'blue', scheduled: 'blue', open: 'blue', upcoming: 'blue',
-  evaluation: 'amber', pending: 'amber', due: 'amber', 'not started': 'amber', 'expiring soon': 'amber', 'renewal due': 'amber',
-  proposal: 'purple', negotiation: 'purple', shortlist: 'purple', review: 'purple',
+  evaluation: 'blue', proposal: 'blue', negotiation: 'blue', shortlist: 'blue', review: 'blue', contracting: 'blue', execution: 'blue',
+  pending: 'amber', due: 'amber', 'not started': 'amber', 'expiring soon': 'amber', 'renewal due': 'amber',
   overdue: 'red', expired: 'red', failed: 'red', 'at risk': 'red',
 };
 export const toneFor = (label: string): Tone => TONES[label.trim().toLowerCase()] ?? 'slate';

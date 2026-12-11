@@ -13,7 +13,8 @@ import { AddSpaceModal } from '../AddSpaceModal';
 import { CURRENT_USER_EMAIL, type MvpRequirement } from '../data/mvpRequirements';
 import type { setRequirements } from '../data/requirementsStore';
 
-const FONT = 'Inter, sans-serif';
+import { confirmAction } from '../ui/confirm';
+import '../../styles/tm-v5.css';
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 
 /** After a modal closes the cursor may rest on another row's pill; hold hover popovers briefly so the user isn't dropped into the wrong collection. */
@@ -28,13 +29,13 @@ export function CollectionPill({ req, onOpen, onAssess, onAdd, onUpdate }: { req
   const needsUpdate = !!status && status.changes.length > 0;
   /** Every action closes the popover first, so it isn't left hanging open behind the modal or after it closes. */
   const act = (fn: () => void) => () => { clearTimeout(timer.current); setShow(false); fn(); };
-  const secondary: React.CSSProperties = { height: 36, background: '#fff', color: '#374151', border: '1px solid #D1D5DB', borderRadius: 6, fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
-  const row =(Icon: typeof MapPin, label: string, n: number) => (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 14, padding: '3px 0' }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#9CA3AF' }}>
-        <Icon size={13} /> {label}
+  const dot = status?.status === 'Plenty' ? 'var(--ls-status-success-dot)' : status?.status === 'Few' ? 'var(--ls-status-warning-dot)' : 'var(--ls-status-neutral-dot)';
+  const row = (Icon: typeof MapPin, label: string, n: number) => (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13, padding: '3px 0' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--ls-text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <Icon size={14} aria-hidden="true" style={{ flex: 'none' }} /> {label}
       </span>
-      <span style={{ fontWeight: 700, color: '#0F2A3D' }}>{n} {n === 1 ? 'space' : 'spaces'}</span>
+      <span style={{ fontWeight: 600, color: 'var(--ls-text-heading)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{n} {n === 1 ? 'space' : 'spaces'}</span>
     </div>
   );
   return (
@@ -43,52 +44,44 @@ export function CollectionPill({ req, onOpen, onAssess, onAdd, onUpdate }: { req
       onMouseEnter={() => { clearTimeout(timer.current); if (Date.now() >= pillHoverBlockedUntil) setShow(true); }}
       onMouseMove={() => { if (!show && Date.now() >= pillHoverBlockedUntil) setShow(true); }}
       onMouseLeave={() => { timer.current = setTimeout(() => setShow(false), 120); }}
+      onFocus={() => { clearTimeout(timer.current); setShow(true); }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setShow(false); }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && show) { e.stopPropagation(); setShow(false); } }}
     >
-        <span
-          onClick={onOpen}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 12px', whiteSpace: 'nowrap', borderRadius: 999, fontSize: 13, fontWeight: 600, background: '#E8F0FE', color: '#1D4ED8', border: '1px solid #D5E3FB', cursor: 'pointer' }}
-        >
-          {c.totalSpaces} spaces
-        </span>
+      <button type="button" className="tm-pill" onClick={onOpen} aria-expanded={show} aria-label={`${c.name}: ${c.totalSpaces} spaces. Open collection`}>
+        {c.totalSpaces} spaces
+      </button>
       {show && (
-      <div style={{ position: 'absolute', left: '50%', bottom: '100%', transform: 'translateX(-50%)', paddingBottom: 6, zIndex: 40 }}>
-      <div style={{ width: 240, padding: 0, fontFamily: FONT, background: '#fff', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.18)', border: '1px solid #E5E7EB' }}>
-        <div style={{ padding: '12px 12px 10px' }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: '#0F2A3D' }}>{c.name}</div>
-          <div style={{ fontSize: 12, color: '#6B7280' }}>{c.totalSpaces} spaces total · Updated {c.updated}</div>
-          {status && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: '#374151', marginTop: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: status.status === 'Plenty' ? '#2E9D4A' : status.status === 'Few' ? '#E8A91C' : '#9CA3AF' }} />{status.text}</div>}
-          {status && status.changes.length > 0 ? <div style={{ fontSize: 12.5, color: '#B45309', marginTop: 3, lineHeight: 1.4 }}>The requirement has changed since this collection was built: {status.changes.join('; ')}.</div> : status?.stale ? <div style={{ fontSize: 12.5, color: '#B45309', marginTop: 3, lineHeight: 1.4 }}>The collection has changed since it was last assessed.</div> : null}
+      <div style={{ position: 'absolute', left: '50%', bottom: '100%', transform: 'translateX(-50%)', paddingBottom: 6, zIndex: 40, whiteSpace: 'normal' }}>
+      <div className="tm-pop">
+        <div className="tm-pop__sec">
+          <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ls-text-heading)' }}>{c.name}</div>
+          <div className="tm-meta">{c.totalSpaces} spaces · updated {c.updated}</div>
+          {status && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--ls-text-body)', marginTop: 6 }}><span className="tm-dot" style={{ background: dot }} />{status.text}</div>}
+          {status && status.changes.length > 0 ? <div className="tm-warn" style={{ marginTop: 4 }}>The requirement has changed since this collection was built: {status.changes.join('; ')}.</div> : status?.stale ? <div className="tm-warn" style={{ marginTop: 4 }}>The collection has changed since it was last assessed.</div> : null}
         </div>
-        <div style={{ borderTop: '1px solid #E5E7EB', padding: '8px 12px' }}>
+        <div className="tm-pop__sec">
           {row(MapPin, c.location, c.locationSpaces)}
           {row(DollarSign, c.budgetLabel, c.budgetSpaces)}
           {row(Users, c.peopleLabel, c.peopleSpaces)}
         </div>
-        <div style={{ borderTop: '1px solid #E5E7EB', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-          <div style={{ padding: '8px 12px', borderRight: '1px solid #E5E7EB' }}>
-            <div style={{ fontSize: 20, fontWeight: 700, color: '#0F2A3D' }}>{c.saved}</div>
-            <div style={{ fontSize: 12, color: '#6B7280' }}>Saved</div>
-          </div>
-          <div style={{ padding: '8px 12px' }}>
-            <div style={{ fontSize: 20, fontWeight: 700, color: '#0F2A3D' }}>{c.shortlisted}</div>
-            <div style={{ fontSize: 12, color: '#6B7280' }}>Shortlisted</div>
-          </div>
+        <div className="tm-pop__sec" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 0 }}>
+          {([['Saved', c.saved], ['Shortlisted', c.shortlisted]] as const).map(([l, n], i) => (
+            <div key={l} style={{ padding: '8px 12px', borderLeft: i ? '1px solid var(--ls-border-hairline)' : undefined }}>
+              <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--ls-text-heading)', fontVariantNumeric: 'tabular-nums' }}>{n}</div>
+              <div className="tm-meta">{l}</div>
+            </div>
+          ))}
         </div>
-        <div style={{ borderTop: '1px solid #E5E7EB', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button
-            type="button"
-            onClick={act(onOpen)}
-            className="cp-primary"
-            style={{ width: '100%', height: 36, background: '#005B94', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-          >
-            View Collection <ArrowRight size={14} />
+        <div className="tm-pop__sec" style={{ display: 'grid', gap: 8, padding: 12 }}>
+          <button type="button" onClick={act(onOpen)} className="ls-btn ls-btn--primary" style={{ width: '100%' }}>
+            View collection <ArrowRight aria-hidden="true" />
           </button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {needsUpdate && <button type="button" onClick={act(onUpdate)} className="cp-secondary" style={{ ...secondary, gridColumn: '1 / -1' }}>Update Collection</button>}
-            <button type="button" onClick={act(onAssess)} className="cp-secondary" style={secondary}>Assess</button>
-            <button type="button" onClick={act(onAdd)} className="cp-secondary" style={secondary}><Plus size={14} />Add Space</button>
+            {needsUpdate && <button type="button" onClick={act(onUpdate)} className="ls-btn ls-btn--secondary" style={{ gridColumn: '1 / -1' }}>Update collection</button>}
+            <button type="button" onClick={act(onAssess)} className="ls-btn ls-btn--secondary">Assess</button>
+            <button type="button" onClick={act(onAdd)} className="ls-btn ls-btn--secondary"><Plus aria-hidden="true" />Add space</button>
           </div>
-          <style>{`.cp-primary:hover{background:#004D7D!important}.cp-secondary:hover{background:#F8F9FA!important;border-color:#9CA3AF!important}.cp-primary:focus-visible,.cp-secondary:focus-visible{outline:3px solid rgba(0,91,148,.35);outline-offset:2px}`}</style>
         </div>
       </div>
       </div>
@@ -214,9 +207,20 @@ export function useCollectionFlow(rows: MvpRequirement[], setRows: typeof setReq
     };
 
 
-  const removeCollection = (req: MvpRequirement) => {
+  /** Asks first (both pages call this from a menu), then offers Undo. The collection itself stays in LiquidSpace. */
+  const removeCollection = async (req: MvpRequirement) => {
+    const was = req.collection;
+    if (!was) return;
+    const ok = await confirmAction({
+      title: `Remove ${was.name} from ${req.name}?`,
+      body: 'The requirement loses its link to this collection and its assessment. The collection stays in LiquidSpace.',
+      confirmLabel: 'Remove collection',
+    });
+    if (!ok) return;
     setRows((rs) => rs.map((r) => (r.id === req.id ? { ...r, collection: null } : r)));
-    toast.success(`Collection for "${req.name}" removed.`);
+    toast.success(`Collection removed from ${req.name}`, {
+      action: { label: 'Undo', onClick: () => setRows((rs) => rs.map((r) => (r.id === req.id && !r.collection ? { ...r, collection: was } : r))) },
+    });
   };
 
   const modals = (

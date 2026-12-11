@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Upload, FileText } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Upload, FileText, MoreHorizontal, Download, Trash2 } from 'lucide-react';
 import { toast } from './ui/toast';
+import { confirmAction } from './ui/confirm';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from './ui/dropdown-menu';
 import type { RequirementDocument } from './data/mvpRequirements';
-
-const FONT = 'Inter, sans-serif';
-const BLUE = '#0D619B';
-const INK = '#0F2A3D';
+import '../styles/tm-v5.css';
 
 const fmtSize = (b: number) => {
   const kb = b / 1024;
@@ -13,33 +12,18 @@ const fmtSize = (b: number) => {
 };
 const today = () => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-function DocMenu({ onDownload, onRemove }: { onDownload: () => void; onRemove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-  const item = (label: string, fn: () => void) => (
-    <button key={label} onClick={() => { setOpen(false); fn(); }} className="hover:bg-gray-100"
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 24px 8px 16px', fontSize: 14, color: INK, fontFamily: FONT, background: 'transparent', border: 'none', cursor: 'pointer' }}>
-      {label}
-    </button>
-  );
+function DocMenu({ name, onDownload, onRemove }: { name: string; onDownload: () => void; onRemove: () => void }) {
   return (
-    <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
-      <button aria-label="Document actions" onClick={() => setOpen((o) => !o)}
-        style={{ background: 'none', border: open ? `2px solid #9CC3E0` : '2px solid transparent', borderRadius: 4, cursor: 'pointer', color: '#9CA3AF', padding: '2px 6px', display: 'inline-flex' }}>
-        <span style={{ letterSpacing: 2, fontSize: 18, lineHeight: 1 }}>•••</span>
-      </button>
-      {open && (
-        <div style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30, minWidth: 150, background: '#fff', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.15)', padding: '6px 0', marginTop: 4 }}>
-          {item('Download', onDownload)}
-          {item('Remove', onRemove)}
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="tm-kebab" aria-label={`Actions for ${name}`}><MoreHorizontal aria-hidden="true" /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onDownload}><Download aria-hidden="true" />Download</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2 aria-hidden="true" />Remove</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -63,6 +47,7 @@ export function RequirementDocumentsTab({ documents, onChange }: Props) {
       url: URL.createObjectURL(f),
     }));
     onChange([...documents, ...added]);
+    toast.success(added.length === 1 ? `${added[0].name} uploaded` : `${added.length} documents uploaded`);
   };
 
   const download = (d: RequirementDocument) => {
@@ -76,38 +61,51 @@ export function RequirementDocumentsTab({ documents, onChange }: Props) {
     a.click();
   };
 
+  const remove = async (d: RequirementDocument) => {
+    const ok = await confirmAction({ title: `Remove ${d.name}?`, body: 'It comes off this requirement. The timeline keeps a record.', confirmLabel: 'Remove document' });
+    if (!ok) return;
+    onChange(documents.filter((x) => x.id !== d.id));
+    toast.success(`${d.name} removed`);
+  };
+
   return (
-    <>
+    <div style={{ display: 'grid', gap: 20 }}>
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="Upload documents: drop files here or press to browse"
+        className={`tm-drop${drag ? ' is-over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
         onClick={() => inputRef.current?.click()}
-        style={{ border: `2px dashed ${drag ? BLUE : '#E5E7EB'}`, background: drag ? '#F0F7FF' : '#fff', borderRadius: 20, padding: '40px 20px 44px', textAlign: 'center', cursor: 'pointer', fontFamily: FONT }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click(); } }}
       >
-        <Upload size={44} color="#6B7280" style={{ margin: '0 auto 16px' }} />
-        <div style={{ fontSize: 18, fontWeight: 600, color: INK, marginBottom: 8 }}>Upload Document</div>
-        <div style={{ fontSize: 14, color: '#6B7280', marginBottom: 20 }}>Drag and drop files here or click to browse</div>
-        <span style={{ display: 'inline-block', background: '#F1F3F5', color: INK, borderRadius: 8, padding: '12px 18px', fontSize: 15, fontWeight: 500 }}>Choose Files</span>
-        <input ref={inputRef} type="file" multiple className="hidden" onClick={(e) => e.stopPropagation()}
+        <Upload aria-hidden="true" />
+        <div className="tm-h">Upload documents</div>
+        <div className="tm-sub" style={{ margin: 0 }}>Drag and drop files here, or choose them from your computer.</div>
+        <span className="ls-btn ls-btn--secondary ls-btn--sm" aria-hidden="true" style={{ marginTop: 4 }}>Choose files</span>
+        <input ref={inputRef} type="file" multiple className="hidden" tabIndex={-1} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
       </div>
 
-      {documents.length > 0 && (
-        <div style={{ marginTop: 28, paddingBottom: 90 }}>
-          <div style={{ fontSize: 20, fontWeight: 700, color: INK, fontFamily: FONT, marginBottom: 16 }}>Associated Documents</div>
+      {documents.length > 0 ? (
+        <section aria-label="Documents">
+          <h3 className="tm-h" style={{ marginBottom: 10 }}>Documents <span className="tm-count">{documents.length}</span></h3>
           {documents.map((d) => (
-            <div key={d.id} style={{ border: '1px solid #E5E7EB', borderRadius: 16, padding: '16px 20px', marginBottom: 12, display: 'flex', alignItems: 'flex-start', gap: 16, fontFamily: FONT }}>
-              <FileText size={28} color={BLUE} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div key={d.id} className="tm-item" style={{ alignItems: 'center' }}>
+              <FileText aria-hidden="true" style={{ width: 20, height: 20, color: 'var(--ls-ocean-500)', flex: 'none' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 600, color: INK, wordBreak: 'break-word' }}>{d.name}</div>
-                <div style={{ fontSize: 14, color: '#6B7280', marginTop: 4 }}>{fmtSize(d.sizeBytes)} • {d.uploadedAt}</div>
+                <div className="tm-item__title" title={d.name}>{d.name}</div>
+                <div className="tm-meta" style={{ marginTop: 2 }}>{fmtSize(d.sizeBytes)} · {d.uploadedAt}</div>
               </div>
-              <DocMenu onDownload={() => download(d)} onRemove={() => onChange(documents.filter((x) => x.id !== d.id))} />
+              <DocMenu name={d.name} onDownload={() => download(d)} onRemove={() => void remove(d)} />
             </div>
           ))}
-        </div>
+        </section>
+      ) : (
+        <p className="tm-meta" style={{ margin: 0, fontSize: 13, textAlign: 'center' }}>No documents yet.</p>
       )}
-    </>
+    </div>
   );
 }

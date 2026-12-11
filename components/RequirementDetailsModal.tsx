@@ -1,50 +1,24 @@
 import { quickStatus, lastRun, assess as assessReq } from './data/assessmentAgent';
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
-import { X, ChevronsUpDown, Sparkles, Copy, Bot } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogBody, DialogFooter } from './ui/dialog';
+import { Sparkles, Copy, Bot, AlertCircle, ArrowLeft } from 'lucide-react';
 import { toast } from './ui/toast';
+import { confirmAction } from './ui/confirm';
+import { StatusBadge } from './wm/ds';
 import { proposeUpdate, missingDetailsMessage, FIELD_LABEL, type FieldKey } from './data/intakeAgent';
 import { RequirementTimelineTab } from './RequirementTimelineTab';
 import { RequirementDocumentsTab } from './RequirementDocumentsTab';
 import { RequirementTeamTab } from './RequirementTeamTab';
 import { RequirementWorkflowTab } from './RequirementWorkflowTab';
 import { STAGES, ACTIVE_REQUIRED, ACTIVE_REQUIRED_LABEL, type MvpRequirement, type RequirementDetails, type WorkflowTask, type TeamMember, type RequirementDocument, type TimelineEvent, CURRENT_USER_EMAIL } from './data/mvpRequirements';
+import '../styles/tm-v5.css';
 
-const FONT = 'Inter, sans-serif';
 const MISSING_TASK_ID = 'intake-complete-missing-details';
-const BLUE = '#0D619B';
-const INK = '#0F2A3D';
-// LS design system v4 tokens (interactive, interactive-subtle, text-muted).
-const LS = '#005b94';
-const LS_SUBTLE = '#e6f1f8';
-const MUTED = '#6b7280';
-// Agents are teal everywhere (agent tile, tint-teal badge and notices).
-const TEAL = '#00b8c4';
-const TINT_TEAL_BG = '#ecfeff';
-const TINT_TEAL_BORDER = '#a5f3fc';
-const TINT_TEAL_TEXT = '#0e7490';
-const STATUSES =['Active', 'Draft', 'Executed', 'Archived'];
+const STATUSES = ['Active', 'Draft', 'Executed', 'Archived'];
 const WORKSPACE_TYPES = ['Office Suite', 'Private Office', 'Team Office', 'Coworking', 'Meeting Space'];
 const CONFIGURATIONS = ['Single space', 'Collection of spaces'];
 const TABS = ['Overview', 'Workflow', 'Team', 'Documents', 'Timeline'] as const;
 type Tab = (typeof TABS)[number];
-
-const STATUS_BG: Record<string, string> = { Active: '#2E9D4A', Draft: '#9CA3AF', Executed: '#005B94', Archived: '#6B7280' };
-
-const input: React.CSSProperties = {
-  width: '100%', border: '1px solid #D1D5DB', borderRadius: 8, padding: '9px 12px', fontSize: 15,
-  fontFamily: FONT, color: INK, background: '#fff', outline: 'none',
-};
-const disabledInput: React.CSSProperties = { ...input, background: '#E5E7EB', color: '#6B7280', cursor: 'not-allowed' };
-const label: React.CSSProperties = { display: 'block', fontSize: 14, fontWeight: 600, color: '#374151', marginBottom: 8, fontFamily: FONT };
-const section: React.CSSProperties = {
-  fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: BLUE, textTransform: 'uppercase',
-  borderBottom: '1px solid #E5E7EB', paddingBottom: 6, margin: '8px 0 16px', fontFamily: FONT,
-};
-const primaryBtn: React.CSSProperties = {
-  background: BLUE, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 16px', fontSize: 15,
-  fontWeight: 600, fontFamily: FONT, cursor: 'pointer',
-};
 
 interface FormState extends RequirementDetails {
   company: string;
@@ -64,25 +38,10 @@ const toForm = (r: MvpRequirement): FormState => ({
 });
 
 const fmtDate = (iso: string) => {
-  const [y, m, d] = iso.split('-');
-  return iso ? `${m}/${d}/${y}` : '';
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
-
-function Select({ value, onChange, options, disabled }: { value: string; onChange?: (v: string) => void; options: string[]; disabled?: boolean }) {
-  return (
-    <div style={{ position: 'relative' }}>
-      <select
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange?.(e.target.value)}
-        style={{ ...(disabled ? disabledInput : input), appearance: 'none', WebkitAppearance: 'none', paddingRight: 30 }}
-      >
-        {options.map((o) => <option key={o}>{o}</option>)}
-      </select>
-      <ChevronsUpDown size={13} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: disabled ? '#6B7280' : '#374151' }} />
-    </div>
-  );
-}
 
 interface Props {
   requirement: MvpRequirement | null;
@@ -102,13 +61,14 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
   /** Fields written from pasted text and not saved yet: what each held before, so it can be undone. */
   const [fromText, setFromText] = useState<Partial<Record<FieldKey, { was: string; shown: string; note: string; prov: any }>>>({});
   const [noChanges, setNoChanges] = useState(false);
+  const [nameError, setNameError] = useState(false);
 
   useEffect(() => {
     if (isOpen && requirement) {
       setF(toForm(requirement));
       setTab('Overview');
       setNote('');
-      setReplyOpen(false); setReplyText(''); setFromText({}); setNoChanges(false);
+      setReplyOpen(false); setReplyText(''); setFromText({}); setNoChanges(false); setNameError(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, requirement?.id]);
@@ -163,6 +123,12 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
     : form.intake;
 
   const save = () => {
+    if (!f.name.trim()) {
+      // The one field a requirement can't be saved without: say so by the field, not only in a toast.
+      setTab('Overview'); setNameError(true);
+      setTimeout(() => document.getElementById('tm-req-name')?.focus(), 0);
+      return;
+    }
     // Saving progress never loses anything. If required details are still missing, the requirement stays (or becomes) a Draft.
     const missing = missingActive(f);
     const forcedDraft = missing.length > 0 && f.status !== 'Draft';
@@ -177,8 +143,8 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
     setFromText({});
     toast.success(
       missing.length
-        ? `Progress saved. ${forcedDraft ? 'Kept as a Draft: ' : 'Not provided yet: '}${missing.map((k) => ACTIVE_REQUIRED_LABEL[k]).join(', ')}.`
-        : 'Requirement updated.',
+        ? `Progress saved. ${forcedDraft ? 'Kept as a draft. Still needed: ' : 'Not provided yet: '}${missing.map((k) => ACTIVE_REQUIRED_LABEL[k]).join(', ')}.`
+        : 'Requirement updated',
     );
   };
 
@@ -225,7 +191,6 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
     setFromText(record);
   };
   const textCount = Object.keys(fromText).length;
-  const changedStyle = (k: keyof FormState): React.CSSProperties => (fromText[k as FieldKey] ? { borderColor: LS, background: LS_SUBTLE, fontWeight: 600 } : {});
   const changedHint = (k: keyof FormState) => {
     const r = fromText[k as FieldKey];
     if (!r) return null;
@@ -234,10 +199,10 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
       ? new Date(`${raw}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
       : raw;
     return (
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 12, color: MUTED, marginTop: 5, fontFamily: FONT }}>
+      <span className="tm-hint" style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
         <span title={r.note} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{was ? `Was ${was}` : 'Was empty'}</span>
-        <button type="button" onClick={() => undoFromText([k as FieldKey])} style={{ background: 'none', border: 'none', padding: 0, color: LS, fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>Undo</button>
-      </div>
+        <button type="button" className="tm-linkbtn" style={{ fontSize: 12 }} onClick={() => undoFromText([k as FieldKey])}>Undo</button>
+      </span>
     );
   };
 
@@ -267,275 +232,259 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
     commit({ documents }, events);
   };
 
+
+  const fid = (k: keyof FormState) => `tm-req-${String(k)}`;
   const text = (k: keyof FormState, opts: { type?: string; disabled?: boolean } = {}) => (
-    <input type={opts.type || 'text'} value={String(f[k] ?? '')} onChange={set(k)} disabled={opts.disabled} style={opts.disabled ? disabledInput : { ...input, ...changedStyle(k) }} />
+    <input id={fid(k)} type={opts.type || 'text'} value={String(f[k] ?? '')} onChange={(e) => { set(k)(e); if (k === 'name' && e.target.value.trim()) setNameError(false); }} disabled={opts.disabled}
+      className={`ls-input${fromText[k as FieldKey] ? ' is-changed' : ''}`}
+      aria-invalid={k === 'name' && nameError ? true : undefined} aria-describedby={k === 'name' && nameError ? 'tm-req-name-err' : undefined} />
   );
   const mark = (k: keyof FormState) => {
     const p = f.provenance?.[k as string];
     if (!p) return null;
-    const color = p.kind === 'source' ? '#0F7B4F' : p.kind === 'license' ? BLUE : '#B45309';
     const what = p.kind === 'source' ? 'from the customer input' : p.kind === 'license' ? 'from the license' : 'suggested, please confirm';
     return (
-      <span title={`${what}: ${p.note}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color, padding: '0 2px', marginLeft: 8, cursor: 'help', verticalAlign: 'middle' }}>
-        <Sparkles size={11} />
+      <span className={`tm-mark${p.kind === 'suggested' ? ' is-suggested' : ''}`} title={`Agent-filled, ${what}: ${p.note}`} aria-label={`Agent-filled, ${what}`}>
+        <Sparkles aria-hidden="true" />
       </span>
     );
   };
   const notProvided = (k: keyof FormState) =>
     (ACTIVE_REQUIRED as readonly string[]).includes(k as string) && k !== 'name' && !String(f[k] ?? '').trim() ? (
-      <div style={{ fontSize: 12, color: '#B45309', marginTop: 5, fontFamily: FONT }}>Not provided</div>
+      <span className="tm-warn">Not provided yet. Needed before it can be Active.</span>
     ) : null;
   const field = (l: string, node: React.ReactNode, k?: keyof FormState) => (
-    <div><label style={label}>{l}{k === 'name' ? ' *' : ''}{k && mark(k)}</label>{node}{k && changedHint(k)}{k && !fromText[k as FieldKey] && notProvided(k)}</div>
+    <div className="tm-field">
+      <label htmlFor={k ? fid(k) : undefined}>{l}{k === 'name' && <span className="tm-req" aria-hidden="true">*</span>}{k && mark(k)}</label>
+      {node}
+      {k === 'name' && nameError && <span id="tm-req-name-err" className="tm-error" role="alert"><AlertCircle aria-hidden="true" />Enter a requirement name.</span>}
+      {k && changedHint(k)}
+      {k && !fromText[k as FieldKey] && notProvided(k)}
+    </div>
   );
   const area = (l: string, k: keyof FormState, ph: string) => (
-    <div style={{ marginBottom: 18 }}>
-      <label style={label}>{l}{mark(k)}</label>
-      <textarea value={String(f[k] ?? '')} onChange={set(k)} placeholder={ph} rows={3} style={{ ...input, resize: 'vertical', ...changedStyle(k), fontWeight: 400 }} />
+    <div className="tm-field">
+      <label htmlFor={fid(k)}>{l}{mark(k)}</label>
+      <textarea id={fid(k)} value={String(f[k] ?? '')} onChange={set(k)} placeholder={ph} rows={3} className={`ls-input tm-textarea${fromText[k as FieldKey] ? ' is-changed' : ''}`} />
       {changedHint(k)}
     </div>
   );
-  const chip = (selected: boolean, l: string, onClick: () => void, grow = false) => (
-    <button
-      key={l}
-      type="button"
-      onClick={onClick}
-      style={{
-        flex: grow ? 1 : undefined, padding: grow ? '11px' : '8px 14px', borderRadius: grow ? 8 : 999,
-        border: `1px solid ${selected ? BLUE : '#D1D5DB'}`, background: selected ? '#EAF3FB' : '#fff',
-        color: selected ? BLUE : INK, fontSize: 14, fontWeight: selected ? 600 : 500, fontFamily: FONT, cursor: 'pointer',
-      }}
-    >
-      {l}
-    </button>
+  const select = (k: keyof FormState, options: string[], disabled = false) => (
+    <select id={fid(k)} className="ls-select" value={String(f[k] ?? '')} disabled={disabled} onChange={(e) => setVal(k, e.target.value)}>
+      {options.map((o) => <option key={o}>{o}</option>)}
+    </select>
   );
-  const grid3: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 20, marginBottom: 20 };
+
+  const collectionInfo = (() => {
+    const col = requirement.collection;
+    if (!col || !collectionActions) return undefined;
+    const q = quickStatus(requirement);
+    const run = lastRun(requirement);
+    const a = assessReq(requirement);
+    const ch = q?.changes ?? [];
+    return {
+      create: {
+        line: `${col.name} · ${col.totalSpaces} space${col.totalSpaces === 1 ? '' : 's'} · updated ${col.updated}`,
+        warn: ch.length ? `The requirement has changed since this collection was built: ${ch.join('; ')}.` : undefined,
+        actions: [{ label: 'View Collection', onClick: () => collectionActions.view(requirement) }, { label: 'Add Space', onClick: () => collectionActions.add(requirement) }, ...(ch.length ? [{ label: 'Update Collection', onClick: () => collectionActions.update(requirement) }] : [])],
+      },
+      assess: {
+        line: a && a.state === 'ok' && run ? `${a.confirmedFits} of ${a.total} meet every criterion · assessed ${run.at}` : 'Not assessed yet',
+        warn: q?.stale ? 'The collection has changed since it was last assessed.' : undefined,
+        actions: [{ label: 'Assess Collection', onClick: () => collectionActions.assess(requirement) }],
+      },
+    };
+  })();
+
+  const overview = (
+    <div style={{ display: 'grid', gap: 20 }}>
+      {requirement.origin && (
+        <div className="ls-alert ls-alert--success" style={{ display: 'grid', gap: 4 }}>
+          <strong style={{ fontWeight: 600 }}>{requirement.origin.reqId} · From Workplace Strategist (Hub Locator)</strong>
+          {requirement.origin.summary.length > 0 && <span>{requirement.origin.summary.join(' · ')}</span>}
+          {requirement.origin.backUrl && <a className="tm-linkbtn" href={requirement.origin.backUrl}><ArrowLeft aria-hidden="true" />Back to Hub Locator</a>}
+        </div>
+      )}
+
+      {replyOpen ? (
+        <div className="tm-box tm-box--pad tm-box--wash" style={{ display: 'grid', gap: 8 }}>
+          <div className="tm-field">
+            <label htmlFor="tm-req-reply">Paste a reply, call notes or the changes you need</label>
+            <textarea id="tm-req-reply" autoFocus value={replyText} onChange={(e) => { setReplyText(e.target.value); setNoChanges(false); }}
+              placeholder="The Requirement Agent reads it and updates the fields below."
+              className="ls-input tm-textarea" style={{ minHeight: 96 }} />
+            {noChanges && <span className="tm-hint">No changes found. The requirement already matches this text, or the text doesn't mention requirement details.</span>}
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => { setReplyOpen(false); setReplyText(''); setNoChanges(false); }}>Cancel</button>
+            <button type="button" className="ls-btn ls-btn--primary ls-btn--sm" disabled={!replyText.trim()} onClick={updateFromText}>Update fields</button>
+          </div>
+        </div>
+      ) : textCount > 0 ? (
+        <div className="tm-agent is-updated">
+          <span className="tm-agent__icon" aria-hidden="true"><Bot /></span>
+          <span style={{ flex: '1 1 240px' }}><b style={{ fontWeight: 600, color: 'var(--ls-text-heading)' }}>Requirement Agent updated {textCount} field{textCount === 1 ? '' : 's'}.</b> Review the highlights, then save.</span>
+          <button type="button" className="tm-linkbtn" onClick={() => setReplyOpen(true)}>Make more changes</button>
+          <button type="button" className="tm-linkbtn" onClick={() => undoFromText(Object.keys(fromText) as FieldKey[])}>Undo all</button>
+        </div>
+      ) : (
+        <div className="tm-agent">
+          <span className="tm-agent__icon" aria-hidden="true"><Bot /></span>
+          <span style={{ flex: '1 1 240px' }}>Paste a reply or call notes and the agent fills in the fields below.</span>
+          <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => setReplyOpen(true)}>Use Requirement Agent</button>
+        </div>
+      )}
+
+      {f.intake && f.intake.questions.length > 0 && (
+        <section className="tm-box" aria-label="Open questions">
+          <div className="tm-box__head">
+            <h3 className="tm-h" style={{ fontSize: 14 }}>Open questions</h3>
+            <span className="tm-count">{f.intake.questions.length}</span>
+            <span style={{ flex: 1 }} />
+            <button type="button" className="tm-linkbtn" onClick={() => { navigator.clipboard?.writeText(missingDetailsMessage(f.location || f.name, f.intake!.questions, f.intake!.contact)); toast.success('Message for the customer copied'); }}>
+              <Copy aria-hidden="true" />Copy for customer
+            </button>
+            <button type="button" className="tm-linkbtn" style={{ color: 'var(--ls-text-secondary)' }} title="No longer needed" onClick={async () => {
+              if (!(await confirmAction({ title: 'Dismiss the open questions?', body: 'They come off this requirement, and the task asking the customer for them is marked done.', confirmLabel: 'Dismiss', tone: 'info' }))) return;
+              const before = f.intake!;
+              commit({ intake: { ...before, questions: [] } }, []);
+              toast.success('Open questions dismissed');
+            }}>Dismiss</button>
+          </div>
+          <ol style={{ margin: 0, padding: '10px 16px 12px 36px', fontSize: 14, lineHeight: 1.6, color: 'var(--ls-text-body)' }}>
+            {f.intake.questions.map((q) => <li key={q}>{q}</li>)}
+          </ol>
+        </section>
+      )}
+
+      <div className="tm-form">
+        <h3 className="tm-section">Deal details</h3>
+        <div className="tm-grid3">
+          {field('Company', text('company'), 'company')}
+          {field('Deal ID', text('dealId'))}
+          <div className="tm-field"><label htmlFor={fid('status')}>Status</label>{select('status', STATUSES)}</div>
+          <div className="tm-field"><label htmlFor={fid('stage')}>Current stage</label>{select('stage', [...STAGES], true)}<span className="tm-hint">Moves on as Workflow tasks are completed.</span></div>
+          <div className="tm-field"><label htmlFor="tm-req-created">Created</label><input id="tm-req-created" className="ls-input" value={fmtDate(f.createdDate)} disabled /></div>
+        </div>
+
+        <h3 className="tm-section">Business requirements</h3>
+        {field('Requirement name', text('name'), 'name')}
+        <div className="tm-grid3">
+          {field('Location', text('location'), 'location')}
+          {field('Headcount', text('capacity', { type: 'number' }), 'capacity')}
+          {field('Size (sq ft)', text('size', { type: 'number' }), 'size')}
+        </div>
+        <div className="tm-field" role="group" aria-labelledby="tm-req-type-l">
+          <span id="tm-req-type-l" className="tm-label">Space type{mark('workspaceType')}</span>
+          <div className="tm-chips">
+            {WORKSPACE_TYPES.map((t) => (
+              <button key={t} type="button" className="ls-chip" aria-pressed={f.workspaceType === t} onClick={() => setVal('workspaceType', f.workspaceType === t ? '' : t)}>{t}</button>
+            ))}
+          </div>
+          {changedHint('workspaceType')}
+          {!fromText.workspaceType && notProvided('workspaceType' as keyof FormState)}
+        </div>
+        {area('Program needs', 'programNeeds', 'Open workstations, 3 meeting rooms, 2 team rooms, and a kitchen.')}
+        {area('Amenity needs', 'amenityNeeds', 'Staffed reception, secure badge access, and bookable phone booths.')}
+        <div className="tm-field" role="group" aria-labelledby="tm-req-conf-l">
+          <span id="tm-req-conf-l" className="tm-label">Configuration{mark('configuration')}</span>
+          <div className="tm-chips">
+            {CONFIGURATIONS.map((c) => (
+              <button key={c} type="button" className="ls-tile" aria-pressed={f.configuration === c} onClick={() => setVal('configuration', f.configuration === c ? '' : c)}>{c}</button>
+            ))}
+          </div>
+          {changedHint('configuration')}
+        </div>
+        {area('Other functional requirements', 'otherFunctional', 'Any other functional needs')}
+
+        <h3 className="tm-section">Commercial terms</h3>
+        <div className="tm-grid3">
+          {field('Start date', text('startDate', { type: 'date' }), 'startDate')}
+          {field('Term (months)', text('termLength', { type: 'number' }), 'termLength')}
+          {field('Expected close', text('closeDate', { type: 'date' }), 'closeDate')}
+          {field(
+            'Budget per month',
+            <div className="tm-prefix">
+              <span aria-hidden="true">$</span>
+              <input id={fid('budget')} type="number" value={f.budget} onChange={set('budget')} className={`ls-input${fromText.budget ? ' is-changed' : ''}`} style={{ flex: 1, minWidth: 0 }} />
+            </div>,
+            'budget',
+          )}
+        </div>
+        {area('Other commercial requirements', 'otherCommercial', 'Any other commercial terms')}
+      </div>
+
+      <section className="tm-box tm-box--pad" aria-label="Requirement notes" style={{ display: 'grid', gap: 12 }}>
+        <h3 className="tm-h">Notes</h3>
+        {f.notes.length === 0 && <p className="tm-meta" style={{ margin: 0, fontSize: 13 }}>No notes yet.</p>}
+        {f.notes.map((n, i) => (
+          <div key={i} className="tm-note" style={{ marginTop: 0 }}>
+            <div className="tm-meta" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}><span>{n.author}</span><span>{n.date}</span></div>
+            {n.text}
+          </div>
+        ))}
+        <div className="tm-field">
+          <label htmlFor="tm-req-note">Add a note</label>
+          <textarea id="tm-req-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should the team know?" rows={3} className="ls-input tm-textarea" />
+        </div>
+        <div><button type="button" className="ls-btn ls-btn--secondary" onClick={addNote} disabled={!note.trim()}>Add note</button></div>
+      </section>
+    </div>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent
-        className="sm:max-w-[820px] p-0 overflow-hidden [&>button]:hidden flex flex-col gap-0"
-        // One size on every tab (as License Details), so the header and tabs never move; short tabs leave space below.
-        style={{ borderRadius: 24, border: 'none', height: 'min(90vh, 960px)' }}
-      >
-        <DialogDescription className="sr-only">Requirement details</DialogDescription>
-        <div style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 16px 16px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-          <DialogTitle style={{ color: '#1f2937', fontSize: 24, fontWeight: 700, fontFamily: FONT }}>Requirement Details</DialogTitle>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <span style={{ background: STATUS_BG[requirement.status], color: '#fff', fontSize: 13, fontWeight: 600, padding: '3px 12px', borderRadius: 999 }}>{requirement.status}</span>
-            <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer' }}>
-              <X size={20} />
-            </button>
+      <DialogContent size="lg" className="p-0" style={{ height: 'min(92vh, 900px)' }}>
+        {/* One size on every tab, so the header and tabs never move. */}
+        <DialogHeader className="tm-head-tabs">
+          <div className="tm-head-row">
+            <DialogTitle>{requirement.name || 'Requirement'}</DialogTitle>
+            <StatusBadge label={requirement.status} />
           </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 32, padding: '0 20px', borderBottom: '1px solid #E5E7EB', flexShrink: 0 }}>
+          <DialogDescription>
+            {[requirement.company, requirement.details.location || requirement.city, requirement.stage].filter(Boolean).join(' · ')}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="ls-tabs tm-dlg-tabs" role="tablist" aria-label="Requirement sections">
           {TABS.map((t) => (
-            <button
-              key={t}
+            <button key={t} type="button" role="tab" id={`tm-req-tab-${t}`} aria-selected={tab === t} aria-controls="tm-req-panel" tabIndex={tab === t ? 0 : -1}
               onClick={() => setTab(t)}
-              style={{
-                background: 'none', border: 'none', cursor: 'pointer', padding: '22px 0 12px', fontFamily: FONT, fontSize: 16,
-                fontWeight: tab === t ? 600 : 500, color: tab === t ? BLUE : '#6B7280',
-                borderBottom: `2px solid ${tab === t ? BLUE : 'transparent'}`, marginBottom: -1,
-              }}
-            >
+              onKeyDown={(e) => {
+                const i = TABS.indexOf(t);
+                const next = e.key === 'ArrowRight' ? TABS[(i + 1) % TABS.length] : e.key === 'ArrowLeft' ? TABS[(i - 1 + TABS.length) % TABS.length] : null;
+                if (next) { e.preventDefault(); setTab(next); document.getElementById(`tm-req-tab-${next}`)?.focus(); }
+              }}>
               {t}
             </button>
           ))}
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 20px 28px', background: '#fff' }}>
+        <DialogBody id="tm-req-panel" role="tabpanel" aria-labelledby={`tm-req-tab-${tab}`}>
           {tab === 'Workflow' ? (
-            <RequirementWorkflowTab
-              status={requirement.status}
-              currentStage={requirement.stage}
-              lastUpdated={requirement.lastUpdated}
-              tasks={f.tasks}
-              onChange={onTasks}
-              collectionInfo={(() => {
-                const col = requirement.collection;
-                if (!col || !collectionActions) return undefined;
-                const q = quickStatus(requirement);
-                const run = lastRun(requirement);
-                const a = assessReq(requirement);
-                const ch = q?.changes ?? [];
-                return {
-                  create: {
-                    line: `${col.name} · ${col.totalSpaces} space${col.totalSpaces === 1 ? '' : 's'} · updated ${col.updated}`,
-                    warn: ch.length ? `The requirement has changed since this collection was built: ${ch.join('; ')}.` : undefined,
-                    actions: [{ label: 'View Collection', onClick: () => collectionActions.view(requirement) }, { label: 'Add Space', onClick: () => collectionActions.add(requirement) }, ...(ch.length ? [{ label: 'Update Collection', onClick: () => collectionActions.update(requirement) }] : [])],
-                  },
-                  assess: {
-                    line: a && a.state === 'ok' && run ? `${a.confirmedFits} of ${a.total} meet every criterion · assessed ${run.at}` : 'Not assessed yet',
-                    warn: q?.stale ? 'The collection has changed since it was last assessed.' : undefined,
-                    actions: [{ label: 'Assess Collection', onClick: () => collectionActions.assess(requirement) }],
-                  },
-                };
-              })()}
-            />
+            <RequirementWorkflowTab status={requirement.status} currentStage={requirement.stage} lastUpdated={requirement.lastUpdated} tasks={f.tasks} onChange={onTasks} collectionInfo={collectionInfo} />
           ) : tab === 'Team' ? (
-            <RequirementTeamTab
-              team={f.team}
-              onChange={onTeam}
-            />
+            <RequirementTeamTab team={f.team} onChange={onTeam} />
           ) : tab === 'Documents' ? (
-            <RequirementDocumentsTab
-              documents={f.documents}
-              onChange={onDocs}
-            />
+            <RequirementDocumentsTab documents={f.documents} onChange={onDocs} />
           ) : tab === 'Timeline' ? (
             <RequirementTimelineTab events={f.events} />
-          ) : tab !== 'Overview' ? (
-            <div style={{ padding: '60px 0', textAlign: 'center', color: '#9CA3AF', fontFamily: FONT, fontSize: 15 }}>
-              {tab} tab coming next.
-            </div>
+          ) : overview}
+        </DialogBody>
+
+        <DialogFooter>
+          {tab === 'Overview' ? (
+            <>
+              {textCount > 0 && <span className="ls-dlg__aside">{textCount} field{textCount === 1 ? '' : 's'} from the Requirement Agent not saved yet</span>}
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={onClose}>Cancel</button>
+              <button type="button" className="ls-btn ls-btn--primary" onClick={save}>Save changes</button>
+            </>
           ) : (
             <>
-              {requirement.origin && (
-                <div style={{ background: '#ECFDF3', border: '1px solid #A7E3BE', borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontFamily: FONT }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#166534' }}>
-                    {requirement.origin.reqId} · Originated in Workplace Strategist (Hub Locator)
-                  </div>
-                  {requirement.origin.summary.length > 0 && (
-                    <div style={{ fontSize: 13, color: '#166534', marginTop: 4 }}>{requirement.origin.summary.join(' · ')}</div>
-                  )}
-                  {requirement.origin.backUrl && (
-                    <a href={requirement.origin.backUrl} style={{ display: 'inline-block', marginTop: 6, fontSize: 13, fontWeight: 600, color: BLUE }}>← Back to Hub Locator</a>
-                  )}
-                </div>
-              )}
-              <div style={{ fontSize: 20, fontWeight: 700, color: INK, fontFamily: FONT }}>Requirement Details</div>
-              <div style={{ fontSize: 14, color: '#6B7280', margin: '4px 0 16px', fontFamily: FONT }}>
-                Authoritative summary of client requirements and deal parameters
-              </div>
-
-              {replyOpen ? (
-                <div style={{ border: `1px solid ${'#e5e7eb'}`, background: '#f8f9fa', borderRadius: 8, padding: 12, marginBottom: 16, fontFamily: FONT }}>
-                  <textarea autoFocus value={replyText} onChange={(e) => { setReplyText(e.target.value); setNoChanges(false); }} placeholder="Paste or type a reply, call notes or the changes you need. The Requirement Agent reads it and updates the fields."
-                    style={{ width: '100%', minHeight: 90, border: '1px solid #d1d5db', borderRadius: 12, padding: 10, fontSize: 13, fontFamily: FONT, background: '#fff', boxSizing: 'border-box' }} />
-                  {noChanges && <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>No changes found. The requirement already matches this text, or the text doesn't mention requirement details.</div>}
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                    <button type="button" disabled={!replyText.trim()} onClick={updateFromText} style={{ background: LS, color: '#fff', border: 'none', borderRadius: 12, height: 30, padding: '0 12px', fontSize: 12, fontWeight: 600, fontFamily: FONT, cursor: replyText.trim() ? 'pointer' : 'not-allowed', opacity: replyText.trim() ? 1 : 0.4 }}>Update Fields</button>
-                    <button type="button" onClick={() => { setReplyOpen(false); setReplyText(''); setNoChanges(false); }} style={{ background: 'none', border: 'none', borderRadius: 12, height: 30, padding: '0 10px', color: '#374151', fontSize: 12, fontWeight: 500, fontFamily: FONT, cursor: 'pointer' }}>Cancel</button>
-                  </div>
-                </div>
-              ) : textCount > 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px 8px 14px', background: TINT_TEAL_BG, border: `1px solid ${TINT_TEAL_BORDER}`, borderRadius: 8, marginBottom: 16, fontFamily: FONT }}>
-                  <Bot size={16} color={TINT_TEAL_TEXT} style={{ flexShrink: 0 }} />
-                  <div style={{ flex: 1, fontSize: 13, color: TINT_TEAL_TEXT }}>
-                    <b style={{ fontWeight: 600 }}>Requirement Agent updated {textCount} field{textCount === 1 ? '' : 's'}.</b> Review the highlights, then save.
-                  </div>
-                  <button type="button" onClick={() => setReplyOpen(true)} style={{ background: 'none', border: 'none', height: 30, padding: '0 8px', color: TINT_TEAL_TEXT, fontSize: 12, fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Make Additional Changes</button>
-                  <button type="button" onClick={() => undoFromText(Object.keys(fromText) as FieldKey[])} style={{ background: 'none', border: 'none', height: 30, padding: '0 8px', color: TINT_TEAL_TEXT, fontSize: 12, fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Undo All</button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: '#f8f9fa', border: '1px solid #e5e7eb', borderRadius: 8, marginBottom: 16, fontFamily: FONT }}>
-                  <button type="button" onClick={() => setReplyOpen(true)} style={{ background: 'none', border: 'none', padding: 0, color: LS, fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                    <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 6, background: TEAL, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Bot size={13} /></span>
-                    Use Requirement Agent
-                  </button>
-                  <span style={{ fontSize: 12, color: MUTED }}>Paste a reply or call notes and the agent fills in the fields below.</span>
-                </div>
-              )}
-
-              {f.intake && f.intake.questions.length > 0 && (
-                <div style={{ border: '1px solid #E5E7EB', background: '#F9FAFB', borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontFamily: FONT }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>Open questions <span style={{ fontWeight: 400, color: '#6B7280', fontSize: 12 }}>· saved with this requirement</span></div>
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                    <button type="button" onClick={() => { navigator.clipboard?.writeText(missingDetailsMessage(f.location || f.name, f.intake!.questions, f.intake!.contact)); toast.success('Message for the customer copied.'); }}
-                      style={{ background: 'none', border: 'none', color: BLUE, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Copy size={13} /> Copy for customer
-                    </button>
-                    <button type="button" aria-label="Dismiss open questions" title="Dismiss: no longer needed" onClick={() => { commit({ intake: { ...f.intake!, questions: [] } }, []); toast.success('Open questions dismissed.'); }}
-                      style={{ background: 'none', border: 'none', color: '#9CA3AF', cursor: 'pointer', padding: 0, marginLeft: 12, display: 'inline-flex' }}>
-                      <X size={16} />
-                    </button>
-                    </div>
-                  </div>
-                  <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, color: '#374151', lineHeight: 1.7 }}>
-                    {f.intake.questions.map((q) => (
-                      <li key={q}>{q}</li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-
-              <div style={{ border: '1px solid #E5E7EB', borderRadius: 16, padding: '16px 24px 24px' }}>
-                <div style={section}>Deal Details</div>
-                <div style={grid3}>
-                  {field('Company', text('company'), 'company')}
-                  {field('Deal ID', text('dealId'))}
-                  {field('Status', <Select value={f.status} onChange={(v) => setVal('status', v)} options={STATUSES} />)}
-                  {field('Current Stage', <Select value={f.stage} options={[...STAGES]} disabled />)}
-                  {field('Created Date', <input value={fmtDate(f.createdDate)} disabled style={disabledInput} />)}
-                </div>
-
-                <div style={section}>Business Requirements</div>
-                <div style={{ marginBottom: 20 }}>{field('Requirement Name', text('name'), 'name')}</div>
-                <div style={grid3}>
-                  {field('Location', text('location'), 'location')}
-                  {field('Capacity / Headcount', text('capacity', { type: 'number' }), 'capacity')}
-                  {field('Size (sq ft)', text('size', { type: 'number' }), 'size')}
-                </div>
-                <div style={{ marginBottom: 20 }}>
-                  <label style={label}>Space Type{mark('workspaceType')}</label>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {WORKSPACE_TYPES.map((t) => chip(f.workspaceType === t, t, () => setVal('workspaceType', f.workspaceType === t ? '' : t)))}
-                  </div>
-                  {changedHint('workspaceType')}
-                </div>
-                {area('Program Needs', 'programNeeds', 'Open workstations, 3 meeting rooms, 2 team rooms, and a kitchen/pantry.')}
-                {area('Amenity Needs', 'amenityNeeds', 'On-site staffed reception, secure badge access, and bookable phone booths.')}
-                <div style={{ marginBottom: 20 }}>
-                  <label style={label}>Configuration{mark('configuration')}</label>
-                  <div style={{ display: 'flex', gap: 12 }}>
-                    {CONFIGURATIONS.map((c) => chip(f.configuration === c, c, () => setVal('configuration', f.configuration === c ? '' : c), true))}
-                  </div>
-                  {changedHint('configuration')}
-                </div>
-                {area('Other Functional Requirements', 'otherFunctional', 'Any other functional needs')}
-
-                <div style={section}>Commercial Terms</div>
-                <div style={grid3}>
-                  {field('Start Date', text('startDate', { type: 'date' }), 'startDate')}
-                  {field('Term Length (mos)', text('termLength', { type: 'number' }), 'termLength')}
-                  {field('Expected Close Date', text('closeDate', { type: 'date' }), 'closeDate')}
-                </div>
-                <div style={{ ...grid3, marginBottom: 20 }}>
-                  {field(
-                    'Budget',
-                    <div style={{ display: 'flex' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', padding: '0 12px', background: '#E5E7EB', border: '1px solid #D1D5DB', borderRight: 'none', borderRadius: '8px 0 0 8px', color: '#374151', fontSize: 15 }}>$</span>
-                      <input type="number" value={f.budget} onChange={set('budget')} style={{ ...input, borderRadius: '0 8px 8px 0', ...changedStyle('budget') }} />
-                    </div>,
-                    'budget',
-                  )}
-                </div>
-                {area('Other Commercial Requirements', 'otherCommercial', 'Any other commercial terms')}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <button onClick={save} style={primaryBtn}>Save Changes</button>
-                  {textCount > 0 && <span style={{ fontSize: 12, color: MUTED, fontFamily: FONT }}>{textCount} field{textCount === 1 ? '' : 's'} from the Requirement Agent not saved yet</span>}
-                </div>
-              </div>
-
-              <div style={{ border: '1px solid #E5E7EB', borderRadius: 16, padding: 24, marginTop: 24 }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: INK, fontFamily: FONT, marginBottom: 16 }}>Requirement notes</div>
-                {f.notes.map((n, i) => (
-                  <div key={i} style={{ background: '#F8F9FA', borderRadius: 4, padding: '12px 12px', marginBottom: 12, fontFamily: FONT }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#6B7280', marginBottom: 6 }}>
-                      <span>{n.author}</span><span>{n.date}</span>
-                    </div>
-                    <div style={{ fontSize: 15, color: INK, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{n.text}</div>
-                  </div>
-                ))}
-                <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Enter note" rows={3} style={{ ...input, resize: 'vertical', marginBottom: 14 }} />
-                <button onClick={addNote} style={primaryBtn}>Add Note</button>
-              </div>
+              <span className="ls-dlg__aside">Changes on this tab are saved as you make them.</span>
+              <button type="button" className="ls-btn ls-btn--secondary" onClick={onClose}>Close</button>
             </>
           )}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

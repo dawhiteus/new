@@ -8,13 +8,14 @@ import { quickStatus } from '../data/assessmentAgent';
 // Collection status follows the Assess Collection spec: Plenty = 5+ spaces meet every criterion, Few = 1-4, None = 0.
 
 export const STAGE_COLOR: Record<string, string> = {
-  Intake: '#1e3a5f', Evaluation: '#0369a1', Proposal: '#7c3aed', Contracting: '#2563eb', Execution: '#059669',
+  // One hue, darkening as a requirement moves on (v5.2: no rainbow).
+  Intake: T.ls300, Evaluation: T.ls400, Proposal: T.ls500, Contracting: T.ls700, Execution: T.ls900,
 };
 const STAGE_DESC: Record<string, string> = {
   Intake: 'Defining the need', Evaluation: 'Collection, shortlist and tours', Proposal: 'Comparing proposals',
   Contracting: 'Agreement and legal review', Execution: 'Signing and handoff',
 };
-export const STATUS_DOT: Record<string, string> = { Plenty: T.success, Few: T.warning, None: T.danger };
+export const STATUS_DOT: Record<string, string> = { Plenty: 'var(--ls-status-success-dot)', Few: 'var(--ls-status-warning-dot)', None: 'var(--ls-status-danger-dot)' };
 
 const DAY = 86400000;
 const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -53,10 +54,10 @@ export function attentionOf(r: MvpRequirement): Set<Attention> {
 }
 
 export const ATTENTION: { key: Attention; label: (n: number) => string; dot: string }[] = [
-  { key: 'nocoll', label: () => 'without a collection', dot: '#94a3b8' },
-  { key: 'thin', label: () => 'with fewer than 5 fits', dot: T.warning },
-  { key: 'changed', label: () => 'changed since the collection was built', dot: '#d97706' },
-  { key: 'missing', label: () => 'missing required details', dot: '#c2410c' },
+  { key: 'nocoll', label: () => 'without a collection', dot: 'var(--ls-status-neutral-dot)' },
+  { key: 'thin', label: () => 'with fewer than 5 fits', dot: 'var(--ls-status-warning-dot)' },
+  { key: 'changed', label: () => 'changed since the collection was built', dot: 'var(--ls-status-warning-dot)' },
+  { key: 'missing', label: () => 'missing required details', dot: 'var(--ls-status-danger-dot)' },
 ];
 
 // ─── Summary + attention filters ─────────────────────────────────────────────
@@ -67,9 +68,9 @@ export function TrackerSummary({ rows, flag, onFlag }: { rows: MvpRequirement[];
   const cities = new Set(active.map((r) => (r.details.location || r.city).split(',')[0].trim().toLowerCase()).filter(Boolean)).size;
   const counts = ATTENTION.map((a) => ({ ...a, n: rows.filter((r) => attentionOf(r).has(a.key)).length })).filter((a) => a.n > 0);
   return (
-    <section aria-label="Summary" style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 16, boxShadow: T.shadowCard, padding: '20px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px 32px' }}>
-      <p style={{ flex: '1 1 340px', margin: 0, fontSize: 20, lineHeight: 1.35, fontWeight: 600, color: T.text, letterSpacing: '-0.01em', ...NUM }}>
-        {active.length} active requirement{active.length === 1 ? '' : 's'} for <b style={{ fontWeight: 700 }}>{seats.toLocaleString('en-US')} seats</b> in {cities} cit{cities === 1 ? 'y' : 'ies'}.
+    <section aria-label="Summary" style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 16, padding: '20px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px 32px' }}>
+      <p style={{ flex: '1 1 340px', margin: 0, fontSize: 18, lineHeight: 1.35, fontWeight: 600, color: T.heading, letterSpacing: '-0.01em', ...NUM }}>
+        {active.length} active requirement{active.length === 1 ? '' : 's'} for <b style={{ fontWeight: 600 }}>{seats.toLocaleString('en-US')} seats</b> in {cities} cit{cities === 1 ? 'y' : 'ies'}.
         {drafts > 0 && <span style={{ color: T.muted, fontWeight: 500 }}> {drafts} draft{drafts === 1 ? '' : 's'} not yet submitted.</span>}
       </p>
       {counts.length > 0 && (
@@ -78,8 +79,8 @@ export function TrackerSummary({ rows, flag, onFlag }: { rows: MvpRequirement[];
             const on = flag === a.key;
             return (
               <button key={a.key} type="button" aria-pressed={on} onClick={() => onFlag(on ? null : a.key)}
-                style={{ height: 32, padding: '0 12px', borderRadius: 9999, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontFamily: FONT, color: on ? T.ls600 : T.text, background: on ? T.ls50 : '#fff', border: `1px solid ${on ? T.ls500 : T.borderStrong}`, ...NUM }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: a.dot }} /><b style={{ fontWeight: 700 }}>{a.n}</b>{a.label(a.n)}
+                style={{ height: 32, padding: '0 12px', borderRadius: 9999, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontFamily: FONT, color: on ? 'var(--ls-selected-text)' : T.text, background: on ? 'var(--ls-selected-ground)' : '#fff', border: `1px solid ${on ? 'var(--ls-selected-border)' : T.border}`, ...NUM }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: a.dot }} /><b style={{ fontWeight: 600 }}>{a.n}</b>{a.label(a.n)}
               </button>
             );
           })}
@@ -97,14 +98,14 @@ export function ViewTabs({ view, onView, counts, right }: { view: TrackerView; o
   ];
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, borderBottom: `1px solid ${T.border}` }}>
-      <div role="tablist" aria-label="Requirement views" style={{ display: 'flex', gap: 4 }}>
-        {tabs.map(({ v, l, Icon }) => {
+      <div role="tablist" aria-label="Requirement views" className="ls-tabs" style={{ borderBottom: 0 }}>
+        {tabs.map(({ v, l }) => {
           const on = view === v;
           return (
             <button key={v} type="button" role="tab" aria-selected={on} onClick={() => onView(v)}
-              style={{ height: 44, padding: '0 14px', border: 0, background: 'transparent', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, fontFamily: FONT, fontWeight: on ? 600 : 500, color: on ? T.ls500 : T.muted, boxShadow: on ? `inset 0 -2px 0 ${T.ls500}` : 'none', marginBottom: -1 }}>
+              style={{ height: 44, padding: '0 2px', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
               {l}
-              <span style={{ fontSize: 11, fontWeight: 600, lineHeight: '18px', padding: '0 7px', borderRadius: 9999, background: on ? T.ls50 : T.hairline, color: on ? T.ls600 : T.muted, ...NUM }}>{counts[v]}</span>
+              <span className={`tm-count${on ? ' is-on' : ''}`}>{counts[v]}</span>
             </button>
           );
         })}
@@ -121,7 +122,7 @@ export function CollectionLine({ r }: { r: MvpRequirement }) {
   if (!q) return null;
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.muted, marginTop: 4, whiteSpace: 'nowrap', ...NUM }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: q.text === 'Not assessed' ? '#9ca3af' : STATUS_DOT[q.status], flex: 'none' }} />{q.text}
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: q.text === 'Not assessed' ? 'var(--ls-status-neutral-dot)' : STATUS_DOT[q.status], flex: 'none' }} />{q.text}
     </span>
   );
 }
@@ -133,13 +134,13 @@ export const VIEW_FRAME_H = 640;
 
 export function StageBoard({ rows, onOpen, onCreateCollection }: { rows: MvpRequirement[]; onOpen: (r: MvpRequirement) => void; onCreateCollection: (r: MvpRequirement) => void }) {
   return (
-    <section aria-label="Board" style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 16, boxShadow: T.shadowCard, overflow: 'hidden', height: VIEW_FRAME_H, display: 'flex', flexDirection: 'column' }}>
+    <section aria-label="Board" style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 16, overflow: 'hidden', height: VIEW_FRAME_H, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', overscrollBehavior: 'contain' }}>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${STAGES.length}, minmax(216px, 1fr))`, minWidth: 1100, minHeight: '100%' }}>
           {STAGES.map((stage, i) => {
             const list = rows.filter((r) => r.stage === stage);
             return (
-              <div key={stage} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 14px 18px', background: i % 2 ? '#f8fafc' : '#fbfcfd', borderTop: `3px solid ${STAGE_COLOR[stage]}`, borderLeft: i ? '1px solid #eef0f3' : undefined }}>
+              <div key={stage} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 14px 18px', background: 'var(--ls-surface-wash)', borderLeft: i ? `1px solid ${T.border}` : undefined }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 4 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ width: 10, height: 10, borderRadius: 3, background: STAGE_COLOR[stage] }} />
@@ -155,7 +156,7 @@ export function StageBoard({ rows, onOpen, onCreateCollection }: { rows: MvpRequ
           })}
         </div>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', padding: '12px 24px', borderTop: `1px solid ${T.border}`, background: '#fcfcfd', fontSize: 12, color: T.muted, alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', padding: '12px 24px', borderTop: `1px solid ${T.border}`, background: 'var(--ls-surface-wash)', fontSize: 12, color: T.muted, alignItems: 'center' }}>
         <span style={{ fontWeight: 600, color: T.text }}>Collection</span>
         {[['Plenty', '5+ spaces meet every criterion'], ['Few', '1 to 4'], ['None', '0']].map(([k, d]) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: STATUS_DOT[k] }} />{k} · {d}</span>
@@ -175,13 +176,13 @@ function BoardCard({ r, onOpen, onCreateCollection }: { r: MvpRequirement; onOpe
   const done = stageTasks.filter((t) => t.status === 'Completed').length;
   const start = isIso(r.details.startDate) ? `start ${short(r.details.startDate)}` : 'no start date';
   const flag = (text: string, tone: 'amber' | 'orange' | 'slate') => {
-    const c = tone === 'amber' ? ['#fffbeb', '#fde68a', '#b45309'] : tone === 'orange' ? ['#fff7ed', '#fed7aa', '#c2410c'] : ['#f8fafc', '#e2e8f0', '#475569'];
-    return <span style={{ display: 'block', fontSize: 11, lineHeight: 1.4, fontWeight: 600, padding: '5px 8px', borderRadius: 8, background: c[0], border: `1px solid ${c[1]}`, color: c[2] }}>{text}</span>;
+    const c = tone === 'amber' ? ['var(--ls-status-warning-tint)', 'transparent', 'var(--ls-status-warning-text)'] : tone === 'orange' ? ['var(--ls-status-danger-tint)', 'transparent', 'var(--ls-status-danger-text)'] : ['var(--ls-status-neutral-tint)', 'transparent', 'var(--ls-status-neutral-text)'];
+    return <span style={{ display: 'block', fontSize: 12, lineHeight: 1.4, fontWeight: 600, padding: '5px 8px', borderRadius: 8, background: c[0], border: `1px solid ${c[1]}`, color: c[2] }}>{text}</span>;
   };
   return (
     <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
-      className="hover:shadow-md"
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', borderRadius: 12, background: '#fff', cursor: 'pointer', textAlign: 'left', border: draft ? '1.5px dashed #94a3b8' : `1px solid ${T.border}`, transition: 'box-shadow 120ms ease', fontFamily: FONT }}>
+      className="tm-boardcard"
+      style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', borderRadius: 10, background: '#fff', cursor: 'pointer', textAlign: 'left', border: draft ? `1px dashed ${T.control}` : `1px solid ${T.border}`, transition: 'box-shadow 120ms ease', fontFamily: FONT }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <span style={{ fontSize: 14, fontWeight: 700, color: T.text }}>{r.name}</span>
         <span style={{ fontSize: 12, fontWeight: 600, color: Number.isFinite(seats) ? T.text : T.disabled, whiteSpace: 'nowrap', ...NUM }}>{Number.isFinite(seats) ? `${seats} seats` : 'No headcount'}</span>
@@ -190,9 +191,9 @@ function BoardCard({ r, onOpen, onCreateCollection }: { r: MvpRequirement; onOpe
       {q && (
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: T.text, ...NUM }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: q.text === 'Not assessed' ? '#9ca3af' : STATUS_DOT[q.status] }} />{q.text}
+            <span style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: q.text === 'Not assessed' ? 'var(--ls-status-neutral-dot)' : STATUS_DOT[q.status] }} />{q.text}
           </span>
-          <span style={{ fontSize: 11, color: T.muted, paddingLeft: 14, ...NUM }}>{r.collection!.shortlisted} shortlisted</span>
+          <span style={{ fontSize: 12, color: T.muted, paddingLeft: 14, ...NUM }}>{r.collection!.shortlisted} shortlisted</span>
         </span>
       )}
       {q && q.changes.length > 0 && flag(`Requirement changed since built: ${q.changes.join('; ')}`, 'amber')}
@@ -201,12 +202,12 @@ function BoardCard({ r, onOpen, onCreateCollection }: { r: MvpRequirement; onOpe
         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
           <span style={{ fontSize: 12, color: T.muted }}>No collection yet</span>
           <button type="button" onClick={(e) => { e.stopPropagation(); onCreateCollection(); }}
-            style={{ height: 28, padding: '0 10px', borderRadius: 8, fontSize: 12, fontWeight: 600, background: '#fff', color: T.ls500, border: `1px solid ${T.ls200}`, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}>
-            Create Collection
+            className="tm-mini">
+            Create collection
           </button>
         </span>
       )}
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: `1px solid ${T.hairline}`, fontSize: 11, color: T.muted, ...NUM }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: `1px solid ${T.hairline}`, fontSize: 12, color: T.muted, ...NUM }}>
         <span style={{ display: 'flex', gap: 2 }} aria-hidden="true">
           {stageTasks.map((t) => <span key={t.id} style={{ width: 10, height: 4, borderRadius: 2, background: t.status === 'Completed' ? STAGE_COLOR[r.stage] : T.border }} />)}
         </span>
@@ -219,12 +220,12 @@ function BoardCard({ r, onOpen, onCreateCollection }: { r: MvpRequirement; onOpe
 // ─── Timeline ────────────────────────────────────────────────────────────────
 function Toggle<V extends string>({ value, options, onChange, aria }: { value: V; options: { v: V; l: string }[]; onChange: (v: V) => void; aria: string }) {
   return (
-    <div role="group" aria-label={aria} style={{ display: 'inline-flex', background: T.hairline, borderRadius: 12, padding: 3, gap: 2 }}>
+    <div role="group" aria-label={aria} className="ls-segmented">
       {options.map((o) => {
         const on = o.v === value;
         return (
-          <button key={o.v} type="button" aria-pressed={on} onClick={() => onChange(o.v)}
-            style={{ height: 30, padding: '0 14px', borderRadius: 9, border: 0, cursor: 'pointer', fontSize: 13, fontFamily: FONT, fontWeight: on ? 600 : 500, background: on ? '#fff' : 'transparent', color: on ? T.ls600 : T.muted, boxShadow: on ? '0 1px 2px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.03)' : 'none' }}>
+          <button key={o.v} type="button" aria-pressed={on} onClick={() => onChange(o.v)}>
+
             {o.l}
           </button>
         );
@@ -266,13 +267,13 @@ export function DatesTimeline({ rows, onOpen }: { rows: MvpRequirement[]; onOpen
   const title = range === '90'
     ? `${dated.length} requirement${dated.length === 1 ? '' : 's'} with ${isClose ? 'an expected close' : 'a start date'} in the next 90 days`
     : `All ${rows.length} requirement${rows.length === 1 ? '' : 's'}, by ${isClose ? 'expected close' : 'start date'}`;
-  const markColor = isClose ? T.purple : '#059669';
+  const markColor = isClose ? T.ls500 : T.ls900;
 
   return (
-    <section aria-label="Timeline" style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 16, boxShadow: T.shadowCard, overflow: 'hidden', fontFamily: FONT, height: VIEW_FRAME_H, display: 'flex', flexDirection: 'column' }}>
+    <section aria-label="Timeline" style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 16, overflow: 'hidden', fontFamily: FONT, height: VIEW_FRAME_H, display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: 18, lineHeight: 1.3, fontWeight: 600, color: T.heading }}>Dates to track</h3>
+          <h3 style={{ margin: 0, fontSize: 16, lineHeight: 1.3, fontWeight: 600, color: T.heading }}>Dates to track</h3>
           <p style={{ margin: '2px 0 0', fontSize: 13, color: T.muted, ...NUM }}>{title}{missing ? ` · ${missing} not set yet` : ''}</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -283,11 +284,11 @@ export function DatesTimeline({ rows, onOpen }: { rows: MvpRequirement[]; onOpen
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', overscrollBehavior: 'contain' }}>
         <div style={{ minWidth: 960, paddingBottom: 30, position: 'relative' }}>
           <div style={{ display: 'grid', gridTemplateColumns: `${NAME_W}px 1fr ${DATE_W}px`, height: 36, alignItems: 'end', background: T.page, position: 'sticky', top: 0, zIndex: 2, borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }}>
-            <span style={{ padding: '0 0 10px 24px', fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: T.muted }}>Requirement · stage</span>
+            <span style={{ padding: '0 0 10px 24px', fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: T.muted }}>Requirement · stage</span>
             <div style={{ position: 'relative', height: 36 }}>
-              {months.map((m) => <span key={m.l + m.x} style={{ position: 'absolute', bottom: 10, left: `${m.x}%`, paddingLeft: 6, fontSize: 11, color: T.muted, whiteSpace: 'nowrap' }}>{m.l}</span>)}
+              {months.map((m) => <span key={m.l + m.x} style={{ position: 'absolute', bottom: 10, left: `${m.x}%`, paddingLeft: 6, fontSize: 12, color: T.muted, whiteSpace: 'nowrap' }}>{m.l}</span>)}
             </div>
-            <span style={{ padding: '0 24px 10px 16px', fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: T.ls500 }}>{isClose ? 'Expected close' : 'Start date'}</span>
+            <span style={{ padding: '0 24px 10px 16px', fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: T.ls500 }}>{isClose ? 'Expected close' : 'Start date'}</span>
           </div>
           {shown.length === 0 && <div style={{ padding: 32, textAlign: 'center', color: T.muted, fontSize: 13 }}>No {isClose ? 'expected close' : 'start'} dates in the next 90 days. Choose All to see every requirement.</div>}
           {shown.map(({ r, iso, d, created }) => {
@@ -310,13 +311,13 @@ export function DatesTimeline({ rows, onOpen }: { rows: MvpRequirement[]; onOpen
                 </div>
                 <div style={{ position: 'relative', height: '100%' }}>
                   {months.map((m) => <span key={m.l + m.x} style={{ position: 'absolute', top: 0, bottom: 0, width: 1, background: T.hairline, left: `${m.x}%` }} />)}
-                  <span style={{ position: 'absolute', top: 25, height: 6, borderRadius: 3, background: d != null ? '#dbeaf4' : T.hairline, left: `${X(c)}%`, width: `${Math.max(0, X(d != null ? Math.max(end, c) : 0) - X(c))}%` }} />
-                  <span style={{ position: 'absolute', top: 23, width: 10, height: 10, borderRadius: '50%', background: '#fff', border: '2px solid #9ca3af', boxSizing: 'border-box', transform: 'translateX(-50%)', left: `${X(c)}%` }} />
-                  {d != null && <span style={{ position: 'absolute', top: 22, width: 12, height: 12, transform: `translateX(-50%)${isClose ? ' rotate(45deg)' : ''}`, borderRadius: isClose ? 2 : 3, background: past ? '#9ca3af' : markColor, boxShadow: '0 0 0 2px #fff', left: `${X(end)}%` }} />}
+                  <span style={{ position: 'absolute', top: 25, height: 6, borderRadius: 3, background: d != null ? T.ls100 : T.hairline, left: `${X(c)}%`, width: `${Math.max(0, X(d != null ? Math.max(end, c) : 0) - X(c))}%` }} />
+                  <span style={{ position: 'absolute', top: 23, width: 10, height: 10, borderRadius: '50%', background: '#fff', border: `2px solid ${T.control}`, boxSizing: 'border-box', transform: 'translateX(-50%)', left: `${X(c)}%` }} />
+                  {d != null && <span style={{ position: 'absolute', top: 22, width: 12, height: 12, transform: `translateX(-50%)${isClose ? ' rotate(45deg)' : ''}`, borderRadius: isClose ? 2 : 3, background: past ? 'var(--ls-status-neutral-dot)' : markColor, boxShadow: '0 0 0 2px #fff', left: `${X(end)}%` }} />}
                 </div>
                 <div style={{ padding: '0 24px 0 16px', display: 'flex', flexDirection: 'column', ...NUM }}>
-                  <span style={{ fontWeight: 600, fontSize: 13, color: d != null ? T.text : '#b45309' }}>{d != null ? short(iso) : 'Not set'}</span>
-                  <span style={{ fontSize: 12, color: d == null ? '#b45309' : past && isClose && !closed ? '#b91c1c' : T.muted }}>{d == null ? 'Add it in Overview' : closed ? `Closed ${rel(d)}` : past && isClose ? `Passed ${rel(d)}` : rel(d)}</span>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: d != null ? T.text : 'var(--ls-status-warning-text)' }}>{d != null ? short(iso) : 'Not set'}</span>
+                  <span style={{ fontSize: 12, color: d == null ? 'var(--ls-status-warning-text)' : past && isClose && !closed ? 'var(--ls-status-danger-text)' : T.muted }}>{d == null ? 'Add it in Overview' : closed ? `Closed ${rel(d)}` : past && isClose ? `Passed ${rel(d)}` : rel(d)}</span>
                 </div>
               </div>
             );
@@ -324,14 +325,14 @@ export function DatesTimeline({ rows, onOpen }: { rows: MvpRequirement[]; onOpen
           {shown.length > 0 && (
             <div style={{ position: 'absolute', top: 36, bottom: 0, width: 0, pointerEvents: 'none', left: `calc(${NAME_W}px + (100% - ${NAME_W + DATE_W}px) * ${X(0) / 100})` }}>
               <span style={{ position: 'absolute', top: 0, bottom: 26, borderLeft: `1.5px dashed ${T.ls500}` }} />
-              <span style={{ position: 'absolute', bottom: 0, transform: 'translateX(-50%)', fontSize: 11, fontWeight: 600, color: T.ls600, background: T.ls50, borderRadius: 9999, padding: '0 8px', whiteSpace: 'nowrap' }}>Today · {new Date(now).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              <span style={{ position: 'absolute', bottom: 0, transform: 'translateX(-50%)', fontSize: 12, fontWeight: 600, color: T.ls600, background: T.ls50, borderRadius: 9999, padding: '0 8px', whiteSpace: 'nowrap' }}>Today · {new Date(now).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
             </div>
           )}
         </div>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', padding: '12px 24px', borderTop: `1px solid ${T.border}`, background: '#fcfcfd', fontSize: 12, color: T.muted, alignItems: 'center' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', border: '2px solid #9ca3af', boxSizing: 'border-box' }} />Created</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 24, height: 6, borderRadius: 3, background: '#dbeaf4' }} />Time open</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', padding: '12px 24px', borderTop: `1px solid ${T.border}`, background: 'var(--ls-surface-wash)', fontSize: 12, color: T.muted, alignItems: 'center' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: '50%', border: `2px solid ${T.control}`, boxSizing: 'border-box' }} />Created</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 24, height: 6, borderRadius: 3, background: T.ls100 }} />Time open</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, transform: isClose ? 'rotate(45deg)' : undefined, background: markColor, borderRadius: isClose ? 2 : 3 }} />{isClose ? 'Expected close' : 'Start date'}</span>
         <span style={{ marginLeft: 'auto' }}>Dates come from each requirement’s Commercial Terms</span>
       </div>

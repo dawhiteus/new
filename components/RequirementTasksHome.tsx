@@ -1,79 +1,49 @@
 import { PageHeader } from './PageHeader';
-import { T, SelectFilter, Pager, StatusBadge, thList, tdList } from './wm/ds';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, ChevronsUpDown, ArrowUp, ArrowUpDown, MoreHorizontal, X } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
+import { SelectFilter, Pager, StatusBadge, thList, tdList } from './wm/ds';
+import React, { useMemo, useState } from 'react';
+import { CheckSquare, ArrowUp, ArrowUpDown, MoreHorizontal, AlertCircle, UserPlus } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogBody, DialogFooter } from './ui/dialog';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from './ui/dropdown-menu';
+import { confirmAction } from './ui/confirm';
 import { toast } from './ui/toast';
 import { useRequirements } from './data/requirementsStore';
-import { ASSIGNEES, CURRENT_USER_EMAIL, type TaskStatus, type WorkflowTask, type TimelineEvent } from './data/mvpRequirements';
+import { ASSIGNEES, CURRENT_USER_EMAIL, STAGES, type TaskStatus, type WorkflowTask, type TimelineEvent } from './data/mvpRequirements';
+import '../styles/tm-v5.css';
 
-const FONT = 'Inter, sans-serif';
-const BLUE = '#0D619B';
-const INK = '#0F2A3D';
 const STATUSES: TaskStatus[] = ['Not Started', 'In Progress', 'Completed'];
-
-const STAGE_BG: Record<string, string> = {
-  Intake: '#0D619B', Evaluation: '#E8A91C', Proposal: '#A855F7', Contracting: '#6366F1', Execution: '#17B8C4',
-};
-const STATUS_BG: Record<TaskStatus, string> = { Completed: '#2E9D4A', 'In Progress': '#0D619B', 'Not Started': '#F26B21' };
+const STATUS_LABEL: Record<TaskStatus, string> = { 'Not Started': 'Not started', 'In Progress': 'In progress', Completed: 'Completed' };
 
 type Row = WorkflowTask & { reqId: string; reqName: string };
 type SortKey = 'reqName' | 'stage' | 'name' | 'dueDate' | 'assignee' | 'status';
-const COLUMNS: { key: SortKey; label: string; w: string }[] = [
-  { key: 'reqName', label: 'REQUIREMENT', w: '14%' }, { key: 'stage', label: 'STAGE', w: '14%' }, { key: 'name', label: 'NAME', w: '22%' },
-  { key: 'dueDate', label: 'DUE DATE', w: '12%' }, { key: 'assignee', label: 'ASSIGNED TO', w: '17%' }, { key: 'status', label: 'STATUS', w: '15%' },
+const COLUMNS: { key: SortKey; label: string }[] = [
+  { key: 'reqName', label: 'Requirement' }, { key: 'stage', label: 'Stage' }, { key: 'name', label: 'Task' },
+  { key: 'dueDate', label: 'Due' }, { key: 'assignee', label: 'Assigned to' }, { key: 'status', label: 'Status' },
 ];
 
-const fmtDate = (iso: string) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${m}/${d}/${y}`; };
+/** "Nov 8", with the year only when it isn't this year. */
+const fmtDate = (iso: string) => {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return iso;
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+};
 const today = () => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-function Pill({ label, bg }: { label: string; bg: string }) {
-  return <span style={{ display: 'inline-block', padding: '3px 12px', borderRadius: 999, fontSize: 13, fontWeight: 600, background: bg, color: '#fff', whiteSpace: 'nowrap' }}>{label}</span>;
-}
-
-function FilterButton({ value, onChange, all, options }: { value: string; onChange: (v: string) => void; all: string; options: string[] }) {
+function RowMenu({ name, onView, onRemove }: { name: string; onView: () => void; onRemove: () => void }) {
   return (
-    <div style={{ position: 'relative' }}>
-      <select value={value} onChange={(e) => onChange(e.target.value)}
-        style={{ appearance: 'none', WebkitAppearance: 'none', fontFamily: FONT, fontSize: 14, color: INK, background: '#fff', border: '1.5px solid #0F2A3D', borderRadius: 4, padding: '8px 34px 8px 9px', cursor: 'pointer', outline: 'none' }}>
-        <option value="">{all}</option>
-        {options.map((o) => <option key={o}>{o}</option>)}
-      </select>
-      <ChevronsUpDown size={13} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: INK }} />
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="tm-kebab" aria-label={`Actions for ${name}`}><MoreHorizontal aria-hidden="true" /></button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onView}>Edit task</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onRemove}>Remove task</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
-
-function RowMenu({ onView, onRemove }: { onView: () => void; onRemove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-  const item = (l: string, fn: () => void) => (
-    <button key={l} onClick={() => { setOpen(false); fn(); }} className="hover:bg-gray-100"
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 24px 8px 16px', fontSize: 14, color: INK, fontFamily: FONT, background: 'transparent', border: 'none', cursor: 'pointer' }}>{l}</button>
-  );
-  return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
-      <button aria-label="Task actions" onClick={() => setOpen((o) => !o)}
-        style={{ background: 'none', border: open ? '2px solid #9CC3E0' : '2px solid transparent', borderRadius: 4, cursor: 'pointer', color: '#9CA3AF', padding: '2px 4px', display: 'inline-flex' }}>
-        <MoreHorizontal size={18} />
-      </button>
-      {open && (
-        <div style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30, minWidth: 150, background: '#fff', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.15)', padding: '6px 0', marginTop: 4 }}>
-          {item('View Details', onView)}
-          {item('Remove', onRemove)}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const fieldInput: React.CSSProperties = { width: '100%', border: '1px solid #d1d5db', borderRadius: 10, padding: '10px 12px', fontSize: 14, fontFamily: FONT, color: '#1f2937', background: '#fff', outline: 'none' };
-const fieldLabel: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6, fontFamily: FONT };
 
 export function RequirementTasksHome() {
   const [reqs, setReqs] = useRequirements();
@@ -86,25 +56,27 @@ export function RequirementTasksHome() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Row | null>(null);
   const [draft, setDraft] = useState<WorkflowTask | null>(null);
+  const [nameError, setNameError] = useState(false);
 
   const all: Row[] = useMemo(
     () => reqs.flatMap((r) => r.details.tasks.map((t) => ({ ...t, reqId: r.id, reqName: r.name }))),
     [reqs],
   );
   const assigneeOf = (t: Row) => t.assignee || 'Unassigned';
+  const stages: string[] = [...STAGES];
 
   const filtered = useMemo(() => {
     const out = all.filter((t) =>
       (!reqF || t.reqName === reqF) && (!stageF || t.stage === stageF) && (!assF || assigneeOf(t) === assF) && (!statF || t.status === statF));
-    const stageOrder = Object.keys(STAGE_BG);
     out.sort((a, b) => {
       let c: number;
-      if (sort.key === 'stage') c = stageOrder.indexOf(a.stage) - stageOrder.indexOf(b.stage);
+      if (sort.key === 'stage') c = stages.indexOf(a.stage) - stages.indexOf(b.stage);
       else if (sort.key === 'assignee') c = assigneeOf(a).localeCompare(assigneeOf(b));
       else c = String(a[sort.key]).localeCompare(String(b[sort.key]));
       return sort.dir === 'asc' ? c : -c;
     });
     return out;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, reqF, stageF, assF, statF, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -124,155 +96,165 @@ export function RequirementTasksHome() {
     id: `e-${Date.now()}`, type: 'task', title, description, date: today(), actor: CURRENT_USER_EMAIL,
   });
 
-  const openEdit = (t: Row) => { setEditing(t); setDraft({ ...t }); };
+  const openEdit = (t: Row) => { setEditing(t); setDraft({ ...t }); setNameError(false); };
   const saveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !draft) return;
+    if (!draft.name.trim()) { setNameError(true); document.getElementById('tm-task-name')?.focus(); return; }
     const changedStatus = draft.status !== editing.status;
     mutate(
       editing.reqId,
-      (ts) => ts.map((t) => (t.id === draft.id ? { ...draft } : t)),
+      (ts) => ts.map((t) => (t.id === draft.id ? { ...draft, name: draft.name.trim() } : t)),
       mkEvent('Task Updated', changedStatus
         ? `'${draft.name}' updated in ${draft.stage}: Status was changed from ${editing.status} to ${draft.status}`
         : `'${draft.name}' updated in ${draft.stage}.`),
     );
-    toast.success('Task updated.');
+    toast.success('Task updated');
     setEditing(null);
   };
-  const remove = (t: Row) => {
-    mutate(t.reqId, (ts) => ts.filter((x) => x.id !== t.id), mkEvent('Task Removed', `'${t.name}' removed from ${t.stage}.`));
-    toast.success(`Task "${t.name}" removed.`);
+  const remove = async (t: Row) => {
+    const ok = await confirmAction({ title: `Remove “${t.name}”?`, body: `It comes off ${t.reqName}'s ${t.stage} tasks.`, confirmLabel: 'Remove task' });
+    if (!ok) return;
+    let at = -1;
+    let original: WorkflowTask | undefined;
+    setReqs((rs) => rs.map((r) => {
+      if (r.id !== t.reqId) return r;
+      at = r.details.tasks.findIndex((x) => x.id === t.id);
+      original = r.details.tasks[at];
+      return { ...r, lastUpdated: new Date().toISOString().slice(0, 10), details: { ...r.details, tasks: r.details.tasks.filter((x) => x.id !== t.id), events: [...r.details.events, mkEvent('Task Removed', `'${t.name}' removed from ${t.stage}.`)] } };
+    }));
+    toast.success(`${t.name} removed`, {
+      action: {
+        label: 'Undo',
+        onClick: () => mutate(t.reqId, (ts) => (ts.some((x) => x.id === t.id) || !original ? ts : [...ts.slice(0, Math.max(0, at)), original, ...ts.slice(Math.max(0, at))]), mkEvent('Task Added', `'${t.name}' restored to ${t.stage}.`)),
+      },
+    });
   };
 
   const th = thList;
   const td = tdList;
   const reqNames = Array.from(new Set(reqs.map((r) => r.name)));
-  const stages = Object.keys(STAGE_BG);
   const assignees = Array.from(new Set(all.map(assigneeOf)));
+  const anyFilter = !!(reqF || stageF || assF || statF);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#F8F9FA', fontFamily: FONT }}>
+    <div className="tm-page">
       <PageHeader
         variant="light"
         breadcrumb={["Transaction Manager"]}
         maxWidth={1280}
         icon={<CheckSquare />}
-        title="Requirement Tasks"
+        title="Requirement tasks"
         subtitle="Review and manage tasks across all your requirements."
       />
 
-      <div className="max-w-7xl mx-auto" style={{ padding: '16px 32px 48px' }}>
-        <div className="ls-card" style={{ overflow: 'visible' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px' }}>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <SelectFilter value={reqF} onChange={(v) => { setReqF(v); setPage(1); }} allLabel="All requirements" options={reqNames} />
-                <SelectFilter value={stageF} onChange={(v) => { setStageF(v); setPage(1); }} allLabel="All stages" options={stages} />
-                <SelectFilter value={assF} onChange={(v) => { setAssF(v); setPage(1); }} allLabel="All assignees" options={assignees} />
-                <SelectFilter value={statF} onChange={(v) => { setStatF(v); setPage(1); }} allLabel="All statuses" options={STATUSES} />
-              </div>
-              <span style={{ fontSize: 13, color: T.muted }}>{filtered.length} task{filtered.length === 1 ? '' : 's'}</span>
+      <div className="tm-wrap">
+        <div className="tm-tablecard">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, padding: '16px 20px' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <SelectFilter value={reqF} onChange={(v) => { setReqF(v); setPage(1); }} allLabel="All requirements" options={reqNames} />
+              <SelectFilter value={stageF} onChange={(v) => { setStageF(v); setPage(1); }} allLabel="All stages" options={stages} />
+              <SelectFilter value={assF} onChange={(v) => { setAssF(v); setPage(1); }} allLabel="All assignees" options={assignees} />
+              <SelectFilter value={statF} onChange={(v) => { setStatF(v); setPage(1); }} allLabel="All statuses" options={STATUSES} />
+              {anyFilter && <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => { setReqF(''); setStageF(''); setAssF(''); setStatF(''); setPage(1); }}>Clear filters</button>}
             </div>
+            <span className="tm-meta" style={{ fontSize: 13 }}>{filtered.length} task{filtered.length === 1 ? '' : 's'}</span>
+          </div>
 
-            <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+          <div className="tm-scroll" style={{ borderTop: '1px solid var(--ls-border-line)' }}>
+            <table style={{ minWidth: 880 }}>
               <thead>
                 <tr>
                   {COLUMNS.map((c, ci) => (
-                    <th key={c.key} style={{ ...th, paddingLeft: ci === 0 ? 20 : 16, width: c.w }} onClick={() => toggleSort(c.key)}>
-                      {c.label}{' '}
-                      {sort.key === c.key
-                        ? <ArrowUp size={12} style={{ display: 'inline', transform: sort.dir === 'desc' ? 'rotate(180deg)' : undefined }} />
-                        : <ArrowUpDown size={12} style={{ display: 'inline', color: '#d1d5db' }} />}
+                    <th key={c.key} scope="col" aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                      style={{ ...th, paddingLeft: ci === 0 ? 20 : 16, cursor: 'default' }}>
+                      <button type="button" className="tm-th-sort" onClick={() => toggleSort(c.key)}>
+                        {c.label}
+                        {sort.key === c.key
+                          ? <ArrowUp aria-hidden="true" style={{ transform: sort.dir === 'desc' ? 'rotate(180deg)' : undefined, color: 'var(--ls-text-heading)' }} />
+                          : <ArrowUpDown aria-hidden="true" />}
+                      </button>
                     </th>
                   ))}
-                  <th style={{ ...th, width: 56, cursor: 'default' }} />
+                  <th scope="col" style={{ ...th, width: 56, cursor: 'default' }}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {visible.length === 0 ? (
-                  <tr><td colSpan={7} style={{ ...td, textAlign: 'center', color: '#9CA3AF', padding: 40 }}>No tasks match your filters.</td></tr>
-                ) : visible.map((t, i) => (
-                  <tr key={`${t.reqId}-${t.id}`} className="hover:bg-gray-50">
-                    <td style={{ ...td, paddingLeft: 20, fontWeight: 500, color: T.heading }}>{t.reqName}</td>
+                  <tr><td colSpan={7} style={td} className="tm-empty-row">{anyFilter ? 'No tasks match these filters.' : 'No tasks yet. Tasks appear here as requirements move through their stages.'}</td></tr>
+                ) : visible.map((t) => (
+                  <tr key={`${t.reqId}-${t.id}`} className="tm-tr" onClick={() => openEdit(t)}>
+                    <td style={{ ...td, paddingLeft: 20, fontWeight: 600, color: 'var(--ls-text-heading)' }}><span className="tm-clip" title={t.reqName} style={{ maxWidth: 200 }}>{t.reqName}</span></td>
                     <td style={td}><StatusBadge label={t.stage} /></td>
-                    <td style={td}>{t.name}</td>
-                    <td style={td}>{fmtDate(t.dueDate)}</td>
-                    <td style={td}>
-                      {t.assignee ? t.assignee : (
-                        <button onClick={() => openEdit(t)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, border: `1px solid ${T.ls200}`, background: '#fff', borderRadius: 10, padding: '0 12px', fontSize: 12, fontWeight: 600, color: T.ls500, fontFamily: FONT, cursor: 'pointer' }}>
-                          Assign
-                        </button>
+                    <td style={td}><span className="tm-clip" title={t.name} style={{ maxWidth: 280 }}>{t.name}</span></td>
+                    <td style={td}>{t.dueDate ? fmtDate(t.dueDate) : <span className="tm-muted">No date</span>}</td>
+                    <td style={td} onClick={(e) => { if (!t.assignee) e.stopPropagation(); }}>
+                      {t.assignee ? <span className="tm-clip" title={t.assignee} style={{ maxWidth: 200 }}>{t.assignee}</span> : (
+                        <button type="button" className="tm-mini" onClick={() => openEdit(t)}><UserPlus aria-hidden="true" />Assign</button>
                       )}
                     </td>
-                    <td style={td}><StatusBadge label={t.status} /></td>
-                    <td style={{ ...td, textAlign: 'right', padding: '12px 12px 12px 0' }}>
-                      <RowMenu onView={() => openEdit(t)} onRemove={() => remove(t)} />
+                    <td style={td}><StatusBadge label={STATUS_LABEL[t.status] ?? t.status} tone={t.status === 'Completed' ? 'green' : t.status === 'In Progress' ? 'blue' : 'amber'} /></td>
+                    <td style={{ ...td, textAlign: 'right', paddingRight: 12 }} onClick={(e) => e.stopPropagation()}>
+                      <RowMenu name={t.name} onView={() => openEdit(t)} onRemove={() => void remove(t)} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-
-            <Pager pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} page={current} totalPages={totalPages} onPage={setPage} start={start} count={visible.length} total={filtered.length} />
           </div>
+
+          <Pager pageSize={pageSize} onPageSize={(n) => { setPageSize(n); setPage(1); }} page={current} totalPages={totalPages} onPage={setPage} start={start} count={visible.length} total={filtered.length} />
         </div>
       </div>
 
-      {/* Edit Task dialog */}
+      {/* Edit task */}
       <Dialog open={editing !== null} onOpenChange={(o) => { if (!o) setEditing(null); }}>
-        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden [&>button]:hidden gap-0" style={{ borderRadius: 24, border: 'none', maxHeight: '94vh' }}>
+        <DialogContent size="sm" className="p-0">
           {draft && editing && (
-            <form onSubmit={saveEdit}>
-              <div style={{ padding: '16px 24px 14px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between' }}>
-                <div>
-                  <DialogTitle style={{ fontSize: 20, fontWeight: 700, color: INK, fontFamily: FONT }}>Edit Task from {editing.stage}</DialogTitle>
-                  <DialogDescription style={{ fontSize: 14, color: '#6B7280', fontFamily: FONT, marginTop: 4 }}>
-                    Assign work to team members or delegate to an agent for automated execution
-                  </DialogDescription>
+            <form onSubmit={saveEdit} noValidate style={{ display: 'contents' }}>
+              <DialogHeader>
+                <DialogTitle>Edit task</DialogTitle>
+                <DialogDescription>{editing.reqName} · {editing.stage}</DialogDescription>
+              </DialogHeader>
+              <DialogBody className="tm-form">
+                <div className="tm-field">
+                  <label htmlFor="tm-task-name">Task name <span className="tm-req" aria-hidden="true">*</span></label>
+                  <input id="tm-task-name" className="ls-input" value={draft.name} aria-required="true" aria-invalid={nameError ? true : undefined} aria-describedby={nameError ? 'tm-task-name-err' : undefined}
+                    onChange={(e) => { setDraft({ ...draft, name: e.target.value }); if (e.target.value.trim()) setNameError(false); }} />
+                  {nameError && <span id="tm-task-name-err" className="tm-error" role="alert"><AlertCircle aria-hidden="true" />Enter a task name.</span>}
                 </div>
-                <button type="button" onClick={() => setEditing(null)} aria-label="Close" style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', alignSelf: 'flex-start' }}><X size={18} /></button>
-              </div>
-              <div style={{ padding: '20px 24px', maxHeight: '66vh', overflowY: 'auto' }}>
-                <div style={{ marginBottom: 18 }}>
-                  <label style={fieldLabel}>Task Name</label>
-                  <input required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={fieldInput} />
-                </div>
-                <div style={{ marginBottom: 18 }}>
-                  <label style={fieldLabel}>Task Status</label>
-                  <div style={{ position: 'relative' }}>
-                    <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as TaskStatus })} style={{ ...fieldInput, appearance: 'none', WebkitAppearance: 'none', paddingRight: 32 }}>
-                      {STATUSES.map((s) => <option key={s}>{s}</option>)}
+                <div className="tm-grid2">
+                  <div className="tm-field">
+                    <label htmlFor="tm-task-status">Status</label>
+                    <select id="tm-task-status" className="ls-select" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as TaskStatus })}>
+                      {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                     </select>
-                    <ChevronsUpDown size={13} style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: INK }} />
+                  </div>
+                  <div className="tm-field">
+                    <label htmlFor="tm-task-due">Due date</label>
+                    <input id="tm-task-due" type="date" className="ls-input" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} />
                   </div>
                 </div>
-                <div style={{ marginBottom: 18 }}>
-                  <label style={fieldLabel}>Due Date</label>
-                  <input type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} style={fieldInput} />
+                <div className="tm-field">
+                  <label htmlFor="tm-task-who">Assigned to</label>
+                  <select id="tm-task-who" className="ls-select" value={draft.assignee || 'Unassigned'} onChange={(e) => setDraft({ ...draft, assignee: e.target.value === 'Unassigned' ? '' : e.target.value })}>
+                    {[...new Set([...ASSIGNEES, draft.assignee].filter(Boolean))].map((a) => <option key={a}>{a}</option>)}
+                  </select>
+                  <span className="tm-hint">People, or an agent that does the work for you.</span>
                 </div>
-                <div style={{ marginBottom: 18 }}>
-                  <label style={fieldLabel}>Assigned To</label>
-                  <div style={{ position: 'relative' }}>
-                    <select value={draft.assignee || 'Unassigned'} onChange={(e) => setDraft({ ...draft, assignee: e.target.value === 'Unassigned' ? '' : e.target.value })} style={{ ...fieldInput, appearance: 'none', WebkitAppearance: 'none', paddingRight: 32 }}>
-                      {[...new Set([...ASSIGNEES, draft.assignee].filter(Boolean))].map((a) => <option key={a}>{a}</option>)}
-                    </select>
-                    <ChevronsUpDown size={13} style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: INK }} />
-                  </div>
+                <div className="tm-field">
+                  <label htmlFor="tm-task-dep">Depends on</label>
+                  <input id="tm-task-dep" className="ls-input" value={draft.dependsOn} onChange={(e) => setDraft({ ...draft, dependsOn: e.target.value })} placeholder="Another task (optional)" />
                 </div>
-                <div style={{ marginBottom: 18 }}>
-                  <label style={fieldLabel}>Depends On Task</label>
-                  <input value={draft.dependsOn} onChange={(e) => setDraft({ ...draft, dependsOn: e.target.value })} placeholder="Enter task dependency (optional)" style={fieldInput} />
+                <div className="tm-field">
+                  <label htmlFor="tm-task-desc">Description</label>
+                  <textarea id="tm-task-desc" className="ls-input tm-textarea" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} rows={3} />
                 </div>
-                <div>
-                  <label style={fieldLabel}>Description</label>
-                  <textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} rows={2} style={{ ...fieldInput, resize: 'vertical' }} />
-                </div>
-              </div>
-              <div style={{ padding: '14px 24px', borderTop: '1px solid #E5E7EB', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" onClick={() => setEditing(null)} style={{ height: 36, padding: '0 16px', borderRadius: 12, border: '1px solid #d1d5db', background: '#fff', color: '#374151', fontSize: 14, fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ height: 36, padding: '0 16px', borderRadius: 12, border: 'none', background: '#005b94', color: '#fff', fontSize: 14, fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Save changes</button>
-              </div>
+              </DialogBody>
+              <DialogFooter>
+                <button type="button" className="ls-btn ls-btn--secondary" onClick={() => setEditing(null)}>Cancel</button>
+                <button type="submit" className="ls-btn ls-btn--primary">Save changes</button>
+              </DialogFooter>
             </form>
           )}
         </DialogContent>

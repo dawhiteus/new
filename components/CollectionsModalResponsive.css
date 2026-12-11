@@ -1,1 +1,2 @@
-/* This file is no longer needed - responsive behavior is handled inline in the component */
+/* No longer used. The collection modals (Create, Assess, Add space, Update) use the v5.2 Dialog shell, which turns
+   into a bottom sheet under 640px; their own styles are in styles/tm-v5.css. */

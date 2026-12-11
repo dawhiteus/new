@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
-import { X, Bot, ExternalLink, ChevronDown, GripVertical, AlertTriangle, Info, Lock, Share2, Link2, Download, Check, Loader2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogBody, DialogFooter } from './ui/dialog';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu';
+import { toast } from './ui/toast';
+import '../styles/tm-v5.css';
+import { Bot, ExternalLink, ChevronDown, GripVertical, AlertTriangle, Info, Lock, Share2, Link2, Download, Check, Loader2 } from 'lucide-react';
 import { buildReportData } from './report/buildReportData';
 import { assess, addedWhy, recordRun, requirementChanges, CONFIRMED_NEEDED, GROUPS, groupOf, setGroup, type Group, type RunInfo, type SpaceResult } from './data/assessmentAgent';
 import { capacityBand, criteriaFor } from './data/collectionAgent';
@@ -8,24 +11,24 @@ import { builtByAgent } from './data/assessmentData';
 import type { MvpRequirement } from './data/mvpRequirements';
 import { ASSESS_LAYOUT } from './data/assessLayout';
 
-// LiquidSpace Design System v4 tokens
-const FONT = 'Inter, sans-serif';
-const BLUE = '#005b94'; // interactive
-const TEXT = '#374151'; // text-primary
-const MUTED = '#6b7280'; // text-muted
-const DISABLED = '#9ca3af'; // text-disabled
-const BORDER = '#e5e7eb';
-const BORDER_STRONG = '#d1d5db';
-const HAIR = '#f3f4f6';
-const PAGE = '#f8f9fa'; // surface-page
-const SUCCESS = '#28a745';
-const WARNING = '#ffa500';
-const DANGER = '#dc3545';
-const AMBER_TEXT = '#b45309';
-const SHADOW_CARD = '0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)';
+// LiquidSpace Design System v5.2 tokens (CSS variables from marketplace/v5/liquidspace.css)
+const FONT = 'var(--ls-font)';
+const BLUE = 'var(--ls-ocean-500)'; // links, selection
+const TEXT = 'var(--ls-text-body)';
+const MUTED = 'var(--ls-text-muted)';
+const DISABLED = 'var(--ls-text-disabled)';
+const BORDER = 'var(--ls-border-line)';
+const BORDER_STRONG = 'var(--ls-border-control)';
+const HAIR = 'var(--ls-border-hairline)';
+const PAGE = 'var(--ls-surface-wash)';
+const SUCCESS = 'var(--ls-status-success-dot)';
+const WARNING = 'var(--ls-status-warning-dot)';
+const DANGER = 'var(--ls-status-danger-text)';
+const AMBER_TEXT = 'var(--ls-status-warning-text)';
+const SHADOW_CARD = 'none';
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
-const EYEBROW: React.CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED };
+const EYEBROW: React.CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED };
 const SECTION: React.CSSProperties = { ...EYEBROW, margin: '28px 0 10px' };
 const NUM: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -33,15 +36,15 @@ const rag = (p: number) => (p >= 0.7 ? SUCCESS : p >= 0.4 ? WARNING : DANGER);
 
 type Prov = 'Provided' | 'Derived' | 'Assumed';
 const PROV: Record<Prov, React.CSSProperties> = {
-  Provided: { background: '#e6f1f8', border: '1px solid #cce3f1', color: '#004d7d' },
+  Provided: { background: 'var(--ls-ocean-100)', border: '1px solid var(--ls-ocean-200)', color: 'var(--ls-ocean-600)' },
   Derived: { background: HAIR, border: `1px solid ${BORDER}`, color: MUTED },
-  Assumed: { background: '#fffbeb', border: '1px solid #fde68a', color: AMBER_TEXT },
+  Assumed: { background: 'var(--ls-status-warning-tint)', border: '1px solid transparent', color: AMBER_TEXT },
 };
 const ProvPill = ({ p }: { p: Prov }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 7px', borderRadius: 9999, fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap', ...PROV[p] }}>{p}</span>
+  <span style={{ display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 8px', borderRadius: 9999, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', ...PROV[p] }}>{p}</span>
 );
 const Count = ({ n, blue }: { n: number; blue?: boolean }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 7px', borderRadius: 9999, fontSize: 12, fontWeight: 600, ...NUM, ...(blue ? { background: '#e6f1f8', border: '1px solid #cce3f1', color: '#004d7d' } : { background: HAIR, color: MUTED }) }}>{n}</span>
+  <span style={{ display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 7px', borderRadius: 9999, fontSize: 12, fontWeight: 600, ...NUM, ...(blue ? { background: 'var(--ls-ocean-100)', border: '1px solid var(--ls-ocean-200)', color: 'var(--ls-ocean-600)' } : { background: HAIR, color: MUTED }) }}>{n}</span>
 );
 
 interface Props {
@@ -60,8 +63,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
   const [showSpaces, setShowSpaces] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [shareState, setShareState] = useState<'idle' | 'copied' | 'building' | 'error'>('idle');
+  const [shareState, setShareState] = useState<'idle' | 'building'>('idle');
   const [overGroup, setOverGroup] = useState<Group | null>(null);
   const [, setTick] = useState(0);
   const ran = useRef<string | null>(null);
@@ -118,7 +120,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
     </div>
   );
   const requirementRow = (
-    <section aria-label="What this collection was built from" style={{ border: `1px solid ${BORDER}`, borderRadius: 16, overflow: 'hidden' }}>
+    <section aria-label="What this collection was built from" style={{ border: `1px solid ${BORDER}`, borderRadius: 10, overflow: 'hidden' }}>
       {ledgerRow('Requirement details', stated.map((s) => (
         <span key={s.k} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}>
           <span style={{ fontSize: 12, color: MUTED }}>{s.k}</span>
@@ -151,7 +153,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
     ...(c.type ? [{ key: 'type', label: 'Type', n: typeCount ?? 0, rule: c.type }] : []),
   ];
   const scorecard = ok && total > 0 && (
-    <div style={{ display: 'grid', gridTemplateColumns: `1.35fr repeat(${criteria.length}, minmax(0, 1fr))`, border: `1px solid ${BORDER}`, borderRadius: 16, boxShadow: SHADOW_CARD, overflow: 'hidden' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: `1.35fr repeat(${criteria.length}, minmax(0, 1fr))`, border: `1px solid ${BORDER}`, borderRadius: 10, boxShadow: SHADOW_CARD, overflow: 'hidden' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '18px 20px', background: PAGE, borderRight: `1px solid ${BORDER}` }}>
         <span style={EYEBROW}>Meet every criterion</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, ...NUM }}>
@@ -191,7 +193,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
   })();
   const thin = a.confirmedFits < CONFIRMED_NEEDED;
   const insight = useTable && (gapLine || thin) && (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', borderRadius: 8, background: '#fffbeb', border: '1px solid #fde68a' }}>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', borderRadius: 6, background: 'var(--ls-status-warning-tint)', border: '1px solid transparent' }}>
       <AlertTriangle size={16} color={AMBER_TEXT} strokeWidth={2} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden />
       <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: TEXT }}>
         {gapLine && <><strong style={{ fontWeight: 600 }}>{gapLine.title}</strong> {gapLine.text} </>}
@@ -269,12 +271,12 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
           {band ? cell(r.space.detailsPending && !r.space.desks ? 'Unknown' : r.space.desks, r.pass.capacity) : null}
           {c.budget ? cell(r.space.rate != null ? money(r.space.rate) : 'Unknown', r.pass.budget, r.costPP != null ? `${money(r.costPP)} / person` : '') : null}
           {c.type ? cell(r.space.type || 'Unknown', r.pass.type) : null}
-          <button type="button" aria-label={open ? 'Hide details' : 'Show details'} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpenRow(open ? null : id); }} style={{ width: 32, height: 32, marginTop: -6, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: 0, borderRadius: 8, background: 'transparent', color: MUTED, cursor: 'pointer' }}>
+          <button type="button" aria-label={open ? 'Hide details' : 'Show details'} aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpenRow(open ? null : id); }} style={{ width: 32, height: 32, marginTop: -6, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: 0, borderRadius: 6, background: 'transparent', color: MUTED, cursor: 'pointer' }}>
             <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 150ms ease' }} />
           </button>
         </div>
         {open && (
-          <div style={{ margin: '0 16px 16px 42px', padding: '16px 20px', background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ margin: '0 16px 16px 42px', padding: '16px 20px', background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 32 }}>
               {r.detail.map((d) => (
                 <div key={d.k} style={{ display: 'grid', gridTemplateColumns: '136px minmax(0, 1fr)', gap: 12, padding: '8px 0', borderBottom: `1px solid ${HAIR}` }}>
@@ -285,7 +287,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
             </div>
             {r.space.url && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 2 }}>
-                <a href={r.space.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: BLUE, textDecoration: 'none' }}>Open Listing <ExternalLink size={13} aria-hidden /></a>
+                <a href={r.space.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: BLUE, textDecoration: 'none' }}>Open listing <ExternalLink size={13} aria-hidden /></a>
               </div>
             )}
           </div>
@@ -300,7 +302,6 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
 
   // ── Share: copy the collection link, or build a PDF report from this assessment ──────────────────────────────
   const canShare = ok && total > 0;
-  const resetShareSoon = () => setTimeout(() => { setShareState('idle'); setShareOpen(false); }, 1400);
   // Copy a ready-to-send email: a short summary and a link that opens this requirement's assessment in TM.
   // Customer-facing facts only (distance, seats, price, type); never venue lead data or availability.
   const shareEmail = () => {
@@ -336,8 +337,8 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
     return `Subject: ${subject}\n\n${body}`;
   };
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(shareEmail()); setShareState('copied'); } catch { setShareState('error'); }
-    resetShareSoon();
+    try { await navigator.clipboard.writeText(shareEmail()); toast.success('Email copied. Paste it into a new message.'); }
+    catch { toast.error("Couldn't copy the email. Check the browser allows clipboard access."); }
   };
   const downloadPdf = async () => {
     setShareState('building');
@@ -346,39 +347,33 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
       const data = buildReportData(requirement);
       if (!data) throw new Error('Nothing to report');
       await downloadAssessmentReport(data, `${col.name} - Assessment - ${new Date().toISOString().slice(0, 10)}.pdf`);
-      setShareState('idle');
-      setShareOpen(false);
+      toast.success('Report downloaded');
     } catch (e) {
       console.error('PDF report failed', e);
-      setShareState('error');
-      resetShareSoon();
+      toast.error("Couldn't build the report. Try again.");
+    } finally {
+      setShareState('idle');
     }
   };
-  const shareItem = (icon: React.ReactNode, title: string, sub: string, onClick: () => void, busy = false) => (
-    <button type="button" role="menuitem" onClick={onClick} disabled={shareState === 'building'} className="ac-share-item" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', padding: '10px 12px', border: 0, borderRadius: 8, background: 'transparent', textAlign: 'left', fontFamily: FONT, color: TEXT, cursor: shareState === 'building' ? 'wait' : 'pointer', opacity: shareState === 'building' && !busy ? 0.4 : 1 }}>
-      <span style={{ display: 'inline-flex', width: 28, height: 28, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 8, background: '#e6f1f8', color: BLUE }}>{icon}</span>
-      <span style={{ display: 'flex', flexDirection: 'column' }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{title}</span>
-        <span style={{ fontSize: 12, color: MUTED }}>{sub}</span>
-      </span>
-    </button>
-  );
+  const building = shareState === 'building';
   const shareMenu = canShare && (
-    <div style={{ position: 'relative' }}>
-      <button type="button" aria-haspopup="menu" aria-expanded={shareOpen} onClick={() => setShareOpen((x) => !x)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 12px', border: `1px solid ${shareOpen ? BLUE : BORDER_STRONG}`, borderRadius: 12, background: shareOpen ? '#e6f1f8' : '#fff', color: shareOpen ? BLUE : TEXT, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-        <Share2 size={14} aria-hidden /> Share
-      </button>
-      {shareOpen && (
-        <>
-          <div onClick={() => shareState !== 'building' && setShareOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} aria-hidden />
-          <div role="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setShareOpen(false); } }} style={{ position: 'absolute', right: 0, top: 40, zIndex: 41, width: 296, padding: 6, background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.12)' }}>
-            {shareItem(shareState === 'copied' ? <Check size={14} /> : <Link2 size={14} />, shareState === 'copied' ? 'Email Copied' : 'Copy Email', 'A summary and a link to this requirement, ready to paste and send', copyLink)}
-            {shareItem(shareState === 'building' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />, shareState === 'building' ? 'Building Report…' : 'Download PDF Report', shareState === 'error' ? "Couldn't build the report. Try again." : 'This assessment, formatted to attach or print', downloadPdf, true)}
-            <style>{`.ac-share-item:hover:not(:disabled){background:${PAGE}!important}.ac-share-item:focus-visible{outline:3px solid rgba(0,91,148,.35);outline-offset:-2px}`}</style>
-          </div>
-        </>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" disabled={building}>
+          {building ? <Loader2 className="animate-spin" aria-hidden /> : <Share2 aria-hidden />} {building ? 'Building report…' : 'Share'}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" style={{ width: 300 }}>
+        <DropdownMenuItem className="tm-dd-rich" onSelect={() => { void copyLink(); }}>
+          <Link2 aria-hidden />
+          <span><b>Copy email</b><small>A summary and a link to this requirement, ready to paste and send</small></span>
+        </DropdownMenuItem>
+        <DropdownMenuItem className="tm-dd-rich" onSelect={() => { void downloadPdf(); }}>
+          <Download aria-hidden />
+          <span><b>Download PDF report</b><small>This assessment, formatted to attach or print</small></span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
   const tableBody = (
     <>
@@ -387,7 +382,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
           {emptyGroups.map(({ g }) => {
             const over = overGroup === g && dragId !== null;
             return (
-              <div key={g} {...dz(g)} style={{ display: 'flex', alignItems: 'center', gap: 8, height: 48, padding: '0 16px', border: `1px dashed ${over ? BLUE : BORDER_STRONG}`, borderRadius: 12, background: over ? '#e6f1f8' : '#fff', transition: 'background 150ms ease, border-color 150ms ease' }}>
+              <div key={g} {...dz(g)} style={{ display: 'flex', alignItems: 'center', gap: 8, height: 48, padding: '0 16px', border: `1px dashed ${over ? BLUE : BORDER_STRONG}`, borderRadius: 10, background: over ? 'var(--ls-ocean-100)' : '#fff', transition: 'background 150ms ease, border-color 150ms ease' }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: TEXT }}>{g}</span>
                 <Count n={0} />
                 <span style={{ marginLeft: 'auto', fontSize: 12, color: over ? BLUE : MUTED }}>Drag spaces here</span>
@@ -399,8 +394,8 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
       {fullGroups.map(({ g, list }) => {
         const over = overGroup === g && dragId !== null;
         return (
-          <div key={g} style={{ border: `1px solid ${over ? BLUE : BORDER}`, borderRadius: 16, overflow: 'hidden', transition: 'border-color 150ms ease' }}>
-            <div {...dz(g)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderBottom: `1px solid ${BORDER}`, background: over ? '#e6f1f8' : '#fff' }}>
+          <div key={g} style={{ border: `1px solid ${over ? BLUE : BORDER}`, borderRadius: 10, overflow: 'hidden', transition: 'border-color 150ms ease' }}>
+            <div {...dz(g)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderBottom: `1px solid ${BORDER}`, background: over ? 'var(--ls-ocean-100)' : '#fff' }}>
               <span style={{ fontSize: 14, fontWeight: 600, color: TEXT }}>{g}</span>
               <Count n={list.length} blue />
               <span style={{ marginLeft: 'auto', fontSize: 12, color: MUTED, ...NUM }}>{groupSummary(list)}</span>
@@ -437,36 +432,29 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
     <div key={`${r.space.id}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '12px 0', borderTop: i ? `1px solid ${HAIR}` : undefined }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: TEXT }}>{r.space.title}<span style={{ fontWeight: 400, color: MUTED }}> · {r.space.venue}</span></div>
-        <div style={{ fontSize: 13, color: r.fit && r.confirmed ? '#15803d' : TEXT, marginTop: 2 }}>{r.reason}</div>
+        <div style={{ fontSize: 13, color: r.fit && r.confirmed ? 'var(--ls-status-success-text)' : TEXT, marginTop: 2 }}>{r.reason}</div>
         <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>{r.facts}</div>
         {r.extra.length > 0 && <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>{r.extra.join(' · ')}</div>}
       </div>
-      {r.space.url && <a href={r.space.url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: BLUE, textDecoration: 'none', whiteSpace: 'nowrap', alignSelf: 'flex-start' }}>Open Listing <ExternalLink size={13} aria-hidden /></a>}
+      {r.space.url && <a href={r.space.url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: BLUE, textDecoration: 'none', whiteSpace: 'nowrap', alignSelf: 'flex-start' }}>Open listing <ExternalLink size={13} aria-hidden /></a>}
     </div>
   );
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className={`${useTable ? 'sm:max-w-[960px]' : 'sm:max-w-[700px]'} p-0 overflow-hidden [&>button]:hidden gap-0`} style={{ borderRadius: 16, border: 'none', maxHeight: '92vh', boxShadow: '0 20px 60px rgba(0,0,0,.15)', background: '#fff', display: 'flex', flexDirection: 'column', fontFamily: FONT, color: TEXT }}>
-        <DialogDescription className="sr-only">The Collection Assessment Agent explains how well this collection covers the requirement</DialogDescription>
-
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, padding: '22px 24px 20px', borderBottom: `1px solid ${BORDER}`, flexShrink: 0 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-            <DialogTitle style={{ margin: 0, fontSize: 20, lineHeight: 1.25, fontWeight: 600, letterSpacing: '-0.01em', color: TEXT, fontFamily: FONT }}>Assess Collection</DialogTitle>
-            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: MUTED }}>{col.name} · {requirement.name} · {addedWhy(requirement)}</p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 10px', borderRadius: 9999, background: '#ecfeff', border: '1px solid #a5f3fc', color: '#0e7490', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              <Bot size={13} aria-hidden /> Collection Assessment Agent
-            </span>
+      <DialogContent size={useTable ? 'lg' : 'md'} className={`p-0${useTable ? '' : ' max-w-[700px]'}`}>
+        <DialogHeader>
+          <DialogTitle>Assess collection</DialogTitle>
+          <DialogDescription>{col.name} · {requirement.name} · {addedWhy(requirement)}</DialogDescription>
+          <div className="tm-head-row" style={{ marginTop: 8 }}>
+            <span className="ls-badge ls-badge--info"><Bot size={14} aria-hidden /> Collection Assessment Agent</span>
+            <span style={{ flex: 1 }} />
             {shareMenu}
-            <button type="button" onClick={onClose} aria-label="Close" style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: 0, borderRadius: 8, background: 'transparent', color: MUTED, cursor: 'pointer' }}><X size={18} /></button>
           </div>
-        </div>
+        </DialogHeader>
 
         {/* Body */}
-        <div style={{ padding: '20px 24px 24px', overflowY: 'auto', flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridAutoRows: 'max-content', alignContent: 'start', gap: 20 }}>
+        <DialogBody style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridAutoRows: 'max-content', alignContent: 'start', gap: 20 }}>
           {requirementRow}
           {scorecard}
           {insight}
@@ -475,14 +463,14 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {a.verdict && <div style={{ fontSize: 14, color: TEXT, lineHeight: 1.5 }}>{a.verdict}</div>}
               {reqChanges.length > 0 && onUpdate && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '12px 14px', border: '1px solid #fde68a', background: '#fffbeb', borderRadius: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '12px 14px', border: '1px solid transparent', background: 'var(--ls-status-warning-tint)', borderRadius: 8 }}>
                   <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.5 }}><strong style={{ fontWeight: 600 }}>The requirement has changed since this collection was built:</strong> {reqChanges.join('; ')}.</div>
-                  <button type="button" onClick={() => onUpdate(requirement)} style={{ height: 36, background: '#fff', color: TEXT, border: `1px solid ${BORDER_STRONG}`, borderRadius: 12, padding: '0 14px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>Update Collection</button>
+                  <button type="button" onClick={() => onUpdate(requirement)} className="ls-btn ls-btn--secondary" style={{ flexShrink: 0 }}>Update collection</button>
                 </div>
               )}
               {since && (
-                <div style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 8, background: '#e6f1f8', border: '1px solid #cce3f1', fontSize: 13, color: TEXT, lineHeight: 1.5 }}>
-                  <Info size={15} color="#004d7d" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />
+                <div style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 6, background: 'var(--ls-ocean-100)', border: '1px solid var(--ls-ocean-200)', fontSize: 13, color: TEXT, lineHeight: 1.5 }}>
+                  <Info size={15} color="var(--ls-ocean-600)" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />
                   <span><strong style={{ fontWeight: 600 }}>Since last assessed on {since.at}:</strong> {since.changes.join('; ')}. Matches <span style={NUM}>{since.fitsBefore} → {since.fitsNow}</span>.</span>
                 </div>
               )}
@@ -496,7 +484,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
               <div style={SECTION}>By criterion</div>
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${a.cards.length}, 1fr)`, gap: 12 }}>
                 {a.cards.map((k) => (
-                  <div key={k.label} style={{ border: `1px solid ${BORDER}`, borderRadius: 16, padding: '14px 16px', background: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+                  <div key={k.label} style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: '14px 16px', background: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
                     <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.35 }}>{k.label}</div>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, ...NUM }}>
                       <span style={{ fontSize: 22, fontWeight: 600, lineHeight: 1, color: TEXT }}>{k.n}</span>
@@ -510,7 +498,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
 
           {/* Gaps and trade-offs, or why it's empty */}
           <div style={{ ...SECTION, marginTop: 0 }}>{a.gapsTitle}</div>
-          <div style={{ border: `1px solid ${BORDER}`, borderRadius: 16, padding: '2px 20px' }}>
+          <div style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: '2px 20px' }}>
             {a.gaps.map((g, i) => {
               const muted = g.label === 'Not assessed';
               return (
@@ -523,7 +511,7 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
           </div>
 
           {ok && total > 0 && (
-            <div style={{ border: `1px solid ${BORDER}`, borderRadius: 16, padding: '14px 20px', marginTop: 12 }}>
+            <div style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: '14px 20px', marginTop: 12 }}>
               <button type="button" onClick={() => setShowSpaces((s) => !s)} style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, fontSize: 14, fontWeight: 600, color: TEXT, textAlign: 'left' }}>
                 <span>The {plural(total, 'space')} in this collection</span>
                 <ChevronDown size={16} color={MUTED} style={{ transform: showSpaces ? 'rotate(180deg)' : undefined, transition: 'transform 150ms ease' }} />
@@ -533,13 +521,12 @@ export function AssessCollectionModal({ requirement, onClose, onAssessed, onUpda
           )}
           </div>
           )}
-        </div>
+        </DialogBody>
 
-        {/* Footer */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 24px', borderTop: `1px solid ${BORDER}`, background: PAGE, flexShrink: 0 }}>
-          <span style={{ fontSize: 12, color: MUTED }}>{useTable ? "Values in red don't meet the requirement. Drag a space to move it between Shortlist, Favorites and Recommendations." : ''}</span>
-          <button type="button" onClick={onClose} style={{ height: 36, padding: '0 18px', border: 0, borderRadius: 12, background: BLUE, color: '#fff', fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Done</button>
-        </div>
+        <DialogFooter>
+          {useTable && <span className="ls-dlg__aside">Values in red don't meet the requirement. Drag a space to move it between Shortlist, Favorites and Recommendations.</span>}
+          <button type="button" onClick={onClose} className="ls-btn ls-btn--primary">Done</button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
