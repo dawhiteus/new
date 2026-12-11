@@ -1,6 +1,6 @@
 // Search & Browse: one search bar, results and map side by side, filters in a side sheet,
 // listings open in a side sheet so the results stay where they are.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpDown, ChevronDown, List, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import { ResultCard } from '../../marketplace/parts';
@@ -133,6 +133,10 @@ export default function SearchPage() {
   const listRef = useRef<HTMLDivElement>(null);
   // Search as I move the map: on by default, as on Airbnb. Off, a move offers "Search this area" instead.
   const [area, setArea] = useState<Area | null>(null);
+  // Map moves arrive many times a second. Let the map repaint first, then update the results once it settles,
+  // as a background update, so panning and zooming never wait for the list.
+  const areaTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(areaTimer.current), []);
   const [pending, setPending] = useState<Area | null>(null);
   const [follow, setFollow] = useState(true);
   const [refit, setRefit] = useState(0);
@@ -250,7 +254,10 @@ export default function SearchPage() {
           <div className="mk-mappane">
             <MapView spaces={results} activeId={active} onHover={setHover} onSelect={selectFromMap} preview
               fitKey={`${search.where}|${search.mode}|${search.type}|${search.people}|${JSON.stringify(filters)}|${refit}`}
-              onArea={(a) => { setShown(10); if (follow) setArea(a); else setPending(a); }}>
+              onArea={(a) => {
+                window.clearTimeout(areaTimer.current);
+                areaTimer.current = window.setTimeout(() => startTransition(() => { setShown(10); if (follow) setArea(a); else setPending(a); }), 250);
+              }}>
               <div className="mk-mapfollow">
                 {!follow && pending
                   ? <button type="button" className="mk-mapfollow__go" onClick={() => { setArea(pending); setPending(null); }}>Search this area</button>

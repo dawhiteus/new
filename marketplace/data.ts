@@ -112,8 +112,9 @@ export const listingPhoto = (id: string) => `https://liquidspace.com/Picture/Ind
 }
 
 
-export const venueOf = (s: Space) => VENUES.find(v => v.id === s.venueId)!;
-export const venueById = (id: string) => VENUES.find(v => v.id === id);
+const VENUE_BY_ID = new Map(VENUES.map(v => [v.id, v]));
+export const venueOf = (s: Space) => VENUE_BY_ID.get(s.venueId)!;
+export const venueById = (id: string) => VENUE_BY_ID.get(id);
 export const spacesAt = (venueId: string) => SPACES.filter(s => s.venueId === venueId);
 /** Every photo of a venue (all its listings), or its spaces' photos when it has none of its own. */
 export const venuePhotos = (venueId: string) => {
@@ -122,7 +123,8 @@ export const venuePhotos = (venueId: string) => {
 };
 /** A listing's full gallery: its own photos first, then the rest of the venue's. */
 export const galleryOf = (s: Space) => { const own = s.photos; return [...own, ...venuePhotos(s.venueId).filter(p => !own.includes(p))]; };
-export const spaceById = (id: string) => SPACES.find(s => s.id === id);
+const SPACE_BY_ID = new Map(SPACES.map(s => [s.id, s]));
+export const spaceById = (id: string) => SPACE_BY_ID.get(id);
 
 // Member and company
 export const MEMBER = { first: 'Alex', last: 'Rivera', initials: 'AR', email: 'alex.rivera@northwindlabs.example', team: 'Product design', office: 'Northwind Labs HQ, Mid Market' };

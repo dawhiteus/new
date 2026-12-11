@@ -967,3 +967,7 @@ dialog.ls-modal.mk-bk-modal[open] { height: min(92vh, 700px); }
   .ls-crumbs { flex-wrap: wrap; row-gap: 2px; }
   .ls-crumbs > a, .ls-crumbs > span { white-space: nowrap; }
 }
+
+/* Keep map moves cheap: the map lays out on its own, and cards off screen skip layout and paint */
+.mk-map { contain: strict; }
+.mk-grid > .mk-card { content-visibility: auto; contain-intrinsic-size: auto 290px; }
