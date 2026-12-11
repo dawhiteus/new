@@ -1,7 +1,7 @@
-import React from 'react';
-import { Heart, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, Heart, Zap } from 'lucide-react';
 import { Photo, Rating, useToast } from './ui';
-import { priceLabel, venueOf, type Space } from './data';
+import { bookingCost, money, priceLabel, venueOf, type Space } from './data';
 import { useStore } from './store';
 import { fitFor } from './availability';
 
@@ -14,6 +14,11 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
   const v = venueOf(space);
   const saved = isSaved(space.id);
   const fit = fitFor(space, search.date, search.from, search.to);
+  // Airbnb-style: what your time costs, not only the rate.
+  const total = space.unit === 'hour' && fit.state === 'free' && space.price > 0 ? bookingCost(space, Math.max(space.openFrom, search.from), Math.min(space.openTo, search.to)) : 0;
+  const photos = space.photos.slice(0, 5);
+  const [pic, setPic] = useState(0);
+  const step = (e: React.MouseEvent, d: number) => { e.stopPropagation(); setPic(i => (i + d + photos.length) % photos.length); };
   return (
     <article
       className={`ls-listing mk-card${active ? ' is-active' : ''}`}
@@ -22,7 +27,12 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
       onMouseLeave={() => onHover?.(null)}
     >
       <div className="mk-card__media">
-        <Photo src={space.photos[0]} />
+        <Photo key={photos[pic]} src={photos[pic]} />
+        {photos.length > 1 && <>
+          <button type="button" className="mk-card__nav is-prev" aria-label="Previous photo" onClick={(e) => step(e, -1)}><ChevronLeft /></button>
+          <button type="button" className="mk-card__nav is-next" aria-label="Next photo" onClick={(e) => step(e, 1)}><ChevronRight /></button>
+          <span className="mk-card__dots" aria-hidden="true">{photos.map((_, i) => <i key={i} className={i === pic ? 'is-on' : ''} />)}</span>
+        </>}
         {space.instant
           ? <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>
           : <span className="ls-badge mk-card__badge">Request to book</span>}
@@ -39,7 +49,7 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
           </button>
         </h3>
         <p className="mk-card__meta">{v.name} · {v.hood}</p>
-        <p className={`mk-card__fit is-${fit.state}`}><i aria-hidden="true" />{fit.text}</p>
+        <p className={`mk-card__fit is-${fit.state}`}><i aria-hidden="true" /><span>{fit.text}{total > 0 && <> · <b>{money(total)} total</b></>}</span></p>
         <div className="mk-card__foot">
           <span className="mk-card__price">{priceLabel(space)}</span>
           <Rating value={space.rating} count={space.reviews} />

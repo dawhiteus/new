@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { List, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import { ResultCard } from '../../marketplace/parts';
-import { MapView } from '../../marketplace/MapView';
+import { MapView, inArea, type Area } from '../../marketplace/MapView';
 import { fitFor } from '../../marketplace/availability';
 import { SearchBar } from '../../marketplace/SearchBar';
 import { Dialog } from '../../marketplace/ui';
@@ -14,7 +14,7 @@ import { EMPTY_FILTERS, useStore, type Filters, type Search } from '../../market
 const OFFICE = { x: 585, y: 315 };
 type Sort = 'recommended' | 'price' | 'rating' | 'distance';
 
-export function applyFilters(spaces: Space[], s: Search, f: Filters, left: number): Space[] {
+export function applyFilters(spaces: Space[], s: Search, f: Filters, left: number, area?: Area | null): Space[] {
   const q = s.where.trim().toLowerCase();
   const city = resolveCity(s.where);
   // A city name shows the whole city; anything else matches a neighbourhood, venue or street.
@@ -22,9 +22,11 @@ export function applyFilters(spaces: Space[], s: Search, f: Filters, left: numbe
   const hoodHit = city && rest ? HOODS_BY_CITY[city]?.find(h => h.toLowerCase().includes(rest)) : undefined;
   return spaces.filter(sp => {
     const v = venueOf(sp);
-    if (city && v.city !== city) return false;
-    if (city && hoodHit && v.hood !== hoodHit) return false;
-    if (!city && q && !(v.hood.toLowerCase().includes(q) || v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q))) return false;
+    // After the person moves the map, the map area is the place; otherwise the words typed are.
+    if (area) { if (!inArea(v, area)) return false; }
+    else if (city && v.city !== city) return false;
+    if (!area && city && hoodHit && v.hood !== hoodHit) return false;
+    if (!area && !city && q && !(v.hood.toLowerCase().includes(q) || v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q))) return false;
     if (s.type !== 'all' && sp.type !== s.type) return false;
     if (sp.capacity < s.people) return false;
     if (fitFor(sp, s.date, s.from, s.to).state === 'none') return false; // only what can actually be booked
@@ -126,6 +128,13 @@ export default function SearchPage() {
   const [shown, setShown] = useState(10);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  // Search as I move the map: on by default, as on Airbnb. Off, a move offers "Search this area" instead.
+  const [area, setArea] = useState<Area | null>(null);
+  const [pending, setPending] = useState<Area | null>(null);
+  const [follow, setFollow] = useState(true);
+  const [refit, setRefit] = useState(0);
+  useEffect(() => { setArea(null); setPending(null); }, [search.where]);
+  const showWhole = () => { setArea(null); setPending(null); setRefit(n => n + 1); };
 
   // Home page search hands over its fields in the URL.
   useEffect(() => {
@@ -134,7 +143,7 @@ export default function SearchPage() {
     if (t || where) setSearch({ ...(t ? { type: t } : {}), ...(where ? { where } : {}) });
   }, []);
 
-  const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left), sort, s => fitFor(s, search.date, search.from, search.to).state), [search, filters, left, sort]);
+  const results = useMemo(() => sortSpaces(applyFilters(SPACES, search, filters, left, area), sort, s => fitFor(s, search.date, search.from, search.to).state), [search, filters, left, sort, area]);
   const active = hover ?? listingId;
   const nf = filterCount(filters);
 
@@ -182,7 +191,8 @@ export default function SearchPage() {
         <div className="mk-results" ref={listRef}>
           <div className="mk-results__head">
             <p className="mk-results__count" aria-live="polite">
-              <b>{results.length} {results.length === 1 ? 'space' : 'spaces'}</b> in {where} · {dateLabel(search.date)}, {rangeLabel(search.from, search.to)}
+              <b>{results.length} {results.length === 1 ? 'space' : 'spaces'}</b> {area ? 'in this map area' : `in ${where}`} · {dateLabel(search.date)}, {rangeLabel(search.from, search.to)}
+              {area && <> · <button type="button" className="mk-linkbtn" onClick={showWhole}>Show all of {where}</button></>}
             </p>
             <div className="mk-results__tools">
               <label className="mk-sort"><span className="ls-meta">Sort</span>
@@ -238,7 +248,15 @@ export default function SearchPage() {
 
         {showMap && (
           <div className="mk-mappane">
-            <MapView spaces={results} activeId={active} onHover={setHover} onSelect={selectFromMap} />
+            <MapView spaces={results} activeId={active} onHover={setHover} onSelect={selectFromMap} preview
+              fitKey={`${search.where}|${search.type}|${search.people}|${JSON.stringify(filters)}|${refit}`}
+              onArea={(a) => { setShown(10); if (follow) setArea(a); else setPending(a); }}>
+              <div className="mk-mapfollow">
+                {!follow && pending
+                  ? <button type="button" className="mk-mapfollow__go" onClick={() => { setArea(pending); setPending(null); }}>Search this area</button>
+                  : <label className="mk-mapfollow__toggle"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Search as I move the map</label>}
+              </div>
+            </MapView>
           </div>
         )}
       </div>
