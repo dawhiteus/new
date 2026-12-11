@@ -1162,3 +1162,4 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-support__fab.is-raised { bottom: 96px; }
 @media (max-width: 767px) { .mk-plan__pill { position: relative; left: auto; bottom: auto; margin: 12px; } .mk-tc__list { padding-bottom: 16px; } .mk-support__fab.is-raised { bottom: 88px; } }
 .mk-plan .mk-plan__head .ls-btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-direction: row; }
+.mk-explore { align-items: stretch; } .mk-explore__map { position: relative; top: auto; height: auto; min-height: 420px; } @media (max-width: 1100px) { .mk-explore__map { height: 320px; min-height: 0; } }
