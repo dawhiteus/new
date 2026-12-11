@@ -140,3 +140,10 @@ body:has(.ls-app) :is(.ls-dlg, .ls-dd, .ls-side, .ls-tip, .ls-toasts, [data-radi
   .ls-mtop__btn svg { width: 22px; height: 22px; }
   .ls-mtop__brand { font: 700 16px/1 var(--ls-font); color: var(--ls-text-heading); }
 }
+
+/* Underline tabs: a little room either side so the focus ring isn't drawn tight against the label
+   or clipped by a scrolling tab strip. */
+.ls-app .ls-tabs a, .ls-app .ls-tabs button { padding-left: 4px; padding-right: 4px; }
+.ls-app .ls-tabs a:focus-visible, .ls-app .ls-tabs button:focus-visible { outline: var(--ls-focus-ring); outline-offset: -2px; border-radius: 6px; }
+body:has(.ls-app) .ls-dlg .ls-tabs a, body:has(.ls-app) .ls-dlg .ls-tabs button { padding-left: 4px; padding-right: 4px; }
+.ls-dlg:focus { outline: none; }

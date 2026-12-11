@@ -1,5 +1,5 @@
 import { PageHeader } from './PageHeader';
-import { SelectFilter, Pager, StatusBadge, thList, tdList } from './wm/ds';
+import { SelectFilter, Pager, StatusBadge, StageBadge, thList, tdList } from './wm/ds';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { FileText, MoreHorizontal, ArrowUp, ArrowUpDown, Plus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from './ui/dropdown-menu';
@@ -105,6 +105,7 @@ export function RequirementsHome() {
     if (!id) return;
     const r = rows.find((x) => x.id === id);
     if (r) {
+      setViewRaw('table');
       if (searchParams.get('open') === 'assess' && r.collection) flow.assess(r);
       else setDetailIdRaw(r.id);
     } else {
@@ -190,7 +191,13 @@ export function RequirementsHome() {
     if (incoming) save(merged);
     setRows((rs) => [...merged.filter((m) => !rs.some((r) => r.id === m.id)), ...rs]);
     hydrated.current = true;
-    if (incoming) toast.success(`Requirement ${incoming.origin!.reqId} created from Hub Locator.`);
+    if (incoming) {
+      // Arriving from Workplace Strategist: show the table (not the last-used board), newest first,
+      // so the new requirement is the highlighted first row. The saved view preference is left alone.
+      setViewRaw('table'); setSort({ key: 'lastUpdated', dir: 'desc' }); setPage(1);
+      setStatusFilter(''); setStageFilter(''); setCityFilter(''); setFlag(null);
+      toast.success(`Requirement ${incoming.origin!.reqId} created from Hub Locator.`);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -422,7 +429,7 @@ export function RequirementsHome() {
                           </td>
                           <td style={td}>{r.company ? <span className="tm-clip" title={r.company} style={{ maxWidth: 200 }}>{r.company}</span> : <NotProvided />}</td>
                           <td style={td}><StatusBadge label={r.status} /></td>
-                          <td style={td}><StatusBadge label={r.stage} /></td>
+                          <td style={td}><StageBadge stage={r.stage} /></td>
                           <td style={td} className="tm-num">{r.budget == null ? <NotProvided /> : money(r.budget)}</td>
                           <td style={td} onClick={(e) => e.stopPropagation()}>{r.collection ? (
                               <CollectionPill req={r as MvpRequirement & { collection: NonNullable<MvpRequirement['collection']> }} onOpen={() => flow.view(r)} onAssess={() => flow.assess(r)} onAdd={() => flow.add(r)} onUpdate={() => flow.update(r)} />

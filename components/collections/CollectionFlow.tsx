@@ -1,7 +1,8 @@
 // The Collection experience, shared by Transaction Manager (Requirements) and License Administrator (License Tracker).
 // A collection always belongs to a requirement; both pages use these same pieces, so creating, viewing,
 // assessing, adding a space and updating behave identically wherever they start.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MapPin, DollarSign, Users, ArrowRight, Plus } from 'lucide-react';
 import { toast } from '../ui/toast';
 import { capacityBand, realCollectionFor } from '../data/collectionAgent';
@@ -26,6 +27,26 @@ export function CollectionPill({ req, onOpen, onAssess, onAdd, onUpdate }: { req
   const status = quickStatus(req);
   const [show, setShow] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const pillRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  /** The popover is portalled and fixed, so table scrollers and sticky toolbars can't clip or cover it.
+   *  It opens above the pill, or below when there isn't room above. */
+  const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (!show) { setPos(null); return; }
+    const place = () => {
+      const b = pillRef.current?.getBoundingClientRect();
+      const h = popRef.current?.offsetHeight ?? 320;
+      if (!b) return;
+      const above = b.top - h - 8 >= 8;
+      const left = Math.min(Math.max(b.left + b.width / 2, 138), window.innerWidth - 138);
+      setPos({ left, top: above ? b.top : b.bottom, above });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [show]);
   const needsUpdate = !!status && status.changes.length > 0;
   /** Every action closes the popover first, so it isn't left hanging open behind the modal or after it closes. */
   const act = (fn: () => void) => () => { clearTimeout(timer.current); setShow(false); fn(); };
@@ -45,14 +66,16 @@ export function CollectionPill({ req, onOpen, onAssess, onAdd, onUpdate }: { req
       onMouseMove={() => { if (!show && Date.now() >= pillHoverBlockedUntil) setShow(true); }}
       onMouseLeave={() => { timer.current = setTimeout(() => setShow(false), 120); }}
       onFocus={() => { clearTimeout(timer.current); setShow(true); }}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setShow(false); }}
+      onBlur={(e) => { const t = e.relatedTarget as Node | null; if (!e.currentTarget.contains(t) && !popRef.current?.contains(t)) setShow(false); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && show) { e.stopPropagation(); setShow(false); } }}
     >
-      <button type="button" className="tm-pill" onClick={onOpen} aria-expanded={show} aria-label={`${c.name}: ${c.totalSpaces} spaces. Open collection`}>
+      <button ref={pillRef} type="button" className="tm-pill" onClick={onOpen} aria-expanded={show} aria-label={`${c.name}: ${c.totalSpaces} spaces. Open collection`}>
         {c.totalSpaces} spaces
       </button>
-      {show && (
-      <div style={{ position: 'absolute', left: '50%', bottom: '100%', transform: 'translateX(-50%)', paddingBottom: 6, zIndex: 40, whiteSpace: 'normal' }}>
+      {show && createPortal(
+      <div ref={popRef} className="ls ls-compact"
+        style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top ?? 0, transform: `translate(-50%, ${pos?.above === false ? '0' : '-100%'})`,
+          padding: pos?.above === false ? '6px 0 0' : '0 0 6px', zIndex: 60, whiteSpace: 'normal', visibility: pos ? 'visible' : 'hidden' }}>
       <div className="tm-pop">
         <div className="tm-pop__sec">
           <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ls-text-heading)' }}>{c.name}</div>
@@ -67,13 +90,13 @@ export function CollectionPill({ req, onOpen, onAssess, onAdd, onUpdate }: { req
         </div>
         <div className="tm-pop__sec" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 0 }}>
           {([['Saved', c.saved], ['Shortlisted', c.shortlisted]] as const).map(([l, n], i) => (
-            <div key={l} style={{ padding: '8px 12px', borderLeft: i ? '1px solid var(--ls-border-hairline)' : undefined }}>
+            <div key={l} style={{ padding: '12px 16px', borderLeft: i ? '1px solid var(--ls-border-hairline)' : undefined }}>
               <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--ls-text-heading)', fontVariantNumeric: 'tabular-nums' }}>{n}</div>
               <div className="tm-meta">{l}</div>
             </div>
           ))}
         </div>
-        <div className="tm-pop__sec" style={{ display: 'grid', gap: 8, padding: 12 }}>
+        <div className="tm-pop__sec" style={{ display: 'grid', gap: 8, padding: 16 }}>
           <button type="button" onClick={act(onOpen)} className="ls-btn ls-btn--primary" style={{ width: '100%' }}>
             View collection <ArrowRight aria-hidden="true" />
           </button>
@@ -84,7 +107,7 @@ export function CollectionPill({ req, onOpen, onAssess, onAdd, onUpdate }: { req
           </div>
         </div>
       </div>
-      </div>
+      </div>, document.body
       )}
     </div>
   );

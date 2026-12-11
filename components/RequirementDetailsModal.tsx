@@ -434,7 +434,9 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent size="lg" className="p-0" style={{ height: 'min(92vh, 900px)' }}>
+      {/* Opening focuses the dialog itself, not the first tab, so no focus ring shows until the keyboard is used. */}
+      <DialogContent size="lg" className="p-0" style={{ height: 'min(92vh, 900px)' }}
+        onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }}>
         {/* One size on every tab, so the header and tabs never move. */}
         <DialogHeader className="tm-head-tabs">
           <div className="tm-head-row">

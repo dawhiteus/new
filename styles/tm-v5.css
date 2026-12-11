@@ -93,7 +93,7 @@
 /* Underline tabs inside a modal header */
 .tm-dlg-tabs { padding: 0 24px; flex: none; overflow-x: auto; scrollbar-width: none; }
 .tm-dlg-tabs.ls-tabs button { white-space: nowrap; font-size: 14px; }
-.tm-dlg-tabs.ls-tabs button:focus-visible { outline: var(--ls-focus-ring); outline-offset: -3px; }
+.tm-dlg-tabs.ls-tabs button:focus-visible { outline: var(--ls-focus-ring); outline-offset: -2px; border-radius: 6px; }
 .ls-dlg__head.tm-head-tabs { border-bottom: 0; padding-bottom: 8px; }
 .tm-head-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
@@ -140,8 +140,9 @@
 
 /* Popover on the collection pill */
 .tm-pop { width: 260px; background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-md); box-shadow: var(--ls-shadow-float); font-family: var(--ls-font); color: var(--ls-text-body); }
-.tm-pop__sec { padding: 10px 12px; border-top: 1px solid var(--ls-border-hairline); }
-.tm-pop__sec:first-child { border-top: 0; padding-top: 12px; }
+.tm-pop__sec { padding: 12px 16px; border-top: 1px solid var(--ls-border-hairline); }
+.tm-pop__sec:first-child { border-top: 0; padding-top: 16px; }
+.tm-pop__sec:first-child > * + * { margin-top: 2px; }
 .tm-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--ls-radius-pill); background: var(--ls-ocean-100); color: var(--ls-ocean-600); border: 0; font: 600 12px/1 var(--ls-font); white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
 .tm-pill:hover { background: var(--ls-ocean-200); }
 .tm-pill:focus-visible { outline: var(--ls-focus-ring); outline-offset: 2px; }

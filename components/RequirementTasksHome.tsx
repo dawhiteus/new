@@ -1,5 +1,5 @@
 import { PageHeader } from './PageHeader';
-import { SelectFilter, Pager, StatusBadge, thList, tdList } from './wm/ds';
+import { SelectFilter, Pager, StatusBadge, StageBadge, thList, tdList } from './wm/ds';
 import React, { useMemo, useState } from 'react';
 import { CheckSquare, ArrowUp, ArrowUpDown, MoreHorizontal, AlertCircle, UserPlus } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogBody, DialogFooter } from './ui/dialog';
@@ -185,7 +185,7 @@ export function RequirementTasksHome() {
                 ) : visible.map((t) => (
                   <tr key={`${t.reqId}-${t.id}`} className="tm-tr" onClick={() => openEdit(t)}>
                     <td style={{ ...td, paddingLeft: 20, fontWeight: 600, color: 'var(--ls-text-heading)' }}><span className="tm-clip" title={t.reqName} style={{ maxWidth: 200 }}>{t.reqName}</span></td>
-                    <td style={td}><StatusBadge label={t.stage} /></td>
+                    <td style={td}><StageBadge stage={t.stage} /></td>
                     <td style={td}><span className="tm-clip" title={t.name} style={{ maxWidth: 280 }}>{t.name}</span></td>
                     <td style={td}>{t.dueDate ? fmtDate(t.dueDate) : <span className="tm-muted">No date</span>}</td>
                     <td style={td} onClick={(e) => { if (!t.assignee) e.stopPropagation(); }}>

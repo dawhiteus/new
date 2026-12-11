@@ -111,6 +111,25 @@ const TONES: Record<string, Tone> = {
 };
 export const toneFor = (label: string): Tone => TONES[label.trim().toLowerCase()] ?? 'slate';
 
+/** Pipeline stage pill: one Ocean ramp that deepens as a requirement moves on (matches the board's
+ *  column chips), so stages read apart at a glance without a rainbow. Status (Active, At risk) stays
+ *  a separate badge with its own status colours. */
+const STAGE_PILL: Record<string, [string, string]> = {
+  intake: ['#EEF2F5', '#4E5D68'],
+  evaluation: ['#E7EFF4', '#00609C'],
+  proposal: ['#B8D2E3', '#004369'],
+  contracting: ['#80B0CE', '#00293A'],
+  execution: ['#00293A', '#FFFFFF'],
+};
+export function StageBadge({ stage }: { stage: string }) {
+  const c = STAGE_PILL[stage.trim().toLowerCase()];
+  if (!c) return <StatusBadge label={stage} />;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 10px', borderRadius: 9999, background: c[0], color: c[1],
+      font: `600 12px/1 ${FONT}`, whiteSpace: 'nowrap' }}>{stage}</span>
+  );
+}
+
 /** Status / stage badge: tinted, 12 / 600, tone picked from the label. */
 export function StatusBadge({ label, tone }: { label: string; tone?: Tone }) {
   return <Badge tone={tone ?? toneFor(label)} style={{ padding: '1px 10px' }}>{label}</Badge>;
