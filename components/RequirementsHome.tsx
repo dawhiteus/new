@@ -13,7 +13,7 @@ import { realCollectionFor } from './data/collectionAgent';
 import { quickStatus, addSpace, applyUpdate, ensureBasis, shortlistCount, assess as assessReq } from './data/assessmentAgent';
 import { RequirementDetailsModal } from './RequirementDetailsModal';
 import { useSearchParams } from 'react-router-dom';
-import { readHubOrigin, formatVerdict, formatPurpose, formatUsd } from './hubOrigin';
+import { readHubOrigin, formatVerdict, formatPurpose, formatUsd, originToolLabel, isLeaseEventOrigin } from './hubOrigin';
 import { useRequirements } from './data/requirementsStore';
 import { useCollectionFlow, CollectionPill, withRealCollectionUrl } from './collections/CollectionFlow';
 import { TrackerSummary, ViewTabs, StageBoard, DatesTimeline, attentionOf, VIEW_FRAME_H, type Attention, type TrackerView } from './requirements/RequirementViews';
@@ -149,7 +149,13 @@ export function RequirementsHome() {
       const seats = parseInt(p.get('seats') ?? '', 10) || 0;
       const today = new Date().toISOString().slice(0, 10);
       const dispDate = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-      const summary = [
+      const tool = originToolLabel(o.source);
+      const leaseEvent = isLeaseEventOrigin(o.source);
+      const summary = leaseEvent ? [
+        o.baselineAnnualSpend != null && `Current lease: ${formatUsd(o.baselineAnnualSpend)}/yr`,
+        seats > 0 && `Right-sized to ${seats} seats`,
+        o.annualNetSaving != null && `Annual saving: ${formatUsd(o.annualNetSaving)}/yr`,
+      ].filter(Boolean) as string[] : [
         o.verdict && `Verdict: ${formatVerdict(o.verdict)}`,
         o.hubPurpose && `Hub purpose: ${formatPurpose(o.hubPurpose)}`,
         o.hvsScore != null && `HVS score: ${o.hvsScore}`,
@@ -158,7 +164,7 @@ export function RequirementsHome() {
       ].filter(Boolean) as string[];
       incoming = {
         id: `hub-${reqId}`,
-        name: `${city} Hub`,
+        name: leaseEvent ? `${city} Lease Event` : `${city} Hub`,
         company,
         status: 'Active',
         stage: 'Intake',
@@ -178,7 +184,7 @@ export function RequirementsHome() {
           configuration: o.configuration === 'Collection of spaces' ? 'Collection of spaces' : 'Single space',
           tasks: defaultTasks('Intake'),
           team: defaultTeam(),
-          events: [{ id: `e-${Date.now()}`, type: 'created', title: 'Requirement Created', description: `${city} Hub requirement originated from Workplace Strategist (Hub Locator) for ${company}.`, date: dispDate, actor: CURRENT_USER_EMAIL }],
+          events: [{ id: `e-${Date.now()}`, type: 'created', title: 'Requirement Created', description: `${leaseEvent ? `${city} lease event` : `${city} Hub`} requirement originated from Workplace Strategist (${tool}) for ${company}.`, date: dispDate, actor: CURRENT_USER_EMAIL }],
           notes: summary.length ? [{ author: 'Workplace Strategist', date: dispDate, text: summary.join(' · ') }] : [],
         },
         origin: { source: o.source, reqId, backUrl: o.backUrl, seen: false, summary },
@@ -196,7 +202,7 @@ export function RequirementsHome() {
       // so the new requirement is the highlighted first row. The saved view preference is left alone.
       setViewRaw('table'); setSort({ key: 'lastUpdated', dir: 'desc' }); setPage(1);
       setStatusFilter(''); setStageFilter(''); setCityFilter(''); setFlag(null);
-      toast.success(`Requirement ${incoming.origin!.reqId} created from Hub Locator.`);
+      toast.success(`Requirement ${incoming.origin!.reqId} created from ${originToolLabel(incoming.origin!.source)}.`);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -1,4 +1,5 @@
 import { quickStatus, lastRun, assess as assessReq } from './data/assessmentAgent';
+import { originToolLabel } from './hubOrigin';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogBody, DialogFooter } from './ui/dialog';
 import { Sparkles, Copy, Bot, AlertCircle, ArrowLeft } from 'lucide-react';
@@ -301,8 +302,8 @@ export function RequirementDetailsModal({ requirement, isOpen, onClose, onSave, 
       {requirement.origin && (
         // Where the requirement came from is a fact that doesn't change: a meta line, not a coloured callout (v5.2 Callouts).
         <p className="tm-meta" style={{ margin: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px' }}>
-          <span>From Workplace Strategist (Hub Locator) · {requirement.origin.reqId}{requirement.origin.summary.length > 0 ? ` · ${requirement.origin.summary.join(' · ')}` : ''}</span>
-          {requirement.origin.backUrl && <a className="tm-linkbtn" href={requirement.origin.backUrl}><ArrowLeft aria-hidden="true" />Back to Hub Locator</a>}
+          <span>From Workplace Strategist ({originToolLabel(requirement.origin.source)}) · {requirement.origin.reqId}{requirement.origin.summary.length > 0 ? ` · ${requirement.origin.summary.join(' · ')}` : ''}</span>
+          {requirement.origin.backUrl && <a className="tm-linkbtn" href={requirement.origin.backUrl}><ArrowLeft aria-hidden="true" />Back to {originToolLabel(requirement.origin.source)}</a>}
         </p>
       )}
 

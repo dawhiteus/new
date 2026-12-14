@@ -4,7 +4,7 @@ import { Button } from './ui/button';
 import { toast } from './ui/toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import { Input } from './ui/input';
-import { HubOrigin, readHubOrigin, loadOriginated, saveOriginated } from './hubOrigin';
+import { HubOrigin, readHubOrigin, loadOriginated, saveOriginated, originToolLabel } from './hubOrigin';
 import {
   Search,
   Plus,
@@ -1297,7 +1297,7 @@ function DealRow({
         </div>
         {deal.origin && (
           <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'Inter, sans-serif', marginTop: '3px' }}>
-            Originated from Hub Locator
+            Originated from {originToolLabel(deal.origin.source)}
             {deal.origin.hvsScore != null && ` · HVS ${deal.origin.hvsScore}`}
             {deal.origin.seats != null && ` · ${deal.origin.seats} seats`}
           </div>

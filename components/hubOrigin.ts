@@ -92,6 +92,18 @@ export function formatPurpose(p?: string): string | undefined {
   return p.toLowerCase().split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 }
 
+/** The Workplace Strategist tool a requirement was originated from. */
+export function originToolLabel(source?: string): string {
+  if (source === 'portfolio-compiler') return 'Portfolio Compiler';
+  if (source === 'scenario-modeler') return 'Scenario Modeler';
+  return 'Hub Locator';
+}
+
+/** A Portfolio Compiler origination is a lease event (renewal or replacement), not a new hub. */
+export function isLeaseEventOrigin(source?: string): boolean {
+  return source === 'portfolio-compiler';
+}
+
 export function formatUsd(v?: number): string | undefined {
   return v == null ? undefined : `$${Math.round(v).toLocaleString()}`;
 }

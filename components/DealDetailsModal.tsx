@@ -65,7 +65,7 @@ import {
 import { MessagingThread } from './MessagingThread';
 import { DealTeamSection, TeamMember, sampleTeamMembers } from './DealTeamSection';
 import { SpaceSourcing } from './SpaceSourcing';
-import { HubOrigin, formatVerdict, formatPurpose, formatUsd } from './hubOrigin';
+import { HubOrigin, formatVerdict, formatPurpose, formatUsd, originToolLabel, isLeaseEventOrigin } from './hubOrigin';
 
 interface Deal {
   id: string;
@@ -2817,8 +2817,8 @@ function HubOriginPanel({ deal, origin }: { deal: Deal; origin: HubOrigin }) {
     ['Hub purpose', formatPurpose(origin.hubPurpose)],
     ['Est. hub cost', origin.estMonthlyCost != null ? `${formatUsd(origin.estMonthlyCost)}/mo` : undefined],
     ['Rate per seat', origin.ratePerSeat != null ? `${formatUsd(origin.ratePerSeat)}/seat/mo` : undefined],
-    ['Current flex spend', origin.baselineAnnualSpend != null ? `${formatUsd(origin.baselineAnnualSpend)}/yr` : undefined],
-    ['Net saving', origin.annualNetSaving != null ? `${formatUsd(origin.annualNetSaving)}/yr` : undefined],
+    [isLeaseEventOrigin(origin.source) ? 'Current lease cost' : 'Current flex spend', origin.baselineAnnualSpend != null ? `${formatUsd(origin.baselineAnnualSpend)}/yr` : undefined],
+    [isLeaseEventOrigin(origin.source) ? 'Annual saving' : 'Net saving', origin.annualNetSaving != null ? `${formatUsd(origin.annualNetSaving)}/yr` : undefined],
     ['Payback', origin.paybackMonths != null ? `${origin.paybackMonths} months` : undefined],
     ['Configuration', origin.configuration],
   ];
@@ -2829,10 +2829,12 @@ function HubOriginPanel({ deal, origin }: { deal: Deal; origin: HubOrigin }) {
       <div className="flex items-start justify-between gap-3" style={{ marginBottom: '10px' }}>
         <div>
           <div style={{ fontSize: '14px', fontWeight: 600, color: '#065F46', fontFamily: 'Inter, sans-serif' }}>
-            Originated from Hub Locator
+            Originated from {originToolLabel(origin.source)}
           </div>
           <div style={{ fontSize: '12px', color: '#047857', fontFamily: 'Inter, sans-serif' }}>
-            Workplace Strategist identified a dedicated hub opportunity in {market}
+            {isLeaseEventOrigin(origin.source)
+              ? <>Workplace Strategist identified a lease event in {market}</>
+              : <>Workplace Strategist identified a dedicated hub opportunity in {market}</>}
             {origin.provenance === 'demonstration' ? ' (demonstration data)' : ''}.
           </div>
         </div>
@@ -2843,7 +2845,7 @@ function HubOriginPanel({ deal, origin }: { deal: Deal; origin: HubOrigin }) {
             rel="noopener noreferrer"
             style={{ fontSize: '12px', fontWeight: 600, color: '#047857', whiteSpace: 'nowrap', fontFamily: 'Inter, sans-serif' }}
           >
-            Back to Hub Locator ↗
+            Back to {originToolLabel(origin.source)} ↗
           </a>
         )}
       </div>
