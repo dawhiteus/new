@@ -1538,3 +1538,14 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-pillbar:focus-within .mk-pillbar__seg:hover:not(:focus-within) { background: rgba(0, 41, 58, .05); }
 .mk-pillbar__seg:focus-within { background: var(--ls-surface-card); box-shadow: 0 2px 10px rgba(0, 41, 58, .14); }
 .mk-pillbar:focus-within .mk-pillbar__seg::before { opacity: 0; }
+
+/* Search bar shape, matched to the public home page search: a rounded rectangle (radius-lg)
+   with rounded-rectangle fields (radius-md) and a rectangular blue button. */
+.mk-pillbar { border-radius: var(--ls-radius-lg); padding: 8px; }
+.mk-pillbar__seg { border-radius: var(--ls-radius-md); }
+.mk-pillbar__seg + .mk-pillbar__seg::before { top: 12px; bottom: 12px; }
+.mk-pillbar__go { height: 56px; min-width: 56px; margin-left: 8px; padding: 0 28px; border-radius: var(--ls-radius-md); font-size: 16px; }
+.mk-pillbar.is-compact { padding: 6px; }
+.mk-pillbar.is-compact .mk-pillbar__go { height: 46px; min-width: 46px; margin-left: 6px; }
+.mk-pillbar .mk-stepper button { border-radius: 8px; }
+.mk-pillsum { border-radius: var(--ls-radius-lg); }
