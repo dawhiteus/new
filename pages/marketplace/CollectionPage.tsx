@@ -39,7 +39,7 @@ export function CollectionPage() {
   const store = useStore();
   const { collections, moveInCollection, removeFromCollection, setSpaceNote, renameCollection, deleteCollection, setCollectionDescription, openListing, openCheckout } = store;
   const toast = useToast();
-  const [view, setView] = useState<'list' | 'grid'>('grid'); // photo cards first; the table stays one click away
+  const [view, setView] = useState<'list' | 'grid'>(() => (window.innerWidth < 768 ? 'grid' : 'list')); // the table compares and moves best; phones get cards
   const [hover, setHover] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<CollectionSection | null>(null);
@@ -169,7 +169,7 @@ export function CollectionPage() {
                           ? <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => moveTo(s.id, 'favorites')}><BookmarkPlus /> Add</button>
                           : sec.id === 'favorites'
                             ? <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => moveTo(s.id, 'shortlist')}><ArrowUpToLine /> Shortlist</button>
-                            : null}
+                            : <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openCheckout(s.id)}>{s.unit === 'month' ? 'Request' : 'Book it now'}</button>}
                         {rowMenu(s)}
                       </td>
                     </tr>
@@ -189,6 +189,7 @@ export function CollectionPage() {
                   onDragOver={(e) => { if (drag && drag !== s.id) e.preventDefault(); }}
                   onDrop={(e) => { e.preventDefault(); e.stopPropagation(); drop(sec.id, i); }}
                   onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
+                  <span className="mk-cs__cardgrip" aria-hidden="true" title="Drag to move"><GripVertical /></span>
                   <Photo src={s.photos[0]} className="mk-cs__cardimg" label={`${s.name} at ${v.name}`} />
                   <div className="mk-cs__cardbody">
                     <div className="mk-cs__cardtop"><b>{priceLabel(s)}</b>{profile ? matchCell(s) : <span className="mk-cs__rate"><Star aria-hidden="true" /> {ratingText(s.rating)}</span>}</div>
@@ -222,7 +223,7 @@ export function CollectionPage() {
   }).filter(Boolean) as { t: SpaceType; low: number; mid: number; high: number; mine: number[]; unit: string }[];
 
   return (
-    <div className="mk-colpage">
+    <div className={`mk-colpage${drag ? ' is-dragging' : ''}`}>
       <div className="mk-colpage__map">
         <MapView spaces={all} activeId={hover} onHover={setHover} onSelect={openListing} />
         <button type="button" className="mk-tc__tool mk-colpage__back" onClick={() => navigate('/marketplace/collections')} aria-label="All collections"><ChevronLeft /></button>
@@ -260,6 +261,7 @@ export function CollectionPage() {
           ) : (
             <p className="mk-colbar__profile"><Target aria-hidden="true" /> <button type="button" className="mk-textbtn" onClick={() => setProfileOpen(true)}>Add a search profile</button> to see at a glance which spaces match best.</p>
           )}
+          <p className="ls-meta mk-cs__hint mk-hide-phone"><GripVertical aria-hidden="true" /> Drag a space between sections, or use its <MoreHorizontal aria-label="More" /> menu</p>
           <div className="ls-segmented" role="group" aria-label="View">
             <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List /> List</button>
             <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid /> Grid</button>

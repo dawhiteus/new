@@ -1451,23 +1451,19 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-col.mk-col--new { border: 1.5px dashed var(--ls-border-line); border-radius: 14px; min-height: 0; aspect-ratio: 16 / 10; }
 .mk-col.mk-col--new:hover { border-color: var(--ls-ocean-500); background: var(--ls-surface-wash); }
 
-.mk-cs { border: 0; border-radius: 12px; background: none; }
-.mk-cs + .mk-cs { border-top: 1px solid var(--ls-border-hairline); border-radius: 0; padding-top: 12px; }
-.mk-cs.is-over { box-shadow: 0 0 0 2px var(--ls-ocean-500); border-radius: 12px; }
-.mk-cs__head { padding: 16px 0; }
-.mk-cs__title { font-size: 19px; }
-.mk-cs__grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 24px; padding: 0 0 28px; }
-.mk-cs__card { border: 0; border-radius: 0; overflow: visible; background: none; }
-.mk-cs__cardimg { height: auto; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; transition: box-shadow var(--ls-motion-color); }
-.mk-cs__card:hover .mk-cs__cardimg, .mk-cs__card.is-hover .mk-cs__cardimg { box-shadow: var(--ls-shadow-float); }
-.mk-cs__cardbody { padding: 12px 2px 0; gap: 4px; }
-.mk-cs__cardtop { width: 100%; }
-.mk-cs__cardtop b { font-size: 16px; }
-.mk-cs__vname { font: 600 16px/1.35 var(--ls-font); color: var(--ls-text-heading); text-decoration: none; }
-.mk-cs__vname:hover { text-decoration: underline; }
-.mk-cs__cardnote { font-size: 14px; padding: 8px 12px; border-radius: 10px; margin-top: 4px; }
-.mk-cs__tablewrap { padding: 0 0 24px; }
-.mk-cs .mk-cs__drop { margin: 0 0 24px; }
+/* A collection's spaces sit in three framed panels (Shortlist, Favorites, Recommended)
+   so each reads as a place a space can be moved to. While a space is dragged, every
+   panel shows a dashed edge, and the one under the pointer turns ocean. */
+.mk-cs + .mk-cs { margin-top: 0; }
+.mk-cs--shortlist { border-color: var(--ls-ocean-200); }
+.mk-cs--shortlist .mk-cs__head { background: var(--ls-surface-wash); border-radius: var(--ls-radius-lg) var(--ls-radius-lg) 0 0; }
+.mk-colpage.is-dragging .mk-cs { border-style: dashed; border-color: var(--ls-border-control); }
+.mk-colpage.is-dragging .mk-cs.is-over { border-style: solid; border-color: var(--ls-ocean-500); background: var(--ls-selected-ground); }
+.mk-cs__card { position: relative; }
+.mk-cs__cardgrip { position: absolute; top: 8px; left: 8px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,.92); color: var(--ls-text-secondary); box-shadow: 0 1px 3px rgba(0,41,58,.18); pointer-events: none; }
+.mk-cs__cardgrip svg { width: 16px; height: 16px; }
+.mk-cs__hint { display: inline-flex; align-items: center; gap: 6px; }
+.mk-cs__hint svg { width: 15px; height: 15px; color: var(--ls-text-muted); }
 
 /* ---------- Messages (design review step 4) ----------
    No outer frame: two panes on white that fill the page under the heading. */
@@ -1549,3 +1545,25 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-pillbar.is-compact .mk-pillbar__go { height: 46px; min-width: 46px; margin-left: 6px; }
 .mk-pillbar .mk-stepper button { border-radius: 8px; }
 .mk-pillsum { border-radius: var(--ls-radius-lg); }
+.mk-colbar { row-gap: 8px; }
+@media (max-width: 767px) { .mk-cs__hint { display: none; } }
+/* The three tables share one set of column widths so prices and ratings line up down the page. */
+.mk-cs__table { table-layout: fixed; width: 100%; min-width: 1000px; }
+.mk-cs__table th:nth-child(1) { width: 36px; }
+.mk-cs__table th:nth-child(3) { width: 21%; }
+.mk-cs__table th.is-num { width: 96px; }
+.mk-cs__table th:nth-last-child(2) { width: 150px; }
+.mk-cs__table th:last-child { width: 168px; }
+.mk-cs__table td { overflow: hidden; text-overflow: ellipsis; }
+.mk-cs__table td.mk-cs__actions { overflow: visible; }
+.mk-cs__venue > span, .mk-cs__vname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-cs__venue small { max-width: none; white-space: nowrap; }
+.mk-cs__hint { margin-left: auto; }
+.mk-cs__table th:nth-child(3) { width: 17%; }
+.mk-cs__table th:nth-child(4), .mk-cs__table th:nth-child(7) { width: 84px; }
+.mk-cs__table th:nth-child(5) { width: 124px; }
+.mk-cs__table th:nth-last-child(2) { width: 140px; }
+.mk-cs__table th:last-child { width: 156px; }
+.mk-cs__table th:last-child { width: 184px; }
+.mk-cs__table td.mk-cs__actions { white-space: nowrap; padding-right: 12px; }
+@media (max-width: 767px), (hover: none) { .mk-cs__cardgrip { display: none; } }
