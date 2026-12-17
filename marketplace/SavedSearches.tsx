@@ -49,11 +49,11 @@ export function SaveSearch() {
   return (
     <>
       <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" aria-pressed={!!current} onClick={() => setOpen(true)}>
-        {current ? <BellRing aria-hidden="true" /> : <Bell aria-hidden="true" />} {current ? 'Saved' : 'Save search'}
+        {current ? <BellRing aria-hidden="true" /> : <Bell aria-hidden="true" />} {current ? 'Search saved' : 'Save search'}
       </button>
       {savedSearches.length > 0 && (
         <Menu label="Saved searches" align="end" triggerClass="ls-btn ls-btn--ghost ls-btn--sm"
-          trigger={<>Saved searches ({savedSearches.length}){fresh > 0 && <span className="mk-count" aria-label={`${fresh} new spaces`}>{fresh}</span>} <ChevronDown aria-hidden="true" /></>}
+          trigger={<>Saved ({savedSearches.length}){fresh > 0 && <span className="mk-count" aria-label={`${fresh} new spaces`}>{fresh}</span>} <ChevronDown aria-hidden="true" /></>}
           items={[
             { heading: true, label: 'Run a saved search' },
             ...savedSearches.map(x => ({ label: x.fresh ? `${x.name} (${x.fresh} new)` : x.name, checked: x === current, onSelect: () => runSavedSearch(x.id) })),

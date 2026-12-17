@@ -4,7 +4,7 @@ import { DayStrip, VenueCalendar } from './VenueCalendar';
 import { Reviews } from './Reviews';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BadgeCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, ExternalLink, Heart, MapPin, MessageSquare, Share2, Users, Zap } from 'lucide-react';
+import { BadgeCheck, Building2, CalendarDays, Check, CheckCircle2, Clock, DoorOpen, ExternalLink, Heart, MapPin, MessageSquare, Share2, Users, Zap } from 'lucide-react';
 import { Dialog, Photo, Rating, Stepper, useToast } from './ui';
 import { MapView } from './MapView';
 import { PhotoGrid } from './Gallery';
@@ -37,7 +37,7 @@ const LENGTHS = [{ h: 1, label: '1 hour' }, { h: 2, label: '2 hours' }, { h: 4, 
 
 /** Meeting and event rooms: every room at the venue that fits the group, against the hours of the day.
  *  Your time is a band down the grid, so free rooms show at a glance. Click or drag along a row to pick a room and time. */
-export function VenueTimeline({ space, onRoom, anyRoom = false }: { space: Space; onRoom: (id: string) => void; /** Venue page: no room is current; a free hour opens that room. */ anyRoom?: boolean }) {
+export function VenueTimeline({ space, onRoom, anyRoom = false, dates = true }: { space: Space; onRoom: (id: string) => void; /** Venue page: no room is current; a free hour opens that room. */ anyRoom?: boolean; /** Off where a day strip above already picks the date. */ dates?: boolean }) {
   const { slot, setSlot } = useStore();
   const rooms = useMemo(() => SPACES
     .filter(s => s.venueId === space.venueId && s.unit === 'hour' && (s.id === space.id || s.capacity >= slot.people))
@@ -74,9 +74,9 @@ export function VenueTimeline({ space, onRoom, anyRoom = false }: { space: Space
   return (
     <div className="mk-tl">
       <div className="mk-tl__bar">
-        <div className="mk-chips mk-tl__dates" role="group" aria-label="Date">
+        {dates && <div className="mk-chips mk-tl__dates" role="group" aria-label="Date">
           {dayList(slot.date).map(d => <button key={d.value} type="button" className="ls-chip" aria-pressed={slot.date === d.value} onClick={() => setSlot({ date: d.value })}>{d.label}</button>)}
-        </div>
+        </div>}
         <div className="mk-chips" role="group" aria-label="How long">
           {LENGTHS.map(l => <button key={l.h} type="button" className="ls-chip" aria-pressed={len === l.h}
             onClick={() => { const a = Math.max(open, Math.min(slot.from, close - l.h)); setSlot({ from: a, to: Math.min(close, a + l.h) }); }}>{l.label}</button>)}
@@ -247,15 +247,13 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         <Rating value={space.rating} count={space.reviews} />
         <span><Users aria-hidden="true" /> Up to {space.capacity}</span>
         <span>{TYPE_LABEL[space.type]}</span>
-        {space.instant ? <span className="ls-badge ls-badge--info"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span> : <span className="ls-badge">Request to book</span>}
-        {venue.pro && <span className="ls-badge ls-badge--stage"><BadgeCheck aria-hidden="true" style={{ width: 12, height: 12 }} /> PRO</span>}
-        {isPreferred(venue.id) && <span className="ls-badge">Preferred by Northwind Labs</span>}
+        {space.instant ? <span><Zap aria-hidden="true" /> Instant book</span> : <span>Request to book</span>}
+        {venue.pro && <span><BadgeCheck aria-hidden="true" /> PRO venue</span>}
+        {isPreferred(venue.id) && <span><Building2 aria-hidden="true" /> Preferred by Northwind Labs</span>}
         {isNew(venue.id) && <span className="ls-badge">New</span>}
-        {isClosed(venue.id)
-          ? <span className="ls-status ls-status--danger">Not taking bookings</span>
-          : <span className="ls-status ls-status--success" title="Open status from the venue's LiquidSpace listing">Confirmed open</span>}
+        {isClosed(venue.id) && <span className="ls-status ls-status--danger">Not taking bookings</span>}
       </div>
-      {HOOD_LINE[venue.hood] && venue.city === 'San Francisco' && <p className="mk-hoodline"><MapPin aria-hidden="true" /> <b>{venue.hood}.</b> {HOOD_LINE[venue.hood]}</p>}
+      {HOOD_LINE[venue.hood] && venue.city === 'San Francisco' && <p className="mk-hoodline"><MapPin aria-hidden="true" /><span><b>{venue.hood}.</b> {HOOD_LINE[venue.hood]}</span></p>}
 
       <div className="mk-listing__actions">
         <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" aria-pressed={saved} onClick={() => { toggleSaved(space.id); toast({ tone: 'success', text: saved ? 'Removed from Saved' : 'Saved to Collections' }); }}>
@@ -271,7 +269,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
           {space.unit !== 'month' && <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => setCal(true)}><CalendarDays /> View calendar</button>}
         </div>
         {space.unit === 'hour' && <DayStrip space={space} />}
-        {space.unit === 'hour' ? <VenueTimeline space={space} onRoom={onRoom} /> : space.unit === 'day' ? <DayPicker space={space} /> : <OfficeTerms space={space} />}
+        {space.unit === 'hour' ? <VenueTimeline space={space} onRoom={onRoom} dates={false} /> : space.unit === 'day' ? <DayPicker space={space} /> : <OfficeTerms space={space} />}
         {space.unit !== 'month' && <VenueCalendar open={cal} onClose={() => setCal(false)} spaces={SPACES.filter(s => s.venueId === venue.id)} venueName={venue.name} />}
       </section>
 
@@ -285,7 +283,7 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
         <h3 className="mk-h3">What is included</h3>
         {!space.amenities.length && <p className="ls-meta" style={{ margin: '0 0 8px' }}>This space lists no amenities of its own. Across {venue.name}:</p>}
         <ul className="mk-amenities">
-          {amenitiesOf(space).map(a => <li key={a}>{a}</li>)}
+          {amenitiesOf(space).map(a => <li key={a}><Check aria-hidden="true" /> {a}</li>)}
         </ul>
       </section>
       )}
@@ -319,9 +317,10 @@ export function ListingContent({ space, inSheet = false }: { space: Space; inShe
 
       <section className="mk-section">
         <h3 className="mk-h3">Host</h3>
-        <div className="mk-host">
+        <div className="mk-host mk-host--card">
           <span className="ls-avatar">{venue.host.name.split(' ').map(p => p[0]).join('').slice(0, 2)}</span>
           <div><p className="ls-label" style={{ margin: 0 }}>{venue.host.name}</p><p className="ls-meta" style={{ margin: 0 }}>{venue.host.role} · {venue.host.replies}</p></div>
+          <Link className="ls-btn ls-btn--secondary ls-btn--sm" to="/marketplace/messages"><MessageSquare aria-hidden="true" /> Message host</Link>
         </div>
       </section>
 

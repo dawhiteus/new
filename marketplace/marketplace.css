@@ -1316,3 +1316,108 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-map .mk-pin--cluster { background: var(--ls-ocean-900); color: #fff; }
 .mk-map .mk-pin--cluster:hover, .mk-map .mk-pin--cluster.is-active { background: var(--ls-ocean-500); }
 .mk-map .mk-pin.is-dot { background: var(--ls-ocean-900); border: 4px solid #fff; }
+
+/* ---------- Home (design review step 3) ----------
+   Sections sit on the page, separated by space and a heading; only spaces and people are cards. */
+.mk-home { gap: 40px; }
+.mk-homehead { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+.mk-budgetmini { display: grid; gap: 6px; width: 280px; }
+.mk-budgetmini__fig { font: 400 14px/1.3 var(--ls-font); color: var(--ls-text-secondary); }
+.mk-budgetmini__fig b { font: 700 20px/1 var(--ls-font); color: var(--ls-text-heading); margin-right: 4px; }
+.mk-homesearch.is-open { margin-top: -16px; }
+.mk-homesearch.is-open .mk-quicktypes { padding-left: 20px; }
+.mk-homesec { display: grid; gap: 16px; }
+.mk-sechead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.mk-sechead > a, .mk-sechead__end > a { display: inline-flex; align-items: center; gap: 4px; color: var(--ls-text-link); font: 600 14px/1.3 var(--ls-font); text-decoration: none; white-space: nowrap; }
+.mk-sechead > a:hover, .mk-sechead__end > a:hover { text-decoration: underline; }
+.mk-sechead a svg { width: 14px; height: 14px; }
+.mk-sechead__end { display: flex; align-items: center; gap: 16px; }
+.mk-exploretabs { margin-bottom: 4px; }
+.mk-homecards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mk-next--open { grid-template-columns: 200px minmax(0, 1fr) auto; align-items: center; gap: 24px; }
+.mk-next--open .mk-next__img { height: 130px; border-radius: 14px; }
+.mk-next--open .mk-next__actions { margin-top: 0; }
+.mk-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-teamcards { display: grid; grid-auto-flow: column; grid-auto-columns: 232px; gap: 16px; overflow-x: auto; padding: 2px 2px 12px; scroll-snap-type: x mandatory; }
+.mk-teamcard { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--ls-border-line); border-radius: 14px; scroll-snap-align: start; background: var(--ls-surface-card); }
+.mk-teamcard__day { font: 600 12px/1 var(--ls-font); letter-spacing: .06em; text-transform: uppercase; color: var(--ls-text-muted); }
+.mk-teamcard__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mk-teamcard__who b { font: 600 15px/1.3 var(--ls-font); color: var(--ls-text-heading); }
+.mk-teamcard .mk-meta-line { min-width: 0; }
+.mk-teamcard__join { justify-self: start; margin-top: 4px; }
+@media (max-width: 1100px) { .mk-homecards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk-next--open { grid-template-columns: 160px minmax(0, 1fr); } .mk-next--open .mk-next__actions { grid-column: 1 / -1; } }
+@media (max-width: 767px) {
+  .mk-home { gap: 32px; }
+  .mk-budgetmini { width: 100%; }
+  .mk-homesearch.is-open { margin-top: -8px; }
+  .mk-homesearch.is-open .mk-quicktypes { padding-left: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .mk-homecards { grid-template-columns: minmax(0, 1fr); }
+  .mk-next--open { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .mk-next--open .mk-next__img { height: 96px; }
+  .mk-next--open .mk-next__name { font-size: 16px; }
+  .mk-sechead__end .ls-btn span, .mk-sechead__end .ls-btn { white-space: nowrap; }
+}
+
+/* ---------- Search page (design review step 3) ----------
+   The search bar, space types and Filters share one band; the results tools are one quiet row. */
+.mk-search__top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 24px; border-bottom-color: var(--ls-border-hairline); }
+.mk-search__top .mk-pillbar { flex: 1 1 560px; }
+.mk-search__top .mk-toolbar { flex: none; flex-wrap: nowrap; gap: 8px; }
+.mk-filters-btn { gap: 6px; }
+.mk-show-phone { display: none; }
+.mk-results__head { margin-bottom: 16px; }
+.mk-results__tools { gap: 2px; flex-wrap: nowrap; }
+.mk-results__tools .ls-btn { color: var(--ls-text-secondary); }
+@media (max-width: 767px) {
+  .mk-show-phone { display: inline; }
+  .mk-search__top { padding: 12px 16px; }
+  .mk-search__top .mk-pillbar, .mk-search__top .mk-pillsum { flex: 1 1 100%; }
+  .mk-search__top .mk-toolbar { flex: 1 1 100%; min-width: 0; }
+  .mk-search__top .mk-types { flex: 1 1 auto; min-width: 0; }
+  .mk-results__head { display: grid; gap: 4px; }
+  .mk-results__tools { flex-wrap: nowrap; margin-left: -10px; }
+}
+
+/* ---------- Listing and venue pages (design review step 3) ----------
+   A taller gallery, facts as one quiet line, roomier sections, ticks for amenities, the host as a card. */
+.mk-spacepage .ls-crumbs, .mk-venuepage .ls-crumbs { font-size: 13px; }
+.mk-spacehead .ls-page-title, .mk-venuehead .ls-page-title { font-size: 30px; letter-spacing: -.015em; }
+.mk-gallery { height: 420px; border-radius: 16px; gap: 6px; }
+.mk-listing.is-sheet .mk-gallery { height: 300px; }
+.mk-listing__facts { gap: 6px 18px; font: 400 15px/1.4 var(--ls-font); color: var(--ls-text-body); }
+.mk-listing__facts svg { width: 16px; height: 16px; color: var(--ls-text-secondary); }
+.mk-listing__actions .ls-btn--secondary { border-color: var(--ls-border-line); }
+.mk-section { padding: 32px 0; }
+.mk-h3 { font-size: 19px; margin-bottom: 14px; }
+.mk-amenities { gap: 12px 24px; }
+.mk-amenities li { font: 400 15px/1.4 var(--ls-font); }
+.mk-amenities li::before { content: none; }
+.mk-amenities li svg { width: 18px; height: 18px; color: var(--ls-ocean-500); flex: none; }
+.mk-host--card { padding: 16px 20px; border: 1px solid var(--ls-border-line); border-radius: 14px; }
+.mk-host--card .ls-avatar { width: 48px; height: 48px; font-size: 16px; }
+.mk-host--card > div { flex: 1; min-width: 0; }
+.mk-minimap { border-radius: 14px; overflow: hidden; }
+.mk-venue__sub { margin-top: 8px; }
+.mk-sticky > .mk-panel, .mk-sticky > .mk-bookpanel { box-shadow: var(--ls-shadow-float); border-color: var(--ls-border-hairline); border-radius: 16px; }
+@media (max-width: 767px) {
+  .mk-gallery { height: 260px; border-radius: 12px; }
+  .mk-spacehead .ls-page-title, .mk-venuehead .ls-page-title { font-size: 24px; }
+  .mk-host--card { flex-wrap: wrap; }
+}
+.mk-hoodline { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font: 400 14px/1.45 var(--ls-font); color: var(--ls-text-secondary); }
+.mk-hoodline svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.mk-hoodline b { color: var(--ls-text-heading); font-weight: 600; }
+.mk-venue__when { margin: 8px 0 20px; }
+.mk-venue__rooms { margin-top: 40px; }
+.mk-venuegallery { margin-bottom: 8px; }
+.mk-venueside__price b { font-weight: 600; }
+.mk-venueside .mk-host { padding-top: 14px; border-top: 1px solid var(--ls-border-hairline); }
+.mk-quicktypes .ls-chip { white-space: nowrap; flex: none; }
+@media (max-width: 767px) {
+  .mk-sechead .mk-h2 { white-space: nowrap; }
+  .mk-sechead__end { gap: 12px; }
+  .mk-sechead__end .ls-btn { width: 36px; padding: 0; justify-content: center; }
+  .mk-spacepage .mk-spacehead { margin-bottom: 0; }
+  .mk-spacepage .mk-gallery { margin-top: -8px; }
+}
+@media (max-width: 767px) { .mk-homesearch.is-open .mk-quicktypes { scrollbar-width: none; } }

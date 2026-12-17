@@ -3,13 +3,13 @@ import { Reviews } from '../../marketplace/Reviews';
 import { VenueCalendar } from '../../marketplace/VenueCalendar';
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BadgeCheck, CalendarDays, ChevronRight, Clock, MapPin, MessageSquare, Share2 } from 'lucide-react';
+import { BadgeCheck, CalendarDays, Check, ChevronRight, Clock, MapPin, MessageSquare, Share2 } from 'lucide-react';
 import { PhotoGrid } from '../../marketplace/Gallery';
 import { VenueTimeline } from '../../marketplace/Listing';
 import { MapView } from '../../marketplace/MapView';
 import { ResultCard } from '../../marketplace/parts';
 import { whenLabel } from '../../marketplace/availability';
-import { TYPE_LABEL, money, spacesAt, venueById, venuePhotos, type SpaceType } from '../../marketplace/data';
+import { money, spacesAt, venueById, venuePhotos } from '../../marketplace/data';
 import { useStore } from '../../marketplace/store';
 import { Rating, useToast } from '../../marketplace/ui';
 
@@ -39,8 +39,7 @@ export default function VenuePage() {
   const rooms = hourly.filter(s => s.unit === 'hour');
   const list = tab === 'hourly' ? hourly : monthly;
   const from = (l: typeof spaces, unit: string) => { const p = l.filter(s => s.price > 0).map(s => s.price); return p.length ? `From ${money(Math.min(...p))} / ${unit}` : null; };
-  const types = Array.from(new Set(spaces.map(s => s.type))) as SpaceType[];
-  const long = venue.about.length > 320;
+    const long = venue.about.length > 320;
 
   return (
     <div className="mk-page mk-venuepage">
@@ -58,7 +57,7 @@ export default function VenuePage() {
           <div className="mk-listing__facts">
             <Rating value={venue.rating} count={venue.reviews} />
             <span>{spaces.length} {spaces.length === 1 ? 'space' : 'spaces'}</span>
-            {venue.pro && <span className="ls-badge ls-badge--stage"><BadgeCheck aria-hidden="true" style={{ width: 12, height: 12 }} /> PRO</span>}
+            {venue.pro && <span><BadgeCheck aria-hidden="true" /> PRO venue</span>}
           </div>
         </div>
         <div className="mk-listing__actions">
@@ -82,16 +81,16 @@ export default function VenuePage() {
                 </div>
               )}
             </div>
-            {tab === 'hourly' && rooms.length > 1 && (
-              <>
-                <h3 className="mk-h3">Rooms at your time</h3>
-                <VenueTimeline space={rooms[0]} onRoom={openListing} anyRoom />
-              </>
-            )}
             <p className="ls-meta mk-venue__when">{tab === 'monthly' ? 'Monthly desks and offices. The host confirms the start date and term.' : `Free times for ${whenLabel({ ...search, mode: 'hourly' })}.`}</p>
             <div className="mk-grid">
               {list.map(s => <ResultCard key={s.id} space={s} />)}
             </div>
+            {tab === 'hourly' && rooms.length > 1 && (
+              <>
+                <h3 className="mk-h3 mk-venue__sub mk-venue__rooms">Rooms at your time</h3>
+                <VenueTimeline space={rooms[0]} onRoom={openListing} anyRoom />
+              </>
+            )}
           </section>
 
           <section className="mk-section">
@@ -102,13 +101,9 @@ export default function VenuePage() {
 
           {venue.amenities.length > 0 && <section className="mk-section">
             <h3 className="mk-h3">What is included</h3>
-            <ul className="mk-amenities">{venue.amenities.map(a => <li key={a}>{a}</li>)}</ul>
+            <ul className="mk-amenities">{venue.amenities.map(a => <li key={a}><Check aria-hidden="true" /> {a}</li>)}</ul>
           </section>}
 
-          <section className="mk-section">
-            <h3 className="mk-h3">Space types</h3>
-            <ul className="mk-amenities">{types.map(t => <li key={t}>{TYPE_LABEL[t]}</li>)}</ul>
-          </section>
 
           <section className="mk-section">
             <h3 className="mk-h3">Location</h3>

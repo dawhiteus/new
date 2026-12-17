@@ -220,15 +220,10 @@ export default function SearchPage() {
               </button>
             ))}
           </div>
-          <div className="mk-chiprow" role="group" aria-label="Quick filters">
-            {quick.map(q => (
-              <button key={q.key} type="button" className="ls-chip" aria-pressed={!!filters[q.key]}
-                onClick={() => setFilters({ ...filters, [q.key]: !filters[q.key] })}>{q.label}</button>
-            ))}
-            <button type="button" className="ls-chip mk-filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-              <SlidersHorizontal aria-hidden="true" style={{ width: 16, height: 16 }} /> Filters{nf > 0 && <span className="mk-count">{nf}</span>}
-            </button>
-          </div>
+          {/* Instant book, budget, Preferred, PRO and Free live in Filters with the rest. */}
+          <button type="button" className="ls-chip mk-filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+            <SlidersHorizontal aria-hidden="true" style={{ width: 16, height: 16 }} /> Filters{nf > 0 && <span className="mk-count">{nf}</span>}
+          </button>
         </div>
       </div>
 
@@ -242,7 +237,7 @@ export default function SearchPage() {
             <div className="mk-results__tools">
               <SaveSearch />
               <Menu label="Sort results" align="end" triggerClass="ls-btn ls-btn--ghost ls-btn--sm"
-                trigger={<><ArrowUpDown aria-hidden="true" /> {SORT_LABEL[sort]} <ChevronDown aria-hidden="true" /></>}
+                trigger={<><ArrowUpDown aria-hidden="true" /> <span className="mk-hide-phone">{SORT_LABEL[sort]}</span><span className="mk-show-phone">Sort</span> <ChevronDown aria-hidden="true" /></>}
                 items={(Object.keys(SORT_LABEL) as Sort[]).map(k => ({ label: SORT_LABEL[k], checked: sort === k, onSelect: () => setSort(k) }))} />
               <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm mk-hide-phone" onClick={() => setShowMap(m => !m)} aria-pressed={showMap}>
                 <MapIcon /> {showMap ? 'Hide map' : 'Show map'}
