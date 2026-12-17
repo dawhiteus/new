@@ -1,7 +1,7 @@
-// Reservations: what is next first, then past bookings as a one-line-per-row table, each with a real row menu.
+// Reservations: what is next as photo cards, then past bookings as a quiet list grouped by month, each with a row menu.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Clock, Eye, FileText, MapPin, MessageSquare, MoreHorizontal, Pencil, RotateCcw, Star, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Clock, Eye, FileText, MapPin, MessageSquare, MoreHorizontal, Pencil, RotateCcw, Star, XCircle } from 'lucide-react';
 import { PageHead } from '../../marketplace/parts';
 import { Dialog, Menu, Photo, useToast } from '../../marketplace/ui';
 import { hourLabel, money, rangeLabel, spaceById, venueOf, type Booking } from '../../marketplace/data';
@@ -71,22 +71,20 @@ export default function ReservationsPage() {
           <ul className="mk-upcoming">
             {upcoming.map(b => {
               const s = spaceById(b.spaceId)!; const v = venueOf(s);
-              const [dow, rest] = b.dateLabel.split(', ');
               return (
-                <li key={b.id} className="mk-panel mk-upc">
-                  <div className="mk-upc__date" aria-hidden="true"><span>{dow}</span><b>{rest.split(' ')[1]}</b><span>{rest.split(' ')[0]}</span></div>
+                <li key={b.id} className="mk-upc">
                   <Photo src={s.photos[0]} className="mk-upc__img" />
                   <div className="mk-upc__body">
+                    <p className="mk-upc__when"><CalendarDays aria-hidden="true" /> {b.dateLabel} · {b.kind === 'tour' ? `${hourLabel(b.from)} · ${b.tourBy}` : <>{s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'} · {b.people} {b.people === 1 ? 'person' : 'people'}</>}</p>
                     <p className="mk-upc__name">{b.kind === 'tour' ? 'Tour of ' : ''}{s.name} at {v.name}</p>
-                    <p className="mk-meta-line"><Clock aria-hidden="true" /> {b.dateLabel} · {b.kind === 'tour' ? `${hourLabel(b.from)} · ${b.tourBy}` : <>{s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'} · {b.people} {b.people === 1 ? 'person' : 'people'}</>}</p>
                     <p className="mk-meta-line"><MapPin aria-hidden="true" /> {v.address}</p>
-                  </div>
-                  <div className="mk-upc__side">
-                    <span className={`ls-status ${BADGE[b.status]}`}>{b.status === 'Requested' ? (b.kind === 'tour' ? 'Waiting for the host' : 'Waiting for approval') : b.status}</span>
-                    <span className="mk-upc__cost">{b.kind === 'tour' ? 'Tour' : money(b.total)}</span>
-                    <div className="mk-upc__actions">
-                      <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openListing(s.id)}>View space</button>
-                      {rowMenu(b)}
+                    <div className="mk-upc__foot">
+                      <span className={`ls-status ${BADGE[b.status]}`}>{b.status === 'Requested' ? (b.kind === 'tour' ? 'Waiting for the host' : 'Waiting for approval') : b.status}</span>
+                      <span className="mk-upc__cost">{b.kind === 'tour' ? 'Tour' : money(b.total)}</span>
+                      <span className="mk-upc__actions">
+                        <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openListing(s.id)}>View space</button>
+                        {rowMenu(b)}
+                      </span>
                     </div>
                   </div>
                 </li>
@@ -164,29 +162,38 @@ export default function ReservationsPage() {
   );
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthOf = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+
+/** Past and cancelled bookings: one quiet row each, grouped by month. */
 function BookingTable({ rows, menu, empty }: { rows: Booking[]; menu: (b: Booking) => React.ReactNode; empty?: string }) {
   if (!rows.length) return <div className="ls-empty mk-empty"><p className="ls-small">{empty ?? 'Nothing here yet.'}</p></div>;
+  const groups: { month: string; rows: Booking[] }[] = [];
+  rows.forEach(b => { const m = monthOf(b.date); const g = groups[groups.length - 1]; if (g && g.month === m) g.rows.push(b); else groups.push({ month: m, rows: [b] }); });
   return (
-    <div className="ls-table-wrap mk-tablewrap">
-      <table className="ls-table">
-        <thead><tr><th>Date</th><th>Space</th><th>Venue</th><th>Time</th><th className="is-num">Cost</th><th>Status</th><th><span className="mk-sr">Actions</span></th></tr></thead>
-        <tbody>
-          {rows.map(b => {
-            const s = spaceById(b.spaceId)!; const v = venueOf(s);
-            return (
-              <tr key={b.id}>
-                <td>{b.dateLabel}</td>
-                <td><strong>{s.name}</strong></td>
-                <td className="is-truncate">{v.name}</td>
-                <td>{s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'}</td>
-                <td className="is-num">{money(b.total)}</td>
-                <td><span className={`ls-status ${BADGE[b.status]}`}>{b.status}</span></td>
-                <td style={{ width: 48 }}>{menu(b)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="mk-pastlist">
+      {groups.map(g => (
+        <section key={g.month} aria-label={g.month}>
+          <h2 className="mk-pastlist__month">{g.month}</h2>
+          <ul>
+            {g.rows.map(b => {
+              const s = spaceById(b.spaceId)!; const v = venueOf(s);
+              return (
+                <li key={b.id} className="mk-pastrow">
+                  <Photo src={s.photos[0]} className="mk-pastrow__img" w={160} />
+                  <div className="mk-pastrow__body">
+                    <p className="mk-pastrow__name">{s.name} <span>at {v.name}</span></p>
+                    <p className="ls-meta">{b.dateLabel} · {s.unit === 'hour' ? rangeLabel(b.from, b.to) : 'All day'}</p>
+                  </div>
+                  {b.status !== 'Completed' && <span className={`ls-status ${BADGE[b.status]}`}>{b.status}</span>}
+                  <span className="mk-pastrow__cost">{money(b.total)}</span>
+                  {menu(b)}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

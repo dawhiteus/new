@@ -68,7 +68,9 @@ export default function MessagesPage() {
             <div className="mk-msgs__body">
               {thread.messages.map((m, i) => (
                 <div key={i} className={`mk-bubble${m.from === 'me' ? ' is-me' : ''}`}>
-                  <p>{m.text}</p><span className="ls-meta">{m.at}</span>
+                  <p>{m.text}</p>
+                  {/* The time once per run of messages from one side, under the last of them. */}
+                  {(i === thread.messages.length - 1 || thread.messages[i + 1].from !== m.from) && <span className="ls-meta">{m.at}</span>}
                 </div>
               ))}
               <div ref={endRef} />

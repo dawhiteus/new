@@ -1,4 +1,4 @@
-// Settings in sections, each saved on its own. Company billing explained, not hidden.
+// Settings in sections on the page, each saved on its own from a bar that appears on change. Company billing explained, not hidden.
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Building2, CreditCard, KeyRound, ShieldCheck } from 'lucide-react';
@@ -23,9 +23,13 @@ export default function SettingsPage() {
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [hash]);
   const touch = (k: string) => setDirty(d => ({ ...d, [k]: true }));
   const save = (k: string, msg: string) => { setDirty(d => ({ ...d, [k]: false })); toast({ tone: 'success', text: msg }); };
-  const Save = ({ k, msg }: { k: string; msg: string }) => (
-    <div className="mk-setfoot"><button type="button" className="ls-btn ls-btn--primary" disabled={!dirty[k]} onClick={() => save(k, msg)}>Save</button></div>
-  );
+  // The save bar appears only once something in that section changes, and stays in view while you scroll it.
+  const Save = ({ k, msg }: { k: string; msg: string }) => (dirty[k] ? (
+    <div className="mk-savebar" role="region" aria-label="Unsaved changes">
+      <span>You have unsaved changes</span>
+      <button type="button" className="ls-btn ls-btn--primary" onClick={() => save(k, msg)}>Save changes</button>
+    </div>
+  ) : null);
 
   return (
     <div className="mk-page">

@@ -39,7 +39,7 @@ export function CollectionPage() {
   const store = useStore();
   const { collections, moveInCollection, removeFromCollection, setSpaceNote, renameCollection, deleteCollection, setCollectionDescription, openListing, openCheckout } = store;
   const toast = useToast();
-  const [view, setView] = useState<'list' | 'grid'>(() => (window.innerWidth < 768 ? 'grid' : 'list'));
+  const [view, setView] = useState<'list' | 'grid'>('grid'); // photo cards first; the table stays one click away
   const [hover, setHover] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<CollectionSection | null>(null);
