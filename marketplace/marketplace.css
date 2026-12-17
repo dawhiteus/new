@@ -1267,3 +1267,52 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-searchsheet .mk-sb-go { width: 100%; justify-self: stretch; }
 .mk-searchsheet .mk-whenpop { position: static; width: auto; max-height: none; margin-top: 8px; padding: 16px; box-shadow: none; border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-md); }
 .mk-searchsheet .mk-stepper { justify-self: start; }
+
+/* ---------- Cards, photos and map (design review step 2, Dec 17) ---------- */
+/* Space cards: the photo leads. No frame; rounded photo; four short lines under it. */
+.mk-card { background: none; border: 0; border-radius: 0; overflow: visible; box-shadow: none; }
+.mk-card:hover { box-shadow: none; }
+.mk-card.is-active { box-shadow: none; }
+.mk-card__media { border-radius: 14px; overflow: hidden; isolation: isolate; transition: box-shadow var(--ls-motion-move); }
+.mk-card:hover .mk-card__media { box-shadow: var(--ls-shadow-float); }
+.mk-card.is-active .mk-card__media { box-shadow: 0 0 0 2px var(--ls-ocean-500), var(--ls-shadow-float); }
+.mk-card .mk-photo > img { transition: opacity .3s ease, transform .4s ease; }
+.mk-card:hover .mk-photo > img { transform: scale(1.03); }
+.mk-card__body { gap: 2px; padding: 12px 2px 0; }
+.mk-card__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.mk-card__top .mk-card__title { min-width: 0; }
+.mk-card__top .mk-rating { font-size: 14px; }
+.mk-card__title { font: 600 16px/1.35 var(--ls-font); }
+.mk-card__meta { font-size: 15px; }
+.mk-card__fit { font-size: 14px; font-weight: 400; }
+.mk-card__foot { margin-top: 6px; }
+.mk-card__price { font: 600 16px/1.3 var(--ls-font); }
+.mk-card__tags { display: inline-flex; gap: 10px; min-width: 0; overflow: hidden; font: 400 13px/1.3 var(--ls-font); color: var(--ls-text-secondary); white-space: nowrap; }
+.mk-card__tags span { display: inline-flex; align-items: center; gap: 4px; }
+.mk-card__tags svg { width: 13px; height: 13px; color: var(--ls-text-muted); }
+.mk-card__badges { top: 12px; left: 12px; }
+.mk-card__badge { height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(255,255,255,.96); box-shadow: 0 1px 3px rgba(0,41,58,.14); font-weight: 600; }
+.mk-card:has(.mk-card__link:focus-visible) { outline: none; }
+.mk-card:has(.mk-card__link:focus-visible) .mk-card__media { box-shadow: 0 0 0 3px var(--ls-ocean-500); }
+.mk-grid { row-gap: 32px; }
+.mk-grid > .mk-card { contain-intrinsic-size: auto 330px; }
+
+/* Photos: a soft Ocean tint with a slow sheen while they load, then a fade to the photo. */
+.mk-photo { background: var(--ls-ocean-50); }
+.mk-photo:not(.is-loaded):has(> img)::before { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 45%, transparent 70%) var(--ls-ocean-100);
+  background-size: 220% 100%; animation: mk-sheen 1.6s ease-in-out infinite; }
+@keyframes mk-sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .mk-photo:not(.is-loaded):has(> img)::before { animation: none; } }
+
+/* Map: quiet grey base with its own label layer; white price pins; the chosen one in Deep Sea. */
+.mk-map { background: #E8E8E6; }
+.mk-map__tiles { filter: none; }
+.mk-map__tiles img.mk-map__label { z-index: 1; }
+.mk-map .mk-pin { height: 30px; padding: 0 11px; border: 0; background: #fff; color: var(--ls-text-heading); font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(0,41,58,.08), 0 2px 6px rgba(0,41,58,.18); }
+.mk-map .mk-pin:hover, .mk-map .mk-pin.is-active { background: var(--ls-ocean-900); color: #fff; box-shadow: 0 4px 12px rgba(0,41,58,.3); }
+.mk-map .mk-pin.is-seen { background: #F1F3F4; color: var(--ls-text-secondary); }
+.mk-map .mk-pin--cluster { background: var(--ls-ocean-900); color: #fff; }
+.mk-map .mk-pin--cluster:hover, .mk-map .mk-pin--cluster.is-active { background: var(--ls-ocean-500); }
+.mk-map .mk-pin.is-dot { background: var(--ls-ocean-900); border: 4px solid #fff; }

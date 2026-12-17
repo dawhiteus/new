@@ -39,12 +39,12 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
           <button type="button" className="mk-card__nav is-next" aria-label="Next photo" onClick={(e) => step(e, 1)}><ChevronRight /></button>
           <span className="mk-card__dots" aria-hidden="true">{photos.map((_, i) => <i key={i} className={i === pic ? 'is-on' : ''} />)}</span>
         </>}
-        {(space.instant || isPreferred(v.id) || isPrivate(space) || isNew(v.id)) && (
+        {/* One badge on the photo at most; the other tags sit by the price. */}
+        {(space.instant || isNew(v.id)) && (
           <span className="mk-card__badges">
-            {isNew(v.id) && <span className="ls-badge mk-card__badge">New</span>}
-            {isPreferred(v.id) && <span className="ls-badge mk-card__badge"><Building2 aria-hidden="true" style={{ width: 12, height: 12 }} /> Preferred</span>}
-            {space.instant && <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>}
-            {isPrivate(space) && <span className="ls-badge mk-card__badge"><Lock aria-hidden="true" style={{ width: 12, height: 12 }} /> Private</span>}
+            {space.instant
+              ? <span className="ls-badge mk-card__badge"><Zap aria-hidden="true" style={{ width: 12, height: 12 }} /> Instant book</span>
+              : <span className="ls-badge mk-card__badge">New</span>}
           </span>
         )}
         <button type="button" className={`mk-heart${saved ? ' is-on' : ''}`} aria-pressed={saved} aria-label={saved ? `Remove ${space.name} at ${v.name} from Saved` : `Save ${space.name} at ${v.name}`}
@@ -53,17 +53,26 @@ export function ResultCard({ space, active, onHover, onOpen, footer }: {
         </button>
       </div>
       <div className="ls-listing__body mk-card__body">
-        <h3 className="ls-listing__title mk-card__title">
-          <button type="button" className="mk-card__link" onClick={open}
-            onFocus={() => onHover?.(space.id)} onBlur={() => onHover?.(null)}>
-            {space.name}
-          </button>
-        </h3>
+        <div className="mk-card__top">
+          <h3 className="ls-listing__title mk-card__title">
+            <button type="button" className="mk-card__link" onClick={open}
+              onFocus={() => onHover?.(space.id)} onBlur={() => onHover?.(null)}>
+              {space.name}
+            </button>
+          </h3>
+          <Rating value={space.rating} count={space.reviews} />
+        </div>
         <p className="mk-card__meta">{v.name} · {v.hood}</p>
         <p className={`mk-card__fit is-${fit.state}`}><i aria-hidden="true" /><span>{fit.text}{likeCount(space) > 1 && <> · {likeCount(space)} available</>}{total > 0 && <> · <b>{money(total)} total</b></>}</span></p>
         <div className="mk-card__foot">
           <span className="mk-card__price">{priceLabel(space)}</span>
-          <Rating value={space.rating} count={space.reviews} />
+          {(isPreferred(v.id) || isPrivate(space) || (space.instant && isNew(v.id))) && (
+            <span className="mk-card__tags">
+              {isPreferred(v.id) && <span><Building2 aria-hidden="true" /> Preferred</span>}
+              {isPrivate(space) && <span><Lock aria-hidden="true" /> Private</span>}
+              {space.instant && isNew(v.id) && <span>New</span>}
+            </span>
+          )}
         </div>
         {footer}
       </div>

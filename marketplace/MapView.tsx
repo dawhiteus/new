@@ -1,4 +1,4 @@
-// A real map: Esri World Street Map tiles, softened (blue water, green parks, quiet streets),
+// A real map: Esri's Light Gray Canvas (a quiet base with a separate label layer), so price pins stand out,
 // placed by plain tile maths, no map library. Price pins sit on top as real buttons, so they can be tabbed to.
 // Drag to pan; wheel, double-click or the buttons to zoom. Click a pin for a preview card; pins you have opened turn grey.
 import { Link } from 'react-router-dom';
@@ -8,8 +8,10 @@ import { Photo, Rating } from './ui';
 import { VENUES, money, priceLabel, venueOf, type Space, type Venue } from './data';
 
 const TILE = 256;
-const MIN_Z = 3, MAX_Z = 18;
-const TILE_URL = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+const MIN_Z = 3, MAX_Z = 16; // Light Gray Canvas has tiles to level 16
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+const TILE_URL = (z: number, x: number, y: number) => `${ESRI}/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
+const LABEL_URL = (z: number, x: number, y: number) => `${ESRI}/World_Light_Gray_Reference/MapServer/tile/${z}/${y}/${x}`;
 
 // Longitude/latitude to world pixels at zoom z, and back.
 const wx = (lng: number, z: number) => ((lng + 180) / 360) * TILE * 2 ** z;
@@ -150,9 +152,9 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
   const n = 2 ** z;
   const x0 = Math.floor((cx - size.w / 2) / TILE), x1 = Math.floor((cx + size.w / 2) / TILE);
   const y0 = Math.max(0, Math.floor((cy - size.h / 2) / TILE)), y1 = Math.min(n - 1, Math.floor((cy + size.h / 2) / TILE));
-  const tiles: { k: string; src: string; left: number; top: number }[] = [];
+  const tiles: { k: string; src: string; label: string; left: number; top: number }[] = [];
   for (let tx = x0; tx <= x1; tx++) for (let ty = y0; ty <= y1; ty++) {
-    tiles.push({ k: `${z}/${tx}/${ty}`, src: TILE_URL(z, ((tx % n) + n) % n, ty), left: Math.round(tx * TILE - cx + size.w / 2), top: Math.round(ty * TILE - cy + size.h / 2) });
+    tiles.push({ k: `${z}/${tx}/${ty}`, src: TILE_URL(z, ((tx % n) + n) % n, ty), label: LABEL_URL(z, ((tx % n) + n) % n, ty), left: Math.round(tx * TILE - cx + size.w / 2), top: Math.round(ty * TILE - cy + size.h / 2) });
   }
 
   // One pin per venue showing the lowest price; pins that would overlap merge into a cluster that zooms in.
@@ -239,6 +241,7 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }} onDoubleClick={onDouble}>
       <div className="mk-map__tiles" aria-hidden="true">
         {tiles.map(t => <img key={t.k} src={t.src} alt="" draggable={false} style={{ left: t.left, top: t.top }} />)}
+        {tiles.map(t => <img key={'l' + t.k} className="mk-map__label" src={t.label} alt="" draggable={false} style={{ left: t.left, top: t.top }} />)}
       </div>
 
       {clusters.map(c => {
@@ -282,7 +285,7 @@ export function MapView({ spaces, activeId, onHover, onSelect, focus, static: is
           <button type="button" aria-label="Zoom out" onClick={() => zoomAt(z - 1)}><Minus /></button>
         </div>
       )}
-      <span className="mk-map__credit">Tiles © Esri, HERE, Garmin · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></span>
+      <span className="mk-map__credit">Tiles © Esri, HERE, Garmin, FAO, NOAA, USGS · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></span>
     </div>
   );
 }
