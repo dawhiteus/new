@@ -126,8 +126,8 @@ export interface MenuItem {
   heading?: boolean;
 }
 
-export function Menu({ label, trigger, items, align = 'start', triggerClass = 'ls-btn ls-btn--ghost ls-btn--icon ls-btn--sm', up = false }:
-  { label: string; trigger: React.ReactNode; items: MenuItem[]; align?: 'start' | 'end'; triggerClass?: string; up?: boolean }) {
+export function Menu({ label, trigger, items, align = 'start', triggerClass = 'ls-btn ls-btn--ghost ls-btn--icon ls-btn--sm', up = false, iconOnly }:
+  { label: string; trigger: React.ReactNode; items: MenuItem[]; align?: 'start' | 'end'; triggerClass?: string; up?: boolean; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -167,7 +167,7 @@ export function Menu({ label, trigger, items, align = 'start', triggerClass = 'l
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={triggerClass.includes('ls-btn--icon') ? label : undefined}
+        aria-label={iconOnly ?? triggerClass.includes('ls-btn--icon') ? label : undefined}
         onClick={(e) => { e.stopPropagation(); setOpen(o => !o); }}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true); } }}
       >

@@ -36,7 +36,8 @@ function LayoutInner() {
       height: '100vh',
       overflow: 'hidden',
     }}>
-      <div className="app-nav" style={{ display: 'contents' }}><UniversalNav /></div>
+      {/* The Marketplace has its own light top bar (marketplace/Layout.tsx), so no app sidebar there. */}
+      {!isMarketplace && <div className="app-nav" style={{ display: 'contents' }}><UniversalNav /></div>}
 
       {!isMarketplace && (
         <DialogPrimitive.Root open={navOpen} onOpenChange={setNavOpen}>

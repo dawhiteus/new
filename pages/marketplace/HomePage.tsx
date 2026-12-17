@@ -41,8 +41,7 @@ export default function HomePage() {
     <div className="mk-page">
       <PageHead title={`Good morning, ${MEMBER.first}`} sub="Thursday, Dec 10 · Find somewhere to work or meet, paid for by Northwind Labs." />
 
-      <section className="mk-panel mk-homesearch" aria-label="Find a space">
-        <h2 className="mk-h2">Find a space</h2>
+      <section className="mk-homesearch is-open" aria-label="Find a space">
         <SearchBar goTo="/marketplace/search" />
         <div className="mk-quicktypes">
           <span className="ls-meta">Popular:</span>

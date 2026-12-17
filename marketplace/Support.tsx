@@ -1,8 +1,7 @@
-// Support chat: a button on every Marketplace page that opens a short chat with LiquidSpace support.
+// Support chat: opened from the account menu (top bar), the phone menu, and Get help on Messages and Help.
 // The replies are demo state; nothing is sent anywhere.
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { LifeBuoy, Send, X } from 'lucide-react';
+import { Send, X } from 'lucide-react';
 import { useStore } from './store';
 
 interface Msg { from: 'me' | 'support'; text: string }
@@ -19,7 +18,6 @@ export function SupportChat() {
   const [text, setText] = useState('');
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const loc = useLocation();
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs, open]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => {
@@ -32,15 +30,10 @@ export function SupportChat() {
     setMsgs(m => [...m, { from: 'me', text: body }]); setText('');
     window.setTimeout(() => setMsgs(m => [...m, { from: 'support', text: REPLY[body] ?? 'Thanks. Someone from the support team will reply here, usually within 5 minutes on weekdays.' }]), 700);
   };
-  if (loc.pathname.includes('/collections/') && loc.pathname.endsWith('/view') && !open) return null;
+  if (!open) return null;
 
   return (
     <>
-      {!open && (
-        <button type="button" className={`mk-support__fab${loc.pathname.startsWith('/marketplace/team') ? ' is-raised' : ''}`} onClick={() => setOpen(true)} aria-label="Support chat">
-          <LifeBuoy aria-hidden="true" /> <span>Support</span>
-        </button>
-      )}
       {open && (
         <section className="mk-support" role="dialog" aria-label="Support chat">
           <header className="mk-support__head">

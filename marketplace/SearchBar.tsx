@@ -7,7 +7,7 @@ import { CITIES, HOODS_BY_CITY, MONTHS, TODAY_ISO, hourLabel, isoOf, resolveCity
 import { MOVE_IN, monthName, whenLabel } from './availability';
 import { TERMS } from './Listing';
 import { useStore, type Search } from './store';
-import { Stepper } from './ui';
+import { Dialog, Stepper } from './ui';
 
 const HOURS = Array.from({ length: 15 }, (_, i) => 7 + i);
 const LENGTHS = [{ h: 1, label: '1 hour' }, { h: 2, label: '2 hours' }, { h: 4, label: 'Half day' }, { h: 8, label: 'Full day' }];
@@ -126,23 +126,42 @@ function WhenPicker({ draft, set, onDone }: { draft: Search; set: (p: Partial<Se
   );
 }
 
+/** True under 768px, kept up to date as the window changes size. */
+function usePhone() {
+  const q = '(max-width: 767px)';
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setPhone(m.matches);
+    m.addEventListener('change', on); on();
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+const peopleLabel = (d: Search) => `${d.people} ${d.mode === 'monthly' ? (d.people === 1 ? 'seat' : 'seats') : (d.people === 1 ? 'person' : 'people')}`;
+
+// The one search: a rounded bar with Where, When and People (GUIDE: search bar). On a phone it shrinks to a
+// one-line summary that opens the full form in a sheet, so results start near the top of the screen.
 export function SearchBar({ compact = false, goTo }: { compact?: boolean; goTo?: string }) {
   const { search, setSearch } = useStore();
   const navigate = useNavigate();
+  const phone = usePhone();
   const [draft, setDraft] = useState(search);
   const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const whenRef = useRef<HTMLDivElement>(null);
   const list = useId();
   useEffect(() => setDraft(search), [search]);
 
-  // Close the picker on a click outside it or on Escape.
+  // Close the picker on a click outside it or on Escape (desktop; in the phone sheet it sits inline).
   useEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     const down = (e: MouseEvent) => { if (!whenRef.current?.contains(e.target as Node)) setOpen(false); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', down); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
-  }, [open]);
+  }, [open, sheet]);
 
   const set = (p: Partial<Search>) => setDraft(d => ({ ...d, ...p }));
   const apply = (d: Search) => {
@@ -150,39 +169,79 @@ export function SearchBar({ compact = false, goTo }: { compact?: boolean; goTo?:
     setSearch({ where, date, from, to, people, mode, flex, anyTime, length, moveIn, term, type });
   };
   const submit = (e: React.FormEvent) => {
-    e.preventDefault(); setOpen(false);
+    e.preventDefault(); setOpen(false); setSheet(false);
     apply(draft);
     if (goTo) navigate(goTo);
   };
   // On the search page the results follow the picker straight away; on Home they wait for Search.
-  const done = () => { setOpen(false); if (compact) apply(draft); };
+  const done = () => { setOpen(false); if (compact && !sheet) apply(draft); };
+
+  const whereInput = (cls: string) => (
+    <>
+      <input id={`${list}-w`} className={cls} list={list} value={draft.where} placeholder="City, neighbourhood or address"
+        onChange={e => set({ where: e.target.value })} />
+      <datalist id={list}>
+        {CITIES.map(c => <option key={c} value={c} />)}
+        {(HOODS_BY_CITY[resolveCity(draft.where) ?? 'San Francisco'] ?? []).filter(h => !['Downtown', 'North side', 'South side', 'East side', 'West side'].includes(h)).map(h => <option key={h} value={h} />)}
+      </datalist>
+    </>
+  );
+  const whenLabelText = draft.mode === 'monthly' ? 'When · monthly' : 'When';
+  const peopleText = draft.mode === 'monthly' ? 'Team size' : 'People';
+
+  if (phone) {
+    return (
+      <>
+        <button type="button" className="mk-pillsum" aria-haspopup="dialog" onClick={() => { setDraft(search); setSheet(true); }}>
+          <SearchIcon aria-hidden="true" />
+          <span className="mk-pillsum__text">
+            <b>{search.where.trim() || 'Anywhere'}</b>
+            <span>{whenLabel(search)} · {peopleLabel(search)}</span>
+          </span>
+          <span className="mk-sr">Change search</span>
+        </button>
+        <Dialog open={sheet} onClose={() => { setSheet(false); setOpen(false); }} kind="sheet" title="Find a space" className="mk-searchsheet">
+          <form className="mk-searchbar is-sheet" onSubmit={submit} role="search" aria-label="Find a space">
+            <div className="ls-field mk-sb-where">
+              <label htmlFor={`${list}-w`}>Where</label>
+              <div className="mk-inputicon"><MapPin aria-hidden="true" />{whereInput('ls-input')}</div>
+            </div>
+            <div className="ls-field mk-sb-when" ref={whenRef}>
+              <label htmlFor={`${list}-when`}>{whenLabelText}</label>
+              <button id={`${list}-when`} type="button" className="ls-input mk-sb-whenbtn" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+                <CalendarDays aria-hidden="true" /><span>{whenLabel(draft)}</span>
+              </button>
+              {open && <WhenPicker draft={draft} set={set} onDone={done} />}
+            </div>
+            <div className="ls-field mk-sb-people">
+              <label>{peopleText}</label>
+              <Stepper value={draft.people} max={80} onChange={n => set({ people: n })} label="People" />
+            </div>
+            <button type="submit" className="ls-btn ls-btn--blue mk-sb-go"><SearchIcon /> Search</button>
+          </form>
+        </Dialog>
+      </>
+    );
+  }
 
   return (
-    <form className={`mk-searchbar${compact ? ' is-compact' : ''}`} onSubmit={submit} role="search" aria-label="Find a space">
-      <div className="ls-field mk-sb-where">
+    <form className={`mk-pillbar${compact ? ' is-compact' : ''}`} onSubmit={submit} role="search" aria-label="Find a space">
+      <div className="mk-pillbar__seg mk-sb-where">
         <label htmlFor={`${list}-w`}>Where</label>
-        <div className="mk-inputicon">
-          <MapPin aria-hidden="true" />
-          <input id={`${list}-w`} className="ls-input" list={list} value={draft.where} placeholder="City, neighbourhood or address"
-            onChange={e => set({ where: e.target.value })} />
-          <datalist id={list}>
-            {CITIES.map(c => <option key={c} value={c} />)}
-            {(HOODS_BY_CITY[resolveCity(draft.where) ?? 'San Francisco'] ?? []).filter(h => !['Downtown', 'North side', 'South side', 'East side', 'West side'].includes(h)).map(h => <option key={h} value={h} />)}
-          </datalist>
-        </div>
+        {whereInput('mk-pillbar__input')}
       </div>
-      <div className="ls-field mk-sb-when" ref={whenRef}>
-        <label htmlFor={`${list}-when`}>{draft.mode === 'monthly' ? 'When · monthly' : 'When'}</label>
-        <button id={`${list}-when`} type="button" className="ls-input mk-sb-whenbtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-          <CalendarDays aria-hidden="true" /><span>{whenLabel(draft)}</span>
+      <div className="mk-pillbar__seg mk-sb-when" ref={whenRef}>
+        <label htmlFor={`${list}-when`}>{whenLabelText}</label>
+        <button id={`${list}-when`} type="button" className="mk-pillbar__input mk-pillbar__value" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+          {whenLabel(draft)}
         </button>
         {open && <WhenPicker draft={draft} set={set} onDone={done} />}
       </div>
-      <div className="ls-field mk-sb-people">
-        <label>{draft.mode === 'monthly' ? 'Team size' : 'People'}</label>
+      <div className="mk-pillbar__seg mk-sb-people">
+        <span className="mk-pillbar__label" id={`${list}-p`}>{peopleText}</span>
         <Stepper value={draft.people} max={80} onChange={n => set({ people: n })} label="People" />
       </div>
-      <button type="submit" className="ls-btn ls-btn--blue mk-sb-go"><SearchIcon /> Search</button>
+      <button type="submit" className="mk-pillbar__go" aria-label="Search"><SearchIcon aria-hidden="true" />{!compact && <span>Search</span>}</button>
     </form>
   );
 }

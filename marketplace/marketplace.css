@@ -23,8 +23,6 @@
 .mk-meta-line svg { width: 15px; height: 15px; color: var(--ls-text-muted); }
 .mk-prose { font: var(--ls-type-body); color: var(--ls-text-body); max-width: 68ch; }
 
-/* Phone top bar (the demo sidebar is hidden on phones) */
-.mk-phonebar { display: none; }
 .mk-logo { width: 28px; height: 28px; border-radius: var(--ls-radius-sm); background: var(--ls-ocean-900); color: #fff; display: inline-grid; place-items: center; font: 700 15px/1 var(--ls-font); }
 .mk-phonenav { width: auto; border: 0; padding: 0; }
 
@@ -293,8 +291,6 @@
   .mk-hide-phone { display: none; }
 }
 @media (max-width: 767px) {
-  .mk-phonebar { display: flex; position: sticky; top: 0; z-index: 7; height: 56px; padding: 0 8px 0 16px; align-items: center; justify-content: space-between; background: var(--ls-surface-card); border-bottom: 1px solid var(--ls-border-line); }
-  .mk-phonebar__brand { display: flex; align-items: center; gap: 10px; font: 700 16px/1 var(--ls-font); color: var(--ls-text-heading); }
   .mk-search { height: auto; min-height: calc(100dvh - 56px); }
   .mk-search__top { padding: 12px 16px; }
   .mk-results { overflow: visible; padding: 12px 16px 96px; }
@@ -1116,9 +1112,6 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-hoodline b { color: var(--ls-text-heading); font-weight: 600; }
 
 /* Support chat */
-.mk-support__fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--ls-ocean-900); color: var(--ls-text-on-dark); font: 600 14px/1 var(--ls-font); box-shadow: var(--ls-shadow-modal); cursor: pointer; }
-.mk-support__fab svg { width: 18px; height: 18px; }
-.mk-support__fab:focus-visible { outline: var(--ls-focus-ring); outline-offset: 2px; }
 .mk-support { position: fixed; right: 24px; bottom: 24px; z-index: 40; width: min(380px, calc(100vw - 32px)); height: min(540px, calc(100vh - 48px)); display: flex; flex-direction: column; background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-lg); box-shadow: var(--ls-shadow-modal); overflow: hidden; }
 .mk-support__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--ls-border-line); }
 .mk-support__head b { font: var(--ls-type-label); color: var(--ls-text-heading); }
@@ -1129,7 +1122,7 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-support__topics { display: flex; flex-wrap: wrap; gap: 8px; }
 .mk-support__form { display: flex; align-items: flex-end; gap: 8px; padding: 12px; border-top: 1px solid var(--ls-border-line); }
 .mk-support__form textarea { flex: 1; resize: none; min-height: 44px; }
-@media (max-width: 720px) { .mk-support__fab { right: 16px; bottom: 88px; height: 40px; padding: 0 14px; } .mk-support__fab span { display: none; } .mk-support { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(70vh, 540px); } }
+@media (max-width: 720px) { .mk-support { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(70vh, 540px); } }
 @media (max-width: 720px) { dialog.mk-mapdlg[open] { width: 100vw; max-width: 100vw; } }
 .mk-colview .ls-crumbs a { display: inline-flex; align-items: center; gap: 4px; } .mk-colview .ls-crumbs svg { width: 16px; height: 16px; }
 
@@ -1159,8 +1152,7 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-plan__pill:focus-visible { outline: var(--ls-focus-ring); outline-offset: 2px; }
 .mk-plan .mk-plan__head .ls-btn svg { width: 16px; height: 16px; }
 .mk-tc__list { padding-bottom: 72px; }
-.mk-support__fab.is-raised { bottom: 96px; }
-@media (max-width: 767px) { .mk-plan__pill { position: relative; left: auto; bottom: auto; margin: 12px; } .mk-tc__list { padding-bottom: 16px; } .mk-support__fab.is-raised { bottom: 88px; } }
+@media (max-width: 767px) { .mk-plan__pill { position: relative; left: auto; bottom: auto; margin: 12px; } .mk-tc__list { padding-bottom: 16px; } }
 .mk-plan .mk-plan__head .ls-btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-direction: row; }
 .mk-explore { align-items: stretch; } .mk-explore__map { position: relative; top: auto; height: auto; min-height: 420px; } @media (max-width: 1100px) { .mk-explore__map { height: 320px; min-height: 0; } }
 
@@ -1180,3 +1172,98 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-plan__none .ls-btn svg { width: 16px; height: 16px; }
 .mk-plan__hint { margin: 8px 0 0; }
 @media (max-width: 767px) { .mk-plan__none { flex-direction: column; align-items: flex-start; } .mk-plan__headbtns { flex-wrap: wrap; } }
+
+/* ---------- Top bar and page (design review, Dec 17) ----------
+   GUIDE: Search & Browse uses a light header at comfortable density. The Marketplace has its own
+   top bar instead of the Operations sidebar, and pages sit on white. */
+.mk-root { --mk-bar: 64px; background: var(--ls-surface-card); flex: none; } /* grows with the page, so the sticky top bar stays for the whole scroll */
+.mk-topbar { position: sticky; top: 0; z-index: 30; background: var(--ls-surface-card); border-bottom: 1px solid var(--ls-border-hairline); }
+.mk-topbar__in { height: calc(var(--mk-bar) - 1px); display: flex; align-items: center; gap: 32px; padding: 0 24px; }
+.mk-topbar__brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ls-text-heading); font: 700 18px/1 var(--ls-font); letter-spacing: -.01em; flex: none; }
+.mk-topbar__brand:focus-visible { outline: var(--ls-focus-ring); outline-offset: 4px; border-radius: var(--ls-radius-sm); }
+.mk-topbar__nav { display: flex; align-items: stretch; gap: 4px; height: 100%; min-width: 0; }
+.mk-topbar__nav a { position: relative; display: inline-flex; align-items: center; padding: 0 12px; color: var(--ls-text-secondary); font: 500 15px/1 var(--ls-font); text-decoration: none; white-space: nowrap; }
+.mk-topbar__nav a:hover { color: var(--ls-text-heading); }
+.mk-topbar__nav a[aria-current="page"] { color: var(--ls-text-heading); font-weight: 600; }
+.mk-topbar__nav a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ls-ocean-900); }
+.mk-topbar__nav a:focus-visible { outline: var(--ls-focus-ring); outline-offset: -6px; border-radius: var(--ls-radius-sm); }
+.mk-topbar__end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.mk-topbar__icon { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--ls-text-heading); cursor: pointer; }
+.mk-topbar__icon svg { width: 20px; height: 20px; }
+.mk-topbar__icon:hover, .mk-topbar__icon[aria-current="page"] { background: var(--ls-surface-wash); }
+.mk-topbar__icon:focus-visible, .mk-topbar__me:focus-visible { outline: var(--ls-focus-ring); outline-offset: 2px; }
+.mk-topbar__dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--ls-ocean-500); box-shadow: 0 0 0 2px var(--ls-surface-card); }
+.mk-topbar__me { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.mk-topbar__me:hover { background: var(--ls-surface-wash); }
+.mk-topbar__account .ls-menu { top: calc(100% + 8px); min-width: 260px; }
+.mk-topbar__menu { display: none; }
+.mk-phonenav > button { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: var(--ls-radius-md); background: none; text-align: left; cursor: pointer;
+  color: var(--ls-text-secondary); font: 500 14px/1 var(--ls-font); }
+.mk-phonenav > button svg { width: 18px; height: 18px; color: var(--ls-text-muted); }
+.mk-phonenav > button:hover { background: var(--ls-surface-wash); color: var(--ls-text-heading); }
+
+/* Room for the bar in full-height and sticky layouts */
+.mk-search { height: calc(100vh - var(--mk-bar)); height: calc(100dvh - var(--mk-bar)); }
+.mk-tc { height: calc(100vh - var(--mk-bar)); }
+.mk-sticky, .mk-setnav, .mk-teammap, .mk-colview__map { top: calc(var(--mk-bar) + 24px); }
+.mk-explore__map { top: calc(var(--mk-bar) + 16px); }
+.mk-root [id] { scroll-margin-top: calc(var(--mk-bar) + 16px); }
+
+@media (max-width: 900px) {
+  .mk-topbar__in { gap: 16px; padding: 0 16px; }
+  .mk-topbar__nav a { padding: 0 8px; font-size: 14px; }
+  .mk-topbar__word { display: none; }
+}
+@media (max-width: 767px) {
+  .mk-root { --mk-bar: 56px; }
+  .mk-topbar__in { padding: 0 8px 0 16px; }
+  .mk-topbar__word { display: inline; }
+  .mk-topbar__nav, .mk-topbar__account { display: none; }
+  .mk-topbar__menu { display: inline-grid; }
+  .mk-search { height: auto; min-height: calc(100dvh - var(--mk-bar)); }
+}
+
+/* ---------- Pill search bar (design review, Dec 17) ----------
+   One rounded bar: Where | When | People, and a round search button. Segments light up on hover and focus. */
+.mk-pillbar { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.5fr) auto auto; align-items: center; max-width: 880px;
+  padding: 6px; background: var(--ls-surface-card); border: 1px solid var(--ls-border-line); border-radius: 999px; box-shadow: var(--ls-shadow-card); }
+.mk-pillbar__seg { position: relative; display: grid; gap: 2px; min-width: 0; padding: 10px 24px; border-radius: 999px; cursor: text; }
+.mk-pillbar__seg + .mk-pillbar__seg::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: var(--ls-border-line); }
+.mk-pillbar__seg:hover, .mk-pillbar__seg:focus-within { background: var(--ls-surface-wash); }
+.mk-pillbar__seg:hover::before, .mk-pillbar__seg:focus-within::before, .mk-pillbar__seg:hover + .mk-pillbar__seg::before, .mk-pillbar__seg:focus-within + .mk-pillbar__seg::before { opacity: 0; }
+.mk-pillbar__seg > label, .mk-pillbar__label { font: 600 12px/1.2 var(--ls-font); color: var(--ls-text-heading); letter-spacing: .01em; }
+.mk-pillbar__input { width: 100%; min-width: 0; height: 24px; padding: 0; border: 0; background: none; outline: none; font: 400 15px/24px var(--ls-font); color: var(--ls-text-body);
+  text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-pillbar__input::placeholder { color: var(--ls-text-muted); }
+.mk-pillbar__value { cursor: pointer; }
+.mk-pillbar .mk-sb-people { padding-right: 12px; cursor: default; }
+.mk-pillbar .mk-stepper { height: 24px; border: 0; background: none; gap: 6px; }
+.mk-pillbar .mk-stepper button { width: 24px; height: 24px; border: 1px solid var(--ls-border-control); border-radius: 50%; font-size: 15px; line-height: 1; }
+.mk-pillbar .mk-stepper output { min-width: 18px; font-size: 15px; }
+.mk-pillbar__go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; min-width: 52px; margin-left: 4px; padding: 0 22px; border: 0; border-radius: 999px;
+  background: var(--ls-action-blue); color: var(--ls-text-on-action); font: 600 15px/1 var(--ls-font); cursor: pointer; }
+.mk-pillbar__go svg { width: 18px; height: 18px; }
+.mk-pillbar__go:hover { background: var(--ls-action-blue-hover); }
+.mk-pillbar__go:focus-visible { outline: var(--ls-focus-ring); outline-offset: 2px; }
+.mk-pillbar.is-compact { max-width: 760px; padding: 4px; }
+.mk-pillbar.is-compact .mk-pillbar__seg { padding: 6px 20px; }
+.mk-pillbar.is-compact .mk-pillbar__go { height: 44px; min-width: 44px; padding: 0; }
+.mk-pillbar .mk-whenpop { top: calc(100% + 14px); }
+
+/* Home: the search sits on the page, not in a framed card */
+.mk-homesearch.is-open { display: grid; gap: 16px; padding: 8px 0 8px; }
+.mk-homesearch.is-open .mk-quicktypes { padding-left: 24px; }
+
+/* Phone: a one-line summary that opens the full form in a sheet */
+.mk-pillsum { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 10px 16px; border: 1px solid var(--ls-border-line); border-radius: 999px;
+  background: var(--ls-surface-card); box-shadow: var(--ls-shadow-card); text-align: left; cursor: pointer; }
+.mk-pillsum > svg { width: 20px; height: 20px; color: var(--ls-text-heading); }
+.mk-pillsum__text { display: grid; min-width: 0; }
+.mk-pillsum__text b { font: 600 15px/1.3 var(--ls-font); color: var(--ls-text-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-pillsum__text span { font: 400 13px/1.3 var(--ls-font); color: var(--ls-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-pillsum:focus-visible { outline: var(--ls-focus-ring); outline-offset: 2px; }
+.mk-searchsheet .mk-searchbar.is-sheet { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.mk-searchsheet .mk-searchbar.is-sheet > * { grid-column: auto; }
+.mk-searchsheet .mk-sb-go { width: 100%; justify-self: stretch; }
+.mk-searchsheet .mk-whenpop { position: static; width: auto; max-height: none; margin-top: 8px; padding: 16px; box-shadow: none; border: 1px solid var(--ls-border-line); border-radius: var(--ls-radius-md); }
+.mk-searchsheet .mk-stepper { justify-self: start; }
