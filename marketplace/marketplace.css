@@ -1593,3 +1593,9 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-cs__cardnote { background: none; padding: 0; color: var(--ls-text-secondary); font-size: 13px; }
 .mk-cs__cardnote::before { content: "Note: "; font-weight: 600; color: var(--ls-text-heading); }
 .mk-cs__cardfoot { margin-top: 4px; }
+/* Row menus must not be cut off by the table's scroll box: when the table fits, let it overflow. */
+@media (min-width: 1200px) { .mk-cs__tablewrap { overflow: visible; } }
+.mk-cs__actions .ls-menu { z-index: 20; }
+.mk-cs__card { overflow: visible; }
+.mk-cs__card .mk-cs__cardimg { border-radius: var(--ls-radius-md) var(--ls-radius-md) 0 0; overflow: hidden; }
+.mk-cs__card:has(.ls-menu:not([hidden])) { z-index: 20; }

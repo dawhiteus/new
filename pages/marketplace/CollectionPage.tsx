@@ -90,10 +90,10 @@ export function CollectionPage() {
     toast({ tone: 'success', text: 'CSV downloaded' });
   };
 
-  const rowMenu = (s: Space) => {
+  const rowMenu = (s: Space, up = false) => {
     const here = sectionOf(s.id);
     return (
-      <Menu label={`Actions for ${s.name} at ${venueOf(s).name}`} trigger={<MoreHorizontal />} align="end" items={[
+      <Menu label={`Actions for ${s.name} at ${venueOf(s).name}`} trigger={<MoreHorizontal />} align="end" up={up} items={[
         { label: 'View space', icon: <Eye />, onSelect: () => openListing(s.id) },
         { label: s.unit === 'month' ? 'Request' : 'Book it now', icon: <CalendarCheck />, onSelect: () => openCheckout(s.id) },
         { label: col.notes?.[s.id] ? 'Edit note' : 'Add a note', icon: <NotebookPen />, onSelect: () => { setNoteFor(s.id); setNoteText(col.notes?.[s.id] ?? ''); } },
@@ -169,7 +169,7 @@ export function CollectionPage() {
                         ? <button type="button" className="mk-textbtn" title={col.notes[s.id]} onClick={() => { setNoteFor(s.id); setNoteText(col.notes![s.id]); }}>{col.notes[s.id]}</button>
                         : <button type="button" className="mk-cs__addnote" onClick={() => { setNoteFor(s.id); setNoteText(''); }}><Plus /> Note</button>}</td>
                       <td className="mk-cs__actions">
-                        {rowMenu(s)}
+                        {rowMenu(s, items.length > 2 && i >= items.length - 2)}
                       </td>
                     </tr>
                   );
