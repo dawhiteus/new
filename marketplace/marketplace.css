@@ -1567,3 +1567,29 @@ dialog.mk-mapdlg[open] { width: 96vw; max-width: 96vw; height: 92vh; max-height:
 .mk-cs__table th:last-child { width: 184px; }
 .mk-cs__table td.mk-cs__actions { white-space: nowrap; padding-right: 12px; }
 @media (max-width: 767px), (hover: none) { .mk-cs__cardgrip { display: none; } }
+
+/* Collections polish: one quiet surface per panel. White header, no grey table band,
+   hairline rules only; Shortlist is marked by its dark icon, not by tints. */
+.mk-cs, .mk-cs--shortlist { border-color: var(--ls-border-line); }
+.mk-cs--shortlist .mk-cs__head { background: none; }
+.mk-cs__icon { background: none; border: 1px solid var(--ls-border-line); }
+.mk-cs--shortlist .mk-cs__icon { border-color: var(--ls-ocean-900); }
+.mk-cs__tablewrap { border-top: 0; }
+.mk-cs__table thead th { background: none; border-top: 1px solid var(--ls-border-hairline); border-bottom: 1px solid var(--ls-border-hairline); color: var(--ls-text-muted); }
+.mk-cs__table tbody tr:last-child td { border-bottom: 0; }
+.mk-cs__table th:last-child { width: 56px; }
+.mk-cs__table th:nth-last-child(2) { width: 190px; }
+.mk-cs__note .mk-textbtn { color: var(--ls-text-secondary); text-decoration: none; }
+.mk-cs__note .mk-textbtn:hover { color: var(--ls-text-link); text-decoration: underline; }
+.mk-cs__table td:nth-child(2) .mk-cs__vname { text-decoration: none; color: var(--ls-text-heading); }
+.mk-cs__table td:nth-child(2) .mk-cs__vname:hover { text-decoration: underline; }
+.mk-cs__grip { color: var(--ls-border-control); }
+.mk-cs__table tbody tr:hover .mk-cs__grip { color: var(--ls-text-secondary); }
+.mk-cs__cardfoot { justify-content: flex-end; }
+.mk-cs--shortlist .mk-cs__cardfoot { justify-content: space-between; }
+.mk-cs__table th:last-child { width: 68px; }
+.mk-cs__card .mk-cs__vname { text-decoration: none; white-space: normal; overflow: visible; }
+.mk-cs__card .mk-cs__vname:hover { text-decoration: underline; }
+.mk-cs__cardnote { background: none; padding: 0; color: var(--ls-text-secondary); font-size: 13px; }
+.mk-cs__cardnote::before { content: "Note: "; font-weight: 600; color: var(--ls-text-heading); }
+.mk-cs__cardfoot { margin-top: 4px; }

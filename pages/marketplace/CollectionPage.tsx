@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Copy, ExternalLink,
-  ArrowDownToLine, ArrowUpToLine, BookmarkPlus, CalendarCheck, ChevronLeft, Download, Eye, GripVertical, LayoutGrid, List,
+  ArrowDownToLine, ArrowUpToLine, CalendarCheck, ChevronLeft, Download, Eye, GripVertical, LayoutGrid, List,
   MoreHorizontal, NotebookPen, Pencil, Plus, Share2, Sparkles, Star, Target, Trash2, X, Zap,
 } from 'lucide-react';
 import { MapView } from '../../marketplace/MapView';
@@ -14,7 +14,7 @@ import { MEMBER, PEOPLE, SPACES, TYPE_LABEL, money, priceLabel, spaceById, venue
 import { useStore } from '../../marketplace/store';
 
 const SECTIONS: { id: CollectionSection; title: string; text: string; icon: React.ReactNode }[] = [
-  { id: 'shortlist', title: 'Shortlist', text: 'Your top candidates. Drag spaces here, or use Move on a row.', icon: <Target /> },
+  { id: 'shortlist', title: 'Shortlist', text: 'Your top candidates. Drag spaces here.', icon: <Target /> },
   { id: 'favorites', title: 'Favorites', text: 'Everything you have saved to this collection.', icon: <Star /> },
   { id: 'recommended', title: 'Recommended', text: 'Suggested by LiquidSpace for this collection, based on what you saved.', icon: <Sparkles /> },
 ];
@@ -39,6 +39,7 @@ export function CollectionPage() {
   const store = useStore();
   const { collections, moveInCollection, removeFromCollection, setSpaceNote, renameCollection, deleteCollection, setCollectionDescription, openListing, openCheckout } = store;
   const toast = useToast();
+  const canDrag = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const [view, setView] = useState<'list' | 'grid'>(() => (window.innerWidth < 768 ? 'grid' : 'list')); // the table compares and moves best; phones get cards
   const [hover, setHover] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
@@ -96,11 +97,14 @@ export function CollectionPage() {
         { label: 'View space', icon: <Eye />, onSelect: () => openListing(s.id) },
         { label: s.unit === 'month' ? 'Request' : 'Book it now', icon: <CalendarCheck />, onSelect: () => openCheckout(s.id) },
         { label: col.notes?.[s.id] ? 'Edit note' : 'Add a note', icon: <NotebookPen />, onSelect: () => { setNoteFor(s.id); setNoteText(col.notes?.[s.id] ?? ''); } },
-        { divider: true, label: '' },
-        { heading: true, label: 'Move to' },
-        ...SECTIONS.filter(x => x.id !== here).map(x => ({
-          label: x.title, icon: x.id === 'shortlist' ? <ArrowUpToLine /> : x.id === 'recommended' ? <ArrowDownToLine /> : <Star />, onSelect: () => moveTo(s.id, x.id),
-        })),
+        // Dragging moves spaces on desktop; touch screens cannot drag, so they get Move to here.
+        ...(canDrag ? [] : [
+          { divider: true, label: '' },
+          { heading: true, label: 'Move to' },
+          ...SECTIONS.filter(x => x.id !== here).map(x => ({
+            label: x.title, icon: x.id === 'shortlist' ? <ArrowUpToLine /> : x.id === 'recommended' ? <ArrowDownToLine /> : <Star />, onSelect: () => moveTo(s.id, x.id),
+          })),
+        ]),
         { divider: true, label: '' },
         { label: 'Remove from collection', icon: <Trash2 />, danger: true, onSelect: () => { removeFromCollection(col.id, s.id); toast({ tone: 'success', text: 'Removed', action: { label: 'Undo', run: () => moveInCollection(col.id, s.id, here) } }); } },
       ]} />
@@ -136,7 +140,7 @@ export function CollectionPage() {
             <table className="ls-table mk-cs__table">
               <thead><tr>
                 <th aria-label="Drag to move" /><th>Venue</th><th>Space</th><th className="is-num">Capacity</th><th className="is-num">Price</th>
-                <th className="is-num">Cost pp</th><th className="is-num">Rating</th>{profile && <th>Match</th>}<th>Note</th><th aria-label="Actions" />
+                <th className="is-num">Cost pp</th><th className="is-num">Rating</th>{profile && <th>Match</th>}<th>Note</th><th aria-label="More" />
               </tr></thead>
               <tbody>
                 {items.map((s, i) => {
@@ -165,11 +169,6 @@ export function CollectionPage() {
                         ? <button type="button" className="mk-textbtn" title={col.notes[s.id]} onClick={() => { setNoteFor(s.id); setNoteText(col.notes![s.id]); }}>{col.notes[s.id]}</button>
                         : <button type="button" className="mk-cs__addnote" onClick={() => { setNoteFor(s.id); setNoteText(''); }}><Plus /> Note</button>}</td>
                       <td className="mk-cs__actions">
-                        {sec.id === 'recommended'
-                          ? <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => moveTo(s.id, 'favorites')}><BookmarkPlus /> Add</button>
-                          : sec.id === 'favorites'
-                            ? <button type="button" className="ls-btn ls-btn--ghost ls-btn--sm" onClick={() => moveTo(s.id, 'shortlist')}><ArrowUpToLine /> Shortlist</button>
-                            : <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => openCheckout(s.id)}>{s.unit === 'month' ? 'Request' : 'Book it now'}</button>}
                         {rowMenu(s)}
                       </td>
                     </tr>
@@ -197,11 +196,7 @@ export function CollectionPage() {
                     <p className="ls-meta">{s.name} · up to {s.capacity} · {v.hood}</p>
                     {col.notes?.[s.id] && <p className="mk-cs__cardnote">{col.notes[s.id]}</p>}
                     <div className="mk-cs__cardfoot">
-                      {sec.id === 'recommended'
-                        ? <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => moveTo(s.id, 'favorites')}><BookmarkPlus /> Add</button>
-                        : sec.id === 'favorites'
-                          ? <button type="button" className="ls-btn ls-btn--secondary ls-btn--sm" onClick={() => moveTo(s.id, 'shortlist')}><ArrowUpToLine /> Shortlist</button>
-                          : <button type="button" className="ls-btn ls-btn--primary ls-btn--sm" onClick={() => openCheckout(s.id)}>Book it now</button>}
+                      {sec.id === 'shortlist' && <button type="button" className="ls-btn ls-btn--primary ls-btn--sm" onClick={() => openCheckout(s.id)}>{s.unit === 'month' ? 'Request' : 'Book it now'}</button>}
                       {rowMenu(s)}
                     </div>
                   </div>
@@ -261,7 +256,7 @@ export function CollectionPage() {
           ) : (
             <p className="mk-colbar__profile"><Target aria-hidden="true" /> <button type="button" className="mk-textbtn" onClick={() => setProfileOpen(true)}>Add a search profile</button> to see at a glance which spaces match best.</p>
           )}
-          <p className="ls-meta mk-cs__hint mk-hide-phone"><GripVertical aria-hidden="true" /> Drag a space between sections, or use its <MoreHorizontal aria-label="More" /> menu</p>
+          <p className="ls-meta mk-cs__hint mk-hide-phone"><GripVertical aria-hidden="true" /> Drag a space to move it between sections</p>
           <div className="ls-segmented" role="group" aria-label="View">
             <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List /> List</button>
             <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid /> Grid</button>
